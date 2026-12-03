@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   extractPastedFile,
+  extractPastedFiles,
   kindForMime,
   pastedFileName,
 } from './paste';
@@ -146,5 +147,40 @@ describe('extractPastedFile', () => {
       () => fakeFile('img.png', 'image/png')
     );
     expect(result?.kind).toBe('image');
+  });
+});
+
+describe('extractPastedFiles', () => {
+  it('extrai todas as imagens válidas preservando a ordem', () => {
+    const files = [
+      fakeFile('a.png', 'image/png'),
+      fakeFile('b.jpg', 'image/jpeg'),
+    ];
+    const result = extractPastedFiles(
+      [
+        { kind: 'string', type: 'text/plain' },
+        { kind: 'file', type: 'image/png' },
+        { kind: 'file', type: 'image/svg+xml' },
+        { kind: 'file', type: 'image/jpeg' },
+      ],
+      [],
+      (idx) => (idx === 1 ? files[0] : idx === 3 ? files[1] : null)
+    );
+
+    expect(result).toHaveLength(2);
+    expect(result.map((r) => r.file.name)).toEqual(['a.png', 'b.jpg']);
+  });
+
+  it('usa `files` como fallback quando `items` não contém arquivos', () => {
+    const result = extractPastedFiles(
+      [],
+      [
+        fakeFile('1.png', 'image/png'),
+        fakeFile('2.webp', 'image/webp'),
+      ],
+      () => null
+    );
+
+    expect(result.map((r) => r.file.name)).toEqual(['1.png', '2.webp']);
   });
 });

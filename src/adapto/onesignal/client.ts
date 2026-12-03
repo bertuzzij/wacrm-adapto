@@ -60,6 +60,13 @@ interface OneSignalPushSubscription {
       current: { id: string | null; token: string | null; optedIn: boolean | null }
     }) => void
   ): void
+  removeEventListener?(
+    event: 'change',
+    listener: (event: {
+      previous: { id: string | null; token: string | null; optedIn: boolean | null }
+      current: { id: string | null; token: string | null; optedIn: boolean | null }
+    }) => void
+  ): void
 }
 
 interface OneSignalClient {
@@ -80,6 +87,8 @@ interface OneSignalClient {
     readonly permission: boolean
     isPushSupported(): boolean
     requestPermission(): Promise<boolean>
+    addEventListener?(event: 'permissionChange', listener: (granted: boolean) => void): void
+    removeEventListener?(event: 'permissionChange', listener: (granted: boolean) => void): void
   }
   Slidedown: { promptPush(options?: { force?: boolean }): Promise<void> }
 }
@@ -305,6 +314,53 @@ export type SubscribeOutcome =
   | { ok: true }
   | { ok: false; error: 'no-app-id' | 'permission-denied' | 'not-supported' | 'failed' }
 
+const TOKEN_WAIT_TIMEOUT_MS = 4000
+const TOKEN_POLL_INTERVAL_MS = 200
+
+/**
+ * Aguarda o token de push chegar após `optIn()`.
+ *
+ * Em celulares (Android Chrome e iOS Safari), `optIn()` resolve assim que a
+ * permissão é concedida, mas `pushManager.subscribe()` e o registro no
+ * servidor do OneSignal ainda levam alguns instantes para popular `token`.
+ */
+async function waitForUsableSubscription(oneSignal: OneSignalClient): Promise<boolean> {
+  const sub = oneSignal.User.PushSubscription
+  if (isSubscriptionUsable({ optedIn: sub.optedIn, token: sub.token })) {
+    return true
+  }
+
+  return new Promise<boolean>((resolve) => {
+    let settled = false
+    const finish = (ok: boolean) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timeout)
+      clearInterval(poll)
+      sub.removeEventListener?.('change', onChange)
+      resolve(ok)
+    }
+
+    const check = () => {
+      if (isSubscriptionUsable({ optedIn: sub.optedIn, token: sub.token })) {
+        finish(true)
+      } else if (isPermissionDenied()) {
+        finish(false)
+      }
+    }
+
+    const onChange = () => check()
+    try {
+      sub.addEventListener('change', onChange)
+    } catch {
+      // Fallback para o polling abaixo se addEventListener falhar.
+    }
+
+    const poll = setInterval(check, TOKEN_POLL_INTERVAL_MS)
+    const timeout = setTimeout(() => finish(false), TOKEN_WAIT_TIMEOUT_MS)
+  })
+}
+
 /**
  * Pede permissão e cria a inscrição.
  *
@@ -330,8 +386,11 @@ export async function subscribeToPush(): Promise<SubscribeOutcome> {
 
     await oneSignal.User.PushSubscription.optIn()
 
-    // `optIn()` resolve antes de o token chegar em alguns navegadores.
-    // Sem esta confirmação, a UI ligaria o switch e nada chegaria.
+    // `optIn()` resolve antes de o token chegar em alguns navegadores
+    // (especialmente Android/iOS). Aguardamos brevemente antes de confirmar.
+    const ready = await waitForUsableSubscription(oneSignal)
+    if (ready) return { ok: true }
+
     const state = await readSubscriptionState()
     if (!state.subscribed) {
       return {
@@ -383,13 +442,18 @@ export async function watchSubscription(
   const listener = () => onChange()
   try {
     oneSignal.User.PushSubscription.addEventListener('change', listener)
+    oneSignal.Notifications.addEventListener?.('permissionChange', listener)
   } catch (err) {
     console.warn('[onesignal] listener não registrado:', err)
     return () => {}
   }
 
-  // O SDK não expõe `removeEventListener` para push subscription em todas
-  // as versões; quando não expõe, o listener morre junto com a instância do
-  // componente porque a comparação de referência fica sem uso.
-  return () => {}
+  return () => {
+    try {
+      oneSignal.User.PushSubscription.removeEventListener?.('change', listener)
+      oneSignal.Notifications.removeEventListener?.('permissionChange', listener)
+    } catch {
+      // Algumas versões do SDK não implementam removeEventListener.
+    }
+  }
 }

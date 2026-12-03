@@ -20,6 +20,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useAuth } from '@/hooks/use-auth';
 import { SettingsPanelHead } from '@/components/settings/settings-panel-head';
+import { WahaCallRejectCard } from '@/adapto/call-auto-reject/panel';
 import type { Conflict, ConnectionState } from '@/adapto/waha-connection/status';
 
 /**
@@ -542,6 +543,10 @@ export function WahaConnectionPanel() {
           ) : null}
         </CardContent>
       </Card>
+
+      <div className="mt-6">
+        <WahaCallRejectCard />
+      </div>
     </div>
   );
 }

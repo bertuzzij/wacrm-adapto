@@ -159,7 +159,11 @@ export function useBrowserNotifications(): void {
         (payload) => {
           const msg = payload.new as Message;
           const shouldNotify = shouldNotifyForMessage(msg, {
-            documentVisible: document.visibilityState === "visible",
+            // Exige foco além de visibilidade: uma aba aberta num segundo
+            // monitor ou atrás de outro app está "visible", mas o atendente
+            // não está olhando para ela.
+            documentVisible:
+              document.visibilityState === "visible" && document.hasFocus(),
             viewingConversationId: viewedConversationFromLocation(
               window.location.pathname,
               window.location.search,
@@ -179,7 +183,11 @@ export function useBrowserNotifications(): void {
           void notify(msg);
         },
       )
-      .subscribe();
+      .subscribe((status, err) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.warn("[useBrowserNotifications] realtime:", status, err);
+        }
+      });
 
     return () => {
       cancelled = true;

@@ -54,7 +54,9 @@ export const EVENTS = [
   'message.any',
   'message.ack',
   'message.reaction',
+  'message.edited',
   'poll.vote',
+  'call.received',
 ]
 
 /** Retry policy matching the rest of the fleet's webhook config. */

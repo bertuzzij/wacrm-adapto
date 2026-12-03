@@ -28,7 +28,8 @@ estiver, ou o código deveria estar aqui, ou a lista está desatualizada.
 | --- | --- | --- |
 | `src/components/settings/settings-sections.ts` | `'waha'` e `'messaging-window'` na lista + entradas em `SECTION_META` + imports de ícone | registra as abas no rail |
 | `src/app/(dashboard)/settings/page.tsx` | dois `import` + duas entradas no mapa `panel` | monta os painéis |
-| `src/components/inbox/message-thread.tsx` | o `useMemo` da janela de 24h passou a delegar para `src/adapto/messaging-window/config.ts` | a regra da Meta precisa ser opcional no modo WAHA |
+| `src/components/inbox/message-thread.tsx` | o `useMemo` da janela de 24h passou a delegar para `src/adapto/messaging-window/config.ts` e adiciona `handleSendMediaBatch` para envio sequencial de múltiplas imagens | a regra da Meta precisa ser opcional no modo WAHA; envio em lote preserva a ordem |
+| `src/components/inbox/message-composer.tsx` | `multiple` no input de imagem + delegação do preview multi-imagem para `src/adapto/inbox/multi-media/` | anexos múltiplos de imagem no estilo WhatsApp |
 | `src/components/inbox/conversation-list.tsx` | o chip "Janela fechando" some quando a janela está desligada | filtro que nunca enche parece defeito |
 | `src/app/(dashboard)/dashboard-shell.tsx` | um `import` + `<OneSignalIdentity />` headless | amarrar o aparelho ao usuário no OneSignal (`login(external_id)`), do mesmo jeito que o `ServiceWorkerRegistrar` já faz com o worker |
 | `Dockerfile` | `ARG`/`ENV` trocados de `NEXT_PUBLIC_VAPID_PUBLIC_KEY` para `NEXT_PUBLIC_ONESIGNAL_APP_ID` | `NEXT_PUBLIC_*` é inlinado em build time |

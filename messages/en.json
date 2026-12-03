@@ -466,7 +466,16 @@
         "document": "document",
         "audio": "audio"
       },
-      "uploadFailed": "Upload failed."
+      "uploadFailed": "Upload failed.",
+      "editingMessage": "Editing message",
+      "cancelEdit": "Cancel edit",
+      "saveEdit": "Save edit",
+      "addMorePhotos": "Add more photos",
+      "removeAllAttachments": "Remove all attachments",
+      "tooManyImages": "Limit of {max} images per send. Only the first {added} were added.",
+      "unsupportedFilesSkipped": "{count} file(s) skipped due to unsupported format.",
+      "uploadingImages": "Uploading {count} image(s)…",
+      "sendImagesCount": "Send {count} images"
     },
     "bubble": {
       "photo": "Photo",
@@ -490,7 +499,9 @@
       "retry": "Resend",
       "deleted": "This message was deleted",
       "transcribe": "Transcribe audio",
-      "transcribeFailed": "Could not transcribe"
+      "transcribeFailed": "Could not transcribe",
+      "edited": "Edited",
+      "forwarded": "Forwarded"
     },
     "mediaViewer": {
       "counter": "{index} of {total}",
@@ -516,7 +527,11 @@
       "copyFailed": "Copy failed",
       "deleteConfirm": "Delete this message for everyone on WhatsApp? This cannot be undone.",
       "deleteFailed": "Could not delete the message",
-      "deleted": "Message deleted"
+      "deleted": "Message deleted",
+      "edit": "Edit message",
+      "edited": "Message edited",
+      "editFailed": "Could not edit the message",
+      "forward": "Forward message"
     },
     "replyQuote": {
       "photo": "[Photo]",
@@ -589,6 +604,28 @@
       "large": "large file",
       "play": "Play video",
       "close": "Close video"
+    },
+    "forward": {
+      "cancelSelection": "Cancel selection",
+      "selectedCount": "{count, plural, =1 {1 message selected} other {# messages selected}}",
+      "maxMessagesHint": "Limit of {max} messages per forward",
+      "forwardAction": "Forward",
+      "dialogTitle": "Forward to...",
+      "searchPlaceholder": "Search contact, group, or type a phone number...",
+      "filterAll": "All",
+      "filterContacts": "Contacts",
+      "filterGroups": "Groups",
+      "unnamedGroup": "Unnamed group",
+      "groupLabel": "Group",
+      "newPhoneHint": "Forward to this number",
+      "removeTarget": "Remove target",
+      "noTargetsFound": "No contacts or groups found.",
+      "maxTargetsReached": "Limit of {max} recipients per forward.",
+      "summary": "{messages} msg · {targets}/{max} recipients",
+      "sendForward": "Forward",
+      "forwardSuccess": "Forwarded {messages, plural, =1 {1 message} other {# messages}} to {targets, plural, =1 {1 chat} other {# chats}}.",
+      "forwardPartial": "Forwarded {messages} item(s) to {targets} chat(s), with {failed} failure(s).",
+      "forwardFailed": "Could not forward the messages."
     }
   },
   "Contacts": {
@@ -2407,6 +2444,34 @@
       "syncResultPreserved": "{count} name(s) preserved (edited by you)",
       "syncResultFailed": "{count} failure(s)"
     },
+    "wahaCalls": {
+      "title": "Automatic call rejection",
+      "description": "Automatically rejects incoming WhatsApp calls outside business hours or when the manual override is on.",
+      "forceRejectLabel": "Reject calls now",
+      "forceRejectDesc": "Forces immediate rejection of all incoming calls, even during business hours.",
+      "startTimeLabel": "Start time",
+      "endTimeLabel": "End time",
+      "timezoneLabel": "Timezone",
+      "activeDaysLabel": "Active days for calls",
+      "day0": "Sun",
+      "day1": "Mon",
+      "day2": "Tue",
+      "day3": "Wed",
+      "day4": "Thu",
+      "day5": "Fri",
+      "day6": "Sat",
+      "autoReplyLabel": "Auto-reply message on rejection",
+      "autoReplyPlaceholder": "Our phone support hours are 08:00 to 17:00. Please send a text or voice message here.",
+      "autoReplyHint": "Leave blank to reject calls without sending an automatic message.",
+      "cooldownLabel": "Anti-spam cooldown (minutes)",
+      "cooldownHint": "Minimum interval between auto-replies to the same contact (0 disables).",
+      "adminOnlyHint": "Only account administrators can change this setting.",
+      "save": "Save call rules",
+      "saving": "Saving...",
+      "saveSuccess": "Call rules updated",
+      "saveFailed": "Could not save call rules",
+      "loadFailed": "Could not load call rules"
+    },
     "messagingWindow": {
       "title": "Messaging window",
       "description": "Controls the 24-hour rule on the inbox composer.",
@@ -3230,6 +3295,34 @@
       "idRequired": "Specify the message to transcribe.",
       "messageNotFound": "Message not found.",
       "notAudio": "This message is not audio."
+    },
+    "edit": {
+      "wahaOnly": "Editing messages is only available in WAHA mode.",
+      "idRequired": "Specify the message to edit.",
+      "textRequired": "Enter the new message text.",
+      "textTooLong": "Text cannot exceed {max} characters.",
+      "messageNotFound": "Message not found.",
+      "customerMessage": "Cannot edit a customer message — only your own.",
+      "notSent": "This message has not been sent yet.",
+      "deletedMessage": "Cannot edit a deleted message.",
+      "unsupportedType": "Only text messages can be edited.",
+      "windowExpired": "WhatsApp 15-minute window to edit this message has expired.",
+      "unknownWahaError": "Unknown WhatsApp error.",
+      "wahaError": "WhatsApp refused the edit: {message}",
+      "dbFailed": "The message was edited on WhatsApp but could not be updated in the CRM."
+    },
+    "forward": {
+      "wahaOnly": "Forwarding messages is only available in WAHA mode.",
+      "messagesRequired": "Select at least one message to forward.",
+      "tooManyMessages": "You can forward at most {max} messages at once.",
+      "targetsRequired": "Select at least one recipient.",
+      "tooManyTargets": "You can forward to at most {max} recipients at once.",
+      "noForwardableMessages": "None of the selected messages can be forwarded.",
+      "noValidTargets": "No valid recipients found.",
+      "invalidPhone": "Invalid phone number.",
+      "unsupportedMessage": "This message type cannot be forwarded.",
+      "unknownError": "Unknown forwarding error.",
+      "failed": "WhatsApp refused to forward the message."
     }
   },
   "Pwa": {

@@ -266,6 +266,16 @@ export interface Message {
    */
   deleted_at?: string | null;
   /**
+   * Quando a mensagem foi editada pela última vez (migration 078).
+   * A UI exibe o rótulo "Editada" ao lado do horário, igual ao WhatsApp.
+   */
+  edited_at?: string | null;
+  /**
+   * True quando a mensagem foi encaminhada (migration 079).
+   * A UI exibe o selo "Encaminhada" no topo da bolha.
+   */
+  is_forwarded?: boolean;
+  /**
    * MIME type of `media_url`'s content, as Meta reported it. Inbound
    * media only — outbound URLs already carry a filename and extension.
    * Null on every row written before migration 039.

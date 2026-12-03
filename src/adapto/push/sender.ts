@@ -4,6 +4,7 @@ import {
   notificationIconUrl,
   onesignalAppId,
   onesignalRestKey,
+  resolveNotificationUrl,
 } from '@/adapto/onesignal/config'
 
 /**
@@ -103,20 +104,19 @@ interface OneSignalBody {
   ttl: number
 }
 
-/** Uma inscrição como a API legada de players devolve. */
-interface PlayerRow {
-  id: string
-  external_user_id: string | null
-  invalid_identifier: boolean
+/** Uma inscrição como a API v16 de usuários devolve. */
+interface UserSubscriptionRow {
+  id?: string
+  enabled?: boolean
+  token?: string
 }
 
 /**
- * As inscrições VÁLIDAS dos usuários informados.
+ * As inscrições VÁLIDAS dos usuários informados, via API v16 por `external_id`.
  *
- * Consulta a API legada `players` porque é a única que lista inscrições por
- * app com o campo `invalid_identifier` — e é justamente esse campo que
- * separa os aparelhos que funcionam dos registros mortos deixados por
- * tentativas antigas de inscrição.
+ * Evita o limite global de 300 registros da API legada `/players` (que
+ * acumulava inscrições mortas de toda a app) e filtra apenas inscrições
+ * ativas (`enabled === true` e com `token` válido).
  *
  * Devolve `[]` em qualquer erro: o chamador trata como "nada a enviar", e o
  * webhook não quebra.
@@ -124,40 +124,43 @@ interface PlayerRow {
 async function activeSubscriptionIds(externalIds: string[]): Promise<string[]> {
   const appId = onesignalAppId()
   const restKey = onesignalRestKey()
-  if (!appId || !restKey) return []
+  if (!appId || !restKey || externalIds.length === 0) return []
 
-  try {
-    // `limit=300` é o máximo da API. Uma conta com mais de 300 inscrições
-    // teria de paginar; nesta instalação uma conta tem uma pessoa.
-    const response = await fetch(
-      `https://api.onesignal.com/players?app_id=${appId}&limit=300`,
-      { headers: { Authorization: `Basic ${restKey}` } }
-    )
-    if (!response.ok) {
-      console.error(`[push] players respondeu HTTP ${response.status}`)
-      return []
-    }
+  const ids = new Set<string>()
+  await Promise.all(
+    externalIds.map(async (externalId) => {
+      try {
+        const response = await fetch(
+          `https://api.onesignal.com/apps/${appId}/users/by/external_id/${encodeURIComponent(externalId)}`,
+          { headers: { Authorization: `Key ${restKey}` } }
+        )
+        // 404 = usuário nunca iniciou sessão no OneSignal; normal.
+        if (response.status === 404) return
+        if (!response.ok) {
+          console.error(`[push] users/by/external_id respondeu HTTP ${response.status}`)
+          return
+        }
 
-    const json = (await response.json().catch(() => null)) as
-      | { players?: PlayerRow[] }
-      | null
-    const players = json?.players ?? []
+        const json = (await response.json().catch(() => null)) as
+          | { subscriptions?: UserSubscriptionRow[] }
+          | null
+        for (const sub of json?.subscriptions ?? []) {
+          if (
+            typeof sub.id === 'string' &&
+            sub.id.length > 0 &&
+            sub.enabled === true &&
+            Boolean(sub.token)
+          ) {
+            ids.add(sub.id)
+          }
+        }
+      } catch (err) {
+        console.error('[push] falha ao listar inscrições do usuário:', err)
+      }
+    })
+  )
 
-    // Só as válidas E de alguém desta conta: enviar para a inscrição de
-    // outra pessoa vazaria o conteúdo da mensagem.
-    const wanted = new Set(externalIds)
-    return players
-      .filter(
-        (p) =>
-          p.invalid_identifier !== true &&
-          typeof p.external_user_id === 'string' &&
-          wanted.has(p.external_user_id)
-      )
-      .map((p) => p.id)
-  } catch (err) {
-    console.error('[push] falha ao listar inscrições:', err)
-    return []
-  }
+  return Array.from(ids)
 }
 
 /**
@@ -221,7 +224,7 @@ export async function sendPushToAccount(
     ttl: 3 * 24 * 60 * 60,
   }
 
-  if (payload.url) body.web_url = payload.url
+  if (payload.url) body.web_url = resolveNotificationUrl(payload.url)
   // `web_push_topic` NÃO é usado: a doc diz "avoid replacing older web
   // notifications by using unique web_push_topic values". Usá-lo com um
   // valor fixo por conversa fazia cada aviso SUBSTITUIR o anterior — o

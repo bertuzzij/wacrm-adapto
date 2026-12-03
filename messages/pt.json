@@ -466,7 +466,16 @@
         "document": "documento",
         "audio": "áudio"
       },
-      "uploadFailed": "Falha no upload."
+      "uploadFailed": "Falha no upload.",
+      "editingMessage": "Editando mensagem",
+      "cancelEdit": "Cancelar edição",
+      "saveEdit": "Salvar edição",
+      "addMorePhotos": "Adicionar mais fotos",
+      "removeAllAttachments": "Remover todos os anexos",
+      "tooManyImages": "Limite de {max} imagens por envio. Apenas as primeiras {added} foram adicionadas.",
+      "unsupportedFilesSkipped": "{count} arquivo(s) ignorado(s) por formato não suportado.",
+      "uploadingImages": "Carregando {count} imagem(ns)…",
+      "sendImagesCount": "Enviar {count} imagens"
     },
     "bubble": {
       "photo": "Foto",
@@ -490,7 +499,9 @@
       "retry": "Reenviar",
       "deleted": "Esta mensagem foi apagada",
       "transcribe": "Transcrever áudio",
-      "transcribeFailed": "Não foi possível transcrever"
+      "transcribeFailed": "Não foi possível transcrever",
+      "edited": "Editada",
+      "forwarded": "Encaminhada"
     },
     "mediaViewer": {
       "counter": "{index} de {total}",
@@ -516,7 +527,11 @@
       "copyFailed": "Falha ao copiar",
       "deleteConfirm": "Apagar esta mensagem para todos no WhatsApp? Não dá para desfazer.",
       "deleteFailed": "Não foi possível apagar a mensagem",
-      "deleted": "Mensagem apagada"
+      "deleted": "Mensagem apagada",
+      "edit": "Editar mensagem",
+      "edited": "Mensagem editada",
+      "editFailed": "Não foi possível editar a mensagem",
+      "forward": "Encaminhar mensagem"
     },
     "replyQuote": {
       "photo": "[Foto]",
@@ -589,6 +604,28 @@
       "large": "arquivo grande",
       "play": "Assistir vídeo",
       "close": "Fechar vídeo"
+    },
+    "forward": {
+      "cancelSelection": "Cancelar seleção",
+      "selectedCount": "{count, plural, =1 {1 mensagem selecionada} other {# mensagens selecionadas}}",
+      "maxMessagesHint": "Limite de {max} mensagens por encaminhamento",
+      "forwardAction": "Encaminhar",
+      "dialogTitle": "Encaminhar para...",
+      "searchPlaceholder": "Buscar contato, grupo ou digitar número...",
+      "filterAll": "Todos",
+      "filterContacts": "Contatos",
+      "filterGroups": "Grupos",
+      "unnamedGroup": "Grupo sem nome",
+      "groupLabel": "Grupo",
+      "newPhoneHint": "Encaminhar para este número",
+      "removeTarget": "Remover destino",
+      "noTargetsFound": "Nenhum contato ou grupo encontrado.",
+      "maxTargetsReached": "Limite de {max} destinos por encaminhamento.",
+      "summary": "{messages} msg · {targets}/{max} destinos",
+      "sendForward": "Encaminhar",
+      "forwardSuccess": "{messages, plural, =1 {1 mensagem encaminhada} other {# mensagens encaminhadas}} para {targets, plural, =1 {1 destino} other {# destinos}}.",
+      "forwardPartial": "{messages} envio(s) concluído(s) para {targets} destino(s), com {failed} falha(s).",
+      "forwardFailed": "Não foi possível encaminhar as mensagens."
     }
   },
   "Contacts": {
@@ -2407,6 +2444,34 @@
       "syncResultPreserved": "{count} nome(s) preservado(s) (editados por você)",
       "syncResultFailed": "{count} falha(s)"
     },
+    "wahaCalls": {
+      "title": "Recusa automática de ligações",
+      "description": "Recusa chamadas recebidas no WhatsApp fora do horário de atendimento ou quando a trava manual estiver ligada.",
+      "forceRejectLabel": "Recusar ligações agora",
+      "forceRejectDesc": "Força a recusa automática de qualquer ligação imediatamente, mesmo dentro do horário.",
+      "startTimeLabel": "Início do atendimento",
+      "endTimeLabel": "Fim do atendimento",
+      "timezoneLabel": "Fuso horário",
+      "activeDaysLabel": "Dias ativos para ligações",
+      "day0": "Dom",
+      "day1": "Seg",
+      "day2": "Ter",
+      "day3": "Qua",
+      "day4": "Qui",
+      "day5": "Sex",
+      "day6": "Sáb",
+      "autoReplyLabel": "Mensagem automática ao recusar",
+      "autoReplyPlaceholder": "Nosso horário de atendimento por ligação é das 08h às 17h. Envie um texto ou áudio por aqui.",
+      "autoReplyHint": "Deixe em branco para apenas recusar a ligação sem enviar mensagem.",
+      "cooldownLabel": "Trava anti-spam (minutos)",
+      "cooldownHint": "Tempo mínimo entre mensagens automáticas para o mesmo contato (0 desativa).",
+      "adminOnlyHint": "Somente administradores da conta podem alterar esta configuração.",
+      "save": "Salvar regras de ligação",
+      "saving": "Salvando...",
+      "saveSuccess": "Regras de ligação atualizadas",
+      "saveFailed": "Não foi possível salvar as regras de ligação",
+      "loadFailed": "Não foi possível carregar as regras de ligação"
+    },
     "messagingWindow": {
       "title": "Janela de mensagens",
       "description": "Controla a regra de 24 horas no campo de digitação da caixa de entrada.",
@@ -3230,6 +3295,34 @@
       "idRequired": "Informe a mensagem a transcrever.",
       "messageNotFound": "Mensagem não encontrada.",
       "notAudio": "Esta mensagem não é um áudio."
+    },
+    "edit": {
+      "wahaOnly": "Editar mensagem só está disponível em modo WAHA.",
+      "idRequired": "Informe a mensagem a editar.",
+      "textRequired": "Digite o novo texto da mensagem.",
+      "textTooLong": "O texto não pode ultrapassar {max} caracteres.",
+      "messageNotFound": "Mensagem não encontrada.",
+      "customerMessage": "Não é possível editar mensagem de cliente — só as suas.",
+      "notSent": "Esta mensagem ainda não foi enviada.",
+      "deletedMessage": "Não é possível editar uma mensagem apagada.",
+      "unsupportedType": "Apenas mensagens de texto podem ser editadas.",
+      "windowExpired": "O prazo de 15 minutos do WhatsApp para editar esta mensagem expirou.",
+      "unknownWahaError": "Erro desconhecido no WhatsApp.",
+      "wahaError": "O WhatsApp recusou a edição: {message}",
+      "dbFailed": "A mensagem foi editada no WhatsApp mas não pôde ser atualizada no CRM."
+    },
+    "forward": {
+      "wahaOnly": "Encaminhar mensagens só está disponível em modo WAHA.",
+      "messagesRequired": "Selecione ao menos uma mensagem para encaminhar.",
+      "tooManyMessages": "Você pode encaminhar no máximo {max} mensagens por vez.",
+      "targetsRequired": "Escolha ao menos um destino para encaminhar.",
+      "tooManyTargets": "Você pode encaminhar para no máximo {max} destinos por vez.",
+      "noForwardableMessages": "Nenhuma das mensagens selecionadas pode ser encaminhada.",
+      "noValidTargets": "Nenhum destino válido encontrado.",
+      "invalidPhone": "Número de telefone inválido.",
+      "unsupportedMessage": "Este tipo de mensagem não pode ser encaminhado.",
+      "unknownError": "Erro desconhecido ao encaminhar.",
+      "failed": "O WhatsApp recusou o encaminhamento."
     }
   },
   "Pwa": {

@@ -1098,7 +1098,14 @@ async function processMessage(
   })
 
   if (pushPayload) {
-    await sendPushToAccount(accountId, pushPayload)
+    const pushResult = await sendPushToAccount(accountId, pushPayload)
+    if (pushResult.sent === 0) {
+      console.warn('[push] notificação não enviada:', {
+        accountId,
+        skipped: pushResult.skipped,
+        reason: pushResult.reason,
+      })
+    }
   }
 }
 

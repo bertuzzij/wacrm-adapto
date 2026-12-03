@@ -16,7 +16,6 @@ import {
   chatIdToPhone,
   encodeWahaMediaId,
   isWahaMode,
-  wahaResolveLid,
 } from '@/lib/whatsapp/waha'
 import {
   groupDisplayName,
@@ -24,16 +23,27 @@ import {
   isGroupChatId,
 } from '@/adapto/whatsapp-groups/identity'
 import { fetchGroupName } from '@/adapto/whatsapp-groups/server'
-import { contactIdForFromMe, isLid } from '@/adapto/whatsapp-groups/from-me'
+import { contactIdForFromMe } from '@/adapto/whatsapp-groups/from-me'
 import { messageAuthorFrom } from '@/adapto/whatsapp-groups/author'
 import { stanzaMessageId } from '@/adapto/whatsapp-groups/message-key'
+import { handleWahaCallReceived } from '@/adapto/call-auto-reject/server'
+import { parseWahaEditEvent } from '@/adapto/inbox/edit-message'
+import {
+  resolveWahaPhone,
+  type LidResolutionFailure,
+} from '@/adapto/waha-lid/resolver'
+import {
+  buildMessagePreview,
+  recordSystemError,
+  type SystemErrorCategory,
+} from '@/adapto/system-errors/server'
 
 /**
  * WAHA → CRM bridge.
  *
  * Point WAHA's session webhook at:
  *   {APP_URL}/api/whatsapp/waha-webhook?token={WAHA_WEBHOOK_SECRET}
- * with events `message`, `message.ack`, `message.reaction` and `poll.vote`.
+ * with events `message`, `message.any`, `message.ack`, `message.reaction`, `message.edited`, `poll.vote` and `call.received`.
  *
  * Answers to buttons / lists / polls / numbered text menus are converted
  * to an `interactive` button_reply carrying the original button id, so
@@ -55,10 +65,13 @@ interface WahaMedia {
 
 interface WahaPayload {
   id?: string
+  editedMessageId?: string
   timestamp?: number
   from?: string
   to?: string
   fromMe?: boolean
+  isGroup?: boolean
+  isVideo?: boolean
   body?: string
   hasMedia?: boolean
   media?: WahaMedia | null
@@ -80,7 +93,20 @@ interface WahaPayload {
     type?: string
     notifyName?: string
     pushName?: string
-    key?: { remoteJidAlt?: string }
+    key?: {
+      remoteJid?: string
+      remoteJidAlt?: string
+      participant?: string
+      participantAlt?: string
+    }
+    Info?: {
+      Chat?: string
+      Sender?: string
+      SenderAlt?: string
+      RecipientAlt?: string
+      PushName?: string
+      IsGroup?: boolean
+    }
     [k: string]: unknown
   }
 }
@@ -193,14 +219,45 @@ function isIgnoredChat(chatId: string | undefined): boolean {
   return chatId.startsWith('status@') || chatId.endsWith('@newsletter')
 }
 
-/** Real phone digits for a chat id, resolving `@lid` identifiers when needed. */
-async function phoneFor(chatId: string, payload: WahaPayload): Promise<string | null> {
-  if (chatId.endsWith('@lid')) {
-    const alt = payload._data?.key?.remoteJidAlt
-    if (alt && alt.endsWith('@s.whatsapp.net')) return chatIdToPhone(alt)
-    return wahaResolveLid(chatId)
+async function resolveAccountIdByPhone(myPhone: string): Promise<string | null> {
+  if (!myPhone) return null
+  try {
+    const { data } = await supabaseAdmin()
+      .from('whatsapp_config')
+      .select('account_id')
+      .eq('phone_number_id', myPhone)
+      .maybeSingle()
+    return (data as { account_id?: string } | null)?.account_id ?? null
+  } catch {
+    return null
   }
-  return chatIdToPhone(chatId)
+}
+
+/** Real phone digits for a chat id, resolving `@lid` identifiers in layers. */
+async function phoneFor(
+  chatId: string,
+  payload: WahaPayload,
+  opts: {
+    direction: 'inbound' | 'outbound'
+    accountId: string | null
+    myPhone: string
+  },
+) {
+  return resolveWahaPhone({
+    db: supabaseAdmin(),
+    accountId: opts.accountId,
+    chatId,
+    payload,
+    direction: opts.direction,
+    myPhone: opts.myPhone,
+  })
+}
+
+function errorCategoryFor(code: string): SystemErrorCategory {
+  if (code === 'waha_timeout' || code === 'waha_unreachable') {
+    return 'waha_unreachable'
+  }
+  return 'lid_resolution'
 }
 
 function mediaType(media: WahaMedia, wahaType?: string): 'image' | 'video' | 'audio' | 'document' | 'sticker' {
@@ -294,26 +351,37 @@ async function matchOpenPrompt(
   return options ? matchOption(options, text) : null
 }
 
-async function toMetaBody(event: WahaEvent): Promise<Record<string, unknown> | null> {
+type ToMetaOutcome =
+  | { kind: 'meta'; body: Record<string, unknown> }
+  | { kind: 'failure'; failure: LidResolutionFailure; senderRef: string | null }
+  | null
+
+async function toMetaBody(
+  event: WahaEvent,
+  accountId: string | null,
+): Promise<ToMetaOutcome> {
   const payload = event.payload
   const meId = event.me?.id
   if (!payload || !meId) return null
 
   const myPhone = chatIdToPhone(meId)
   const metadata = { display_phone_number: myPhone, phone_number_id: myPhone }
-  const wrap = (value: Record<string, unknown>) => ({
-    object: 'whatsapp_business_account',
-    entry: [
-      {
-        id: 'waha',
-        changes: [
-          {
-            field: 'messages',
-            value: { messaging_product: 'whatsapp', metadata, ...value },
-          },
-        ],
-      },
-    ],
+  const wrap = (value: Record<string, unknown>): ToMetaOutcome => ({
+    kind: 'meta',
+    body: {
+      object: 'whatsapp_business_account',
+      entry: [
+        {
+          id: 'waha',
+          changes: [
+            {
+              field: 'messages',
+              value: { messaging_product: 'whatsapp', metadata, ...value },
+            },
+          ],
+        },
+      ],
+    },
   })
 
   const asInteractiveReply = (
@@ -345,8 +413,17 @@ async function toMetaBody(event: WahaEvent): Promise<Record<string, unknown> | n
     const chosen = vote?.selectedOptions?.[0]
     if (!vote?.id || !vote.from || !pollId || !chosen) return null
     if (vote.fromMe || !payload.poll?.fromMe || isIgnoredChat(vote.from)) return null
-    const phone = await phoneFor(vote.from, payload)
-    if (!phone) return null
+    const resolved = await phoneFor(vote.from, payload, {
+      direction: 'inbound',
+      accountId,
+      myPhone,
+    })
+    if (!resolved.phone) {
+      return resolved.failure
+        ? { kind: 'failure', failure: resolved.failure, senderRef: vote.from }
+        : null
+    }
+    const phone = resolved.phone
     const options = await promptByMessageId(pollId)
     const picked = options ? matchOption(options, chosen) : null
     if (!picked) {
@@ -365,8 +442,13 @@ async function toMetaBody(event: WahaEvent): Promise<Record<string, unknown> | n
     const status = ackToStatus(payload)
     const peer = payload.to ?? payload.from
     if (!status || isIgnoredChat(peer)) return null
-    const phone = await phoneFor(peer!, payload)
-    if (!phone) return null
+    const resolved = await phoneFor(peer!, payload, {
+      direction: 'outbound',
+      accountId,
+      myPhone,
+    })
+    if (!resolved.phone) return null
+    const phone = resolved.phone
     return wrap({
       statuses: [
         {
@@ -421,12 +503,17 @@ async function toMetaBody(event: WahaEvent): Promise<Record<string, unknown> | n
       const peer = contactIdForFromMe(payload)
       if (!peer) return null
 
-      // O peer pode ser LID ou telefone. `wahaResolveLid` já devolve o
-      // telefone em dígitos (ou null quando o WAHA não sabe).
-      const phone = isLid(peer)
-        ? await wahaResolveLid(peer)
-        : chatIdToPhone(peer)
-      if (!phone) return null
+      const resolved = await phoneFor(peer, payload, {
+        direction: 'outbound',
+        accountId,
+        myPhone,
+      })
+      if (!resolved.phone) {
+        return resolved.failure
+          ? { kind: 'failure', failure: resolved.failure, senderRef: peer }
+          : null
+      }
+      const phone = resolved.phone
 
       const message = buildMetaMessage(payload, phone)
       if (!message) return null
@@ -485,12 +572,22 @@ async function toMetaBody(event: WahaEvent): Promise<Record<string, unknown> | n
       })
     }
 
-    const phone = await phoneFor(payload.from!, payload)
-    if (!phone) {
-      console.warn('[waha-webhook] could not resolve a phone number for', payload.from)
-      return null
+    const resolved = await phoneFor(payload.from!, payload, {
+      direction: 'inbound',
+      accountId,
+      myPhone,
+    })
+    if (!resolved.phone) {
+      console.warn('[waha-webhook] could not resolve a phone number for', payload.from, resolved.failure?.code)
+      return resolved.failure
+        ? { kind: 'failure', failure: resolved.failure, senderRef: payload.from ?? null }
+        : null
     }
-    const name = payload._data?.notifyName ?? payload._data?.pushName
+    const phone = resolved.phone
+    const name =
+      payload._data?.Info?.PushName ??
+      payload._data?.notifyName ??
+      payload._data?.pushName
 
     // Button / list taps, and typed answers ("2", "Sim") to our last prompt.
     let picked: ReplyOption | null = nativeReply(payload._data)
@@ -513,8 +610,17 @@ async function toMetaBody(event: WahaEvent): Promise<Record<string, unknown> | n
     if (payload.fromMe || isIgnoredChat(payload.from)) return null
     const target = payload.reaction?.messageId
     if (!target) return null
-    const phone = await phoneFor(payload.from!, payload)
-    if (!phone) return null
+    const resolved = await phoneFor(payload.from!, payload, {
+      direction: 'inbound',
+      accountId,
+      myPhone,
+    })
+    if (!resolved.phone) {
+      return resolved.failure
+        ? { kind: 'failure', failure: resolved.failure, senderRef: payload.from ?? null }
+        : null
+    }
+    const phone = resolved.phone
     return wrap({
       contacts: [{ profile: {}, wa_id: phone }],
       messages: [
@@ -558,10 +664,172 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Server misconfigured' }, { status: 500 })
   }
 
-  const metaBody = await toMetaBody(event)
-  if (!metaBody) return NextResponse.json({ status: 'ignored' }, { status: 200 })
+  const myPhone = event.me?.id ? chatIdToPhone(event.me.id) : ''
+  const accountId = myPhone ? await resolveAccountIdByPhone(myPhone) : null
 
-  const raw = JSON.stringify(metaBody)
+  if (event.event === 'call.received') {
+    const payload = event.payload
+    const meId = event.me?.id
+    if (!payload || !meId || isIgnoredChat(payload.from) || isGroupChatId(payload.from)) {
+      return NextResponse.json({ status: 'ignored' }, { status: 200 })
+    }
+    const resolvedCall = payload.from
+      ? await phoneFor(payload.from, payload, {
+          direction: 'inbound',
+          accountId,
+          myPhone,
+        })
+      : null
+    const replyTarget = resolvedCall?.phone ?? null
+    const result = await handleWahaCallReceived({
+      db: supabaseAdmin(),
+      myPhone,
+      callId: payload.id,
+      from: payload.from,
+      fromMe: payload.fromMe,
+      isGroup: payload.isGroup,
+      replyTarget,
+    })
+    return NextResponse.json({ ...result, status: result.action }, { status: 200 })
+  }
+
+  if (event.event === 'message.edited') {
+    const payload = event.payload
+    const meId = event.me?.id
+    const parsed = parseWahaEditEvent(payload)
+    if (!parsed || !meId || isIgnoredChat(payload?.from)) {
+      return NextResponse.json({ status: 'ignored' }, { status: 200 })
+    }
+
+    const db = supabaseAdmin()
+    const myPhone = chatIdToPhone(meId)
+    const { data: cfg } = await db
+      .from('whatsapp_config')
+      .select('account_id')
+      .eq('phone_number_id', myPhone)
+      .maybeSingle()
+    if (!cfg?.account_id) {
+      return NextResponse.json({ status: 'ignored' }, { status: 200 })
+    }
+
+    type MatchedRow = {
+      id: string
+      conversation_id: string
+      content_type: string
+      conversations: { account_id: string } | { account_id: string }[] | null
+    }
+
+    const belongsToAccount = (row: MatchedRow) => {
+      const conv = Array.isArray(row.conversations)
+        ? row.conversations[0]
+        : row.conversations
+      return conv?.account_id === cfg.account_id
+    }
+
+    let target: MatchedRow | null = null
+
+    if (parsed.candidateMessageIds.length > 0) {
+      const { data: exactRows } = await db
+        .from('messages')
+        .select('id, conversation_id, content_type, conversations!inner(account_id)')
+        .in('message_id', parsed.candidateMessageIds)
+        .limit(5)
+      target =
+        ((exactRows as MatchedRow[] | null) ?? []).find(belongsToAccount) ?? null
+    }
+
+    if (!target && parsed.stanzaId) {
+      const { data: suffixRows } = await db
+        .from('messages')
+        .select('id, conversation_id, content_type, conversations!inner(account_id)')
+        .like('message_id', `%_${parsed.stanzaId}`)
+        .limit(5)
+      target =
+        ((suffixRows as MatchedRow[] | null) ?? []).find(belongsToAccount) ?? null
+    }
+
+    if (!target || target.content_type === 'deleted') {
+      return NextResponse.json({ status: 'ignored' }, { status: 200 })
+    }
+
+    await db
+      .from('messages')
+      .update({
+        content_text: parsed.newText,
+        edited_at: parsed.editedAt,
+      })
+      .eq('id', target.id)
+
+    const { data: latest } = await db
+      .from('messages')
+      .select('id')
+      .eq('conversation_id', target.conversation_id)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    if (latest?.id === target.id) {
+      await db
+        .from('conversations')
+        .update({ last_message_text: parsed.newText })
+        .eq('id', target.conversation_id)
+    }
+
+    return NextResponse.json({ status: 'edited', id: target.id }, { status: 200 })
+  }
+
+  const outcome = await toMetaBody(event, accountId)
+  if (!outcome) return NextResponse.json({ status: 'ignored' }, { status: 200 })
+
+  if (outcome.kind === 'failure') {
+    const isReprocess = Boolean(request.headers.get('x-adapto-reprocess-error-id'))
+    if (isReprocess) {
+      return NextResponse.json(
+        {
+          status: 'reprocess_failed',
+          errorCode: outcome.failure.code,
+          errorMessage: outcome.failure.message,
+          diagnostics: outcome.failure.diagnostics,
+        },
+        { status: 200 },
+      )
+    }
+
+    const senderName =
+      event.payload?._data?.Info?.PushName ??
+      event.payload?._data?.notifyName ??
+      event.payload?._data?.pushName ??
+      null
+
+    let errorId: string | null = null
+    if (accountId) {
+      errorId = await recordSystemError(supabaseAdmin(), {
+        accountId,
+        source: 'waha_webhook',
+        category: errorCategoryFor(outcome.failure.code),
+        severity: 'error',
+        eventType: event.event ?? null,
+        senderRef: outcome.senderRef,
+        senderName,
+        messagePreview: buildMessagePreview(event.payload),
+        errorCode: outcome.failure.code,
+        errorMessage: outcome.failure.message,
+        diagnostics: outcome.failure.diagnostics as unknown as Record<string, unknown>,
+        rawPayload: event,
+      })
+    }
+
+    return NextResponse.json(
+      {
+        status: 'error_logged',
+        errorId,
+        errorCode: outcome.failure.code,
+      },
+      { status: 200 },
+    )
+  }
+
+  const raw = JSON.stringify(outcome.body)
   const signature =
     'sha256=' + crypto.createHmac('sha256', secret).update(raw).digest('hex')
 

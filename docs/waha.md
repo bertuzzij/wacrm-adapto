@@ -50,7 +50,7 @@ Also required as before: Supabase vars and the encryption key.
    The script `PUT`s `/api/sessions/{session}` with the whole `config`, setting:
 
    - URL: `https://<your-crm>/api/whatsapp/waha-webhook?token=<WAHA_WEBHOOK_SECRET>`
-   - Events: `message`, `message.ack`, `message.reaction`, `poll.vote`
+   - Events: `message`, `message.any`, `message.ack`, `message.reaction`, `poll.vote`, `call.received`
 
    Things worth knowing before you run it:
 

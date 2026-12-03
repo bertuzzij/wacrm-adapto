@@ -92,9 +92,9 @@ export function toChatId(to: string): string {
   return `${trimmed.replace(/\D/g, '')}@c.us`
 }
 
-/** `5511999999999@c.us` → `5511999999999`. */
+/** `5511999999999@c.us` | `5511999999999:12@s.whatsapp.net` → `5511999999999`. */
 export function chatIdToPhone(chatId: string): string {
-  return chatId.split('@')[0].replace(/\D/g, '')
+  return chatId.split('@')[0].split(':')[0].replace(/\D/g, '')
 }
 
 /** WAHA returns the message id as a string (new) or `{ _serialized }` (old). */
@@ -389,6 +389,25 @@ export async function wahaSendReaction(args: {
   return { messageId: `waha-reaction-${args.targetMessageId}-${Date.now()}` }
 }
 
+/**
+ * Rejeita uma ligação recebida no WhatsApp via WAHA.
+ *
+ * Endpoint: `POST /api/{session}/calls/reject` com `{ from, id }`.
+ */
+export async function rejectWahaCall(args: {
+  from: string
+  id: string
+}): Promise<void> {
+  await wahaRequest(
+    'POST',
+    `/api/${encodeURIComponent(wahaSession())}/calls/reject`,
+    {
+      from: args.from,
+      id: args.id,
+    },
+  )
+}
+
 /** Mark an inbound message as read and show "typing…". Best-effort. */
 export async function wahaTyping(args: { messageId: string }): Promise<void> {
   // Message ids look like `false_5511999999999@c.us_3EB0...`.
@@ -432,6 +451,55 @@ export async function wahaDeleteMessage(args: {
   )
 }
 
+/**
+ * Edita o texto de uma mensagem já enviada no WhatsApp.
+ *
+ * Endpoint WAHA (suportado no motor GOWS):
+ *   PUT /api/{session}/chats/{chatId}/messages/{messageId}
+ *   Body: { text }
+ *
+ * Regras do próprio WhatsApp (validadas pelo chamador antes):
+ *   - apenas mensagens do próprio número;
+ *   - dentro da janela de 15 minutos após o envio.
+ */
+export async function wahaEditMessage(args: {
+  messageId: string
+  text: string
+}): Promise<void> {
+  const parts = args.messageId.split('_')
+  const chatId = parts.length >= 3 ? parts[1] : null
+  if (!chatId) {
+    throw new WahaApiError('message id sem chatId embutido', 400)
+  }
+
+  await wahaRequest(
+    'PUT',
+    `/api/${encodeURIComponent(wahaSession())}/chats/${encodeURIComponent(chatId)}/messages/${encodeURIComponent(args.messageId)}`,
+    { text: args.text },
+  )
+}
+
+/**
+ * Encaminha uma mensagem existente para outro chat (contato ou grupo) no WhatsApp.
+ *
+ * Endpoint WAHA (suportado no motor GOWS a partir de 2026.9.1):
+ *   POST /api/forwardMessage
+ *   Body: { session, chatId, messageId }
+ *
+ * Mantém o selo nativo "Encaminhada" no WhatsApp e evita re-upload de mídia.
+ */
+export async function wahaForwardMessage(args: {
+  to: string
+  messageId: string
+}): Promise<{ messageId: string }> {
+  const data = await wahaRequest('POST', '/api/forwardMessage', {
+    session: wahaSession(),
+    chatId: toChatId(args.to),
+    messageId: args.messageId,
+  })
+  return { messageId: stanzaMessageId(extractMessageId(data)) }
+}
+
 // ------------------------------------------------------------
 // Session / identity
 // ------------------------------------------------------------
@@ -449,17 +517,99 @@ export async function wahaGetSession(): Promise<WahaSessionInfo> {
   )
 }
 
+export type WahaLidLookupResult =
+  | { ok: true; phone: string }
+  | {
+      ok: false
+      code: 'not_found' | 'timeout' | 'unreachable' | 'http_error' | 'invalid_phone'
+      httpStatus?: number
+      detail?: string
+      retryable: boolean
+    }
+
+/**
+ * Resolve a `@lid` identifier to the real phone number with timeout and
+ * structured error classification (distinguishing tunnel/network failures
+ * from WAHA not knowing the LID).
+ */
+export async function wahaResolveLidDetailed(
+  lid: string,
+  opts: { timeoutMs?: number } = {},
+): Promise<WahaLidLookupResult> {
+  const timeoutMs = opts.timeoutMs ?? 5_000
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+
+  try {
+    const response = await fetch(
+      `${wahaBaseUrl()}/api/${encodeURIComponent(wahaSession())}/lids/${encodeURIComponent(lid)}`,
+      {
+        method: 'GET',
+        headers: wahaHeaders(false),
+        signal: controller.signal,
+        cache: 'no-store',
+      },
+    )
+
+    if (!response.ok) {
+      let detail = ''
+      try {
+        detail = (await response.text()).slice(0, 200)
+      } catch {
+        // ignore
+      }
+      if (response.status === 404) {
+        return { ok: false, code: 'not_found', httpStatus: 404, detail, retryable: false }
+      }
+      const retryable = response.status === 429 || response.status >= 500
+      return {
+        ok: false,
+        code: 'http_error',
+        httpStatus: response.status,
+        detail,
+        retryable,
+      }
+    }
+
+    const text = await response.text()
+    const data = (text ? JSON.parse(text) : {}) as { pn?: string | null }
+    if (!data?.pn) {
+      return { ok: false, code: 'not_found', retryable: false }
+    }
+    const digits = chatIdToPhone(data.pn)
+    if (digits.length < 8 || digits.length > 15) {
+      return {
+        ok: false,
+        code: 'invalid_phone',
+        detail: `pn=${data.pn}`,
+        retryable: false,
+      }
+    }
+    return { ok: true, phone: digits }
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      return {
+        ok: false,
+        code: 'timeout',
+        detail: `Timeout after ${timeoutMs}ms`,
+        retryable: true,
+      }
+    }
+    return {
+      ok: false,
+      code: 'unreachable',
+      detail: err instanceof Error ? err.message.slice(0, 200) : 'Network error',
+      retryable: true,
+    }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /** Resolve a `@lid` identifier to the real phone number, when WAHA knows it. */
 export async function wahaResolveLid(lid: string): Promise<string | null> {
-  try {
-    const data = await wahaRequest<{ pn?: string | null }>(
-      'GET',
-      `/api/${encodeURIComponent(wahaSession())}/lids/${encodeURIComponent(lid)}`,
-    )
-    return data.pn ? chatIdToPhone(data.pn) : null
-  } catch {
-    return null
-  }
+  const result = await wahaResolveLidDetailed(lid)
+  return result.ok ? result.phone : null
 }
 
 // ------------------------------------------------------------

@@ -9,6 +9,8 @@ import {
 } from "react";
 import {
   Send,
+  Check,
+  Pencil,
   LayoutTemplate,
   Paperclip,
   Image as ImageIcon,
@@ -41,7 +43,16 @@ import {
 import { useCan } from "@/hooks/use-can";
 import { EmojiButton } from "@/adapto/emoji-picker/picker";
 import { insertEmojiAtSelection } from "@/adapto/emoji-picker/insert-emoji";
-import { extractPastedFile } from "@/adapto/inbox/paste";
+import { extractPastedFiles } from "@/adapto/inbox/paste";
+import { MultiImageDraftPreview } from "@/adapto/inbox/multi-media/multi-image-preview";
+import {
+  MAX_MULTI_IMAGE_DRAFTS,
+  buildMediaSendPayloads,
+  nextActiveIndexAfterRemove,
+  planImageBatch,
+  uniqueUploadFile,
+  type ImageDraftItem,
+} from "@/adapto/inbox/multi-media/rules";
 import { MentionButton } from "@/adapto/whatsapp-groups/mention-button";
 import {
   wrapSelection,
@@ -122,6 +133,13 @@ interface MediaDraft {
   caption: string;
 }
 
+interface EditDraft {
+  /** Internal UUID of the message being edited. */
+  id: string;
+  /** Original message text loaded into the composer. */
+  text: string;
+}
+
 interface MessageComposerProps {
   conversationId: string;
   sessionExpired: boolean;
@@ -129,10 +147,14 @@ interface MessageComposerProps {
   isGroup?: boolean;
   onSend: (text: string, replyToId?: string) => void;
   onSendMedia: (payload: SendMediaPayload) => void;
+  onSendMediaBatch?: (payloads: SendMediaPayload[]) => void;
   onSendInteractive: (payload: InteractiveMessagePayload, replyToId?: string) => void;
   onOpenTemplates: () => void;
   replyTo?: ReplyDraft | null;
   onClearReply?: () => void;
+  editingMessage?: EditDraft | null;
+  onSaveEdit?: (messageId: string, newText: string) => Promise<boolean>;
+  onCancelEdit?: () => void;
 }
 
 function formatDuration(seconds: number): string {
@@ -152,10 +174,14 @@ export function MessageComposer({
   isGroup = false,
   onSend,
   onSendMedia,
+  onSendMediaBatch,
   onSendInteractive,
   onOpenTemplates,
   replyTo,
   onClearReply,
+  editingMessage,
+  onSaveEdit,
+  onCancelEdit,
 }: MessageComposerProps) {
   const t = useTranslations("Inbox.composer");
   const tGate = useTranslations("GatedButton");
@@ -164,6 +190,15 @@ export function MessageComposer({
   const [sending, setSending] = useState(false);
   const [drafting, setDrafting] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Sincroniza o texto do compositor ao entrar ou sair do modo de edição
+  // (padrão sem setState em useEffect).
+  const [prevEditingId, setPrevEditingId] = useState<string | null>(null);
+  const editingId = editingMessage?.id ?? null;
+  if (editingId !== prevEditingId) {
+    setPrevEditingId(editingId);
+    setText(editingMessage ? editingMessage.text : "");
+  }
 
   // Enter-to-send only on devices with a mouse/keyboard (fine pointer).
   // On touch devices (phones) Enter inserts a newline and the Send button
@@ -186,20 +221,28 @@ export function MessageComposer({
   const [savingQuickReply, setSavingQuickReply] = useState(false);
   const [quickReplyOpen, setQuickReplyOpen] = useState(false);
 
-  // Media attachment state. `draft` holds an uploaded-but-not-yet-sent
-  // attachment; `busy` covers the upload/transcode window.
+  // Media attachment state. `draft` holds a single video/document/audio
+  // draft; `imageDrafts` holds 1..N staged images (WhatsApp-style multi-attach).
   const [draft, setDraft] = useState<MediaDraft | null>(null);
+  const [imageDrafts, setImageDrafts] = useState<ImageDraftItem[]>([]);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [uploadingImagesCount, setUploadingImagesCount] = useState(0);
   const [busy, setBusy] = useState(false);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const documentInputRef = useRef<HTMLInputElement>(null);
-  // Mirror of `draft` for the unmount cleanup, which can't read render
-  // state. Kept in sync below so navigating away with a staged-but-unsent
-  // attachment GCs the orphaned object.
+  // Mirror of `draft` and `imageDrafts` for the unmount cleanup, which can't
+  // read render state. `uploadSessionRef` invalidates in-flight image uploads
+  // if the user discards or unmounts mid-upload so they get GC'd immediately.
   const draftRef = useRef<MediaDraft | null>(null);
+  const imageDraftsRef = useRef<ImageDraftItem[]>([]);
+  const uploadSessionRef = useRef(0);
   useEffect(() => {
     draftRef.current = draft;
   }, [draft]);
+  useEffect(() => {
+    imageDraftsRef.current = imageDrafts;
+  }, [imageDrafts]);
 
   // Best-effort GC of a staged object the user never sent. Fire-and-forget.
   const removeStaged = useCallback((path: string | undefined) => {
@@ -237,9 +280,13 @@ export function MessageComposer({
     return () => {
       clearTimer();
       cancelledRef.current = true;
+      uploadSessionRef.current += 1;
       // stop() releases the mic stream + audio context inside opus-recorder.
       void recorderRef.current?.stop().catch(() => {});
       removeStaged(draftRef.current?.path);
+      for (const item of imageDraftsRef.current) {
+        removeStaged(item.path);
+      }
     };
   }, [clearTimer, removeStaged]);
 
@@ -251,12 +298,36 @@ export function MessageComposer({
     el.style.height = `${Math.min(el.scrollHeight, 96)}px`;
   }, []);
 
+  // Foca o campo e posiciona o cursor no fim ao abrir uma mensagem para edição.
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    if (editingId) {
+      el.focus();
+      const len = el.value.length;
+      el.setSelectionRange(len, len);
+      adjustHeight();
+    } else {
+      el.style.height = "auto";
+    }
+  }, [editingId, adjustHeight]);
+
   const handleSend = useCallback(async () => {
     const trimmed = text.trim();
     if (!trimmed || sending || sessionExpired) return;
 
     setSending(true);
     try {
+      if (editingMessage && onSaveEdit) {
+        const ok = await onSaveEdit(editingMessage.id, trimmed);
+        if (ok) {
+          setText("");
+          if (textareaRef.current) {
+            textareaRef.current.style.height = "auto";
+          }
+        }
+        return;
+      }
       onSend(trimmed, replyTo?.id);
       setText("");
       if (textareaRef.current) {
@@ -265,7 +336,7 @@ export function MessageComposer({
     } finally {
       setSending(false);
     }
-  }, [text, sending, sessionExpired, onSend, replyTo?.id]);
+  }, [text, sending, sessionExpired, editingMessage, onSaveEdit, onSend, replyTo?.id]);
 
   // Insere o emoji onde o cursor está, como o WhatsApp faz. O `setTimeout`
   // é necessário porque o foco volta para o textarea só depois do
@@ -412,12 +483,18 @@ export function MessageComposer({
         }
       }
 
+      if (e.key === "Escape" && editingMessage && onCancelEdit) {
+        e.preventDefault();
+        onCancelEdit();
+        return;
+      }
+
       if (e.key === "Enter" && !e.shiftKey && enterSends) {
         e.preventDefault();
         handleSend();
       }
     },
-    [handleSend, enterSends, text, adjustHeight]
+    [handleSend, enterSends, text, adjustHeight, editingMessage, onCancelEdit]
   );
 
   const handleChange = useCallback(
@@ -554,6 +631,20 @@ export function MessageComposer({
     [openInteractiveBuilder, adjustHeight],
   );
 
+  const clearImageDrafts = useCallback(
+    (gc: boolean) => {
+      uploadSessionRef.current += 1;
+      if (gc) {
+        for (const item of imageDraftsRef.current) {
+          removeStaged(item.path);
+        }
+      }
+      setImageDrafts([]);
+      setActiveImageIndex(0);
+    },
+    [removeStaged],
+  );
+
   // Upload a captured file to chat-media and stage it as a draft.
   const stageUpload = useCallback(
     async (kind: ComposerMediaKind, file: File) => {
@@ -574,8 +665,9 @@ export function MessageComposer({
       setBusy(true);
       try {
         const { publicUrl, path } = await uploadAccountMedia(CHAT_MEDIA_BUCKET, file);
-        // Replacing an existing draft? GC the previous object first.
+        // Replacing an existing draft? GC the previous object(s) first.
         removeStaged(draftRef.current?.path);
+        clearImageDrafts(true);
         setDraft({ kind, mediaUrl: publicUrl, path, filename: file.name, caption: "" });
       } catch (err) {
         toast.error(err instanceof Error ? err.message : t("uploadFailed"));
@@ -583,33 +675,135 @@ export function MessageComposer({
         setBusy(false);
       }
     },
+    [removeStaged, clearImageDrafts, t],
+  );
+
+  // Upload 1..N imagens para o bucket `chat-media` e anexa à fila atual.
+  const stageImageFiles = useCallback(
+    async (files: readonly File[]) => {
+      if (files.length === 0) return;
+
+      const plan = planImageBatch(
+        files,
+        imageDraftsRef.current.length,
+        MEDIA_MAX_BYTES_BY_KIND.image,
+      );
+
+      for (const file of plan.tooLarge) {
+        toast.error(
+          t("fileTooLarge", {
+            size: (file.size / 1024 / 1024).toFixed(1),
+            kind: t("mediaKind.image"),
+            max: Math.round(MEDIA_MAX_BYTES_BY_KIND.image / 1024 / 1024),
+          }),
+        );
+      }
+      if (plan.unsupported.length > 0) {
+        toast.error(t("unsupportedFilesSkipped", { count: plan.unsupported.length }));
+      }
+      if (plan.overLimitCount > 0) {
+        toast.warning(
+          t("tooManyImages", {
+            max: MAX_MULTI_IMAGE_DRAFTS,
+            added: plan.accepted.length,
+          }),
+        );
+      }
+      if (plan.accepted.length === 0) return;
+
+      // Se havia vídeo/documento/áudio no rascunho, descarta antes de abrir imagens.
+      if (draftRef.current) {
+        removeStaged(draftRef.current.path);
+        setDraft(null);
+      }
+
+      const session = uploadSessionRef.current;
+      setBusy(true);
+      setUploadingImagesCount((c) => c + plan.accepted.length);
+      try {
+        const settled = await Promise.allSettled(
+          plan.accepted.map(async (file, idx) => {
+            const nonce = `${Date.now().toString(36)}-${idx}-${Math.random().toString(36).slice(2, 6)}`;
+            const uploadFile = uniqueUploadFile(file, nonce);
+            const { publicUrl, path } = await uploadAccountMedia(
+              CHAT_MEDIA_BUCKET,
+              uploadFile,
+            );
+            const item: ImageDraftItem = {
+              id: `${nonce}-${file.name}`,
+              kind: "image",
+              mediaUrl: publicUrl,
+              path,
+              filename: file.name,
+              caption: "",
+            };
+            return item;
+          }),
+        );
+
+        const uploaded: ImageDraftItem[] = [];
+        let failedCount = 0;
+        for (const res of settled) {
+          if (res.status === "fulfilled") {
+            uploaded.push(res.value);
+          } else {
+            failedCount += 1;
+          }
+        }
+
+        // O usuário descartou/enviou ou desmontou o componente no meio do upload:
+        // remove do Storage tudo que terminou tarde para não deixar órfão.
+        if (uploadSessionRef.current !== session) {
+          for (const item of uploaded) {
+            removeStaged(item.path);
+          }
+          return;
+        }
+
+        if (failedCount > 0) {
+          toast.error(t("uploadFailed"));
+        }
+
+        if (uploaded.length > 0) {
+          const prevCount = imageDraftsRef.current.length;
+          setImageDrafts((prev) => [...prev, ...uploaded]);
+          if (prevCount === 0) {
+            setActiveImageIndex(0);
+          } else {
+            setActiveImageIndex(prevCount);
+          }
+        }
+      } finally {
+        setUploadingImagesCount((c) => Math.max(0, c - plan.accepted.length));
+        setBusy(false);
+      }
+    },
     [removeStaged, t],
   );
 
   const handlePicked = useCallback(
-    (kind: "image" | "video" | "document", file: File | undefined) => {
+    (kind: "video" | "document", file: File | undefined) => {
       if (file) void stageUpload(kind, file);
     },
     [stageUpload],
   );
 
-  // Colar um print direto no campo (Ctrl+V).
+  // Colar um ou mais prints direto no campo (Ctrl+V).
   //
   // O gesto mais comum no atendimento: o cliente manda um erro, o atendente
-  // recorta e cola. Antes disso só existia o clipe, que abre o seletor de
-  // arquivos — três cliques onde deveria haver nenhum.
+  // recorta e cola. Se já houver imagens no rascunho ou se todas as entradas
+  // forem imagens, elas entram na fila multi-imagem (como no WhatsApp).
   //
   // `preventDefault` só quando há arquivo: se o clipboard traz só texto, o
-  // comportamento padrão do textarea deve seguir (colar o texto). Chamar
-  // prevent sempre impediria colar texto no campo.
+  // comportamento padrão do textarea/input deve seguir (colar o texto).
   const handlePaste = useCallback(
-    (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    (event: React.ClipboardEvent<HTMLTextAreaElement | HTMLInputElement>) => {
       if (readOnly || busy) return;
 
       const data = event.clipboardData;
       if (!data) return;
 
-      const extracted = extractPastedFile(
+      const extracted = extractPastedFiles(
         Array.from(data.items ?? []).map((item) => ({
           kind: item.kind,
           type: item.type,
@@ -618,12 +812,26 @@ export function MessageComposer({
         (index) => data.items[index]?.getAsFile() ?? null,
       );
 
-      if (!extracted) return; // deixa o paste de texto seguir normalmente
+      if (extracted.length === 0) return; // deixa o paste de texto seguir normalmente
 
       event.preventDefault();
-      void stageUpload(extracted.kind, extracted.file);
+
+      const imageFiles = extracted
+        .filter((e) => e.kind === "image")
+        .map((e) => e.file);
+      if (imageFiles.length > 0 && (imageFiles.length === extracted.length || imageDraftsRef.current.length > 0)) {
+        void stageImageFiles(imageFiles);
+        return;
+      }
+
+      const first = extracted[0];
+      if (first.kind === "image") {
+        void stageImageFiles([first.file]);
+      } else {
+        void stageUpload(first.kind, first.file);
+      }
     },
-    [readOnly, busy, stageUpload],
+    [readOnly, busy, stageImageFiles, stageUpload],
   );
 
   // ---- Voice recording (client-side Ogg/Opus, no server transcode) ---
@@ -646,6 +854,7 @@ export function MessageComposer({
       try {
         const { publicUrl, path } = await uploadAccountMedia(CHAT_MEDIA_BUCKET, file);
         removeStaged(draftRef.current?.path);
+        clearImageDrafts(true);
         setDraft({ kind: "audio", mediaUrl: publicUrl, path, filename: file.name, caption: "" });
       } catch (err) {
         toast.error(err instanceof Error ? err.message : t("uploadFailed"));
@@ -653,7 +862,7 @@ export function MessageComposer({
         setBusy(false);
       }
     },
-    [removeStaged, t],
+    [removeStaged, clearImageDrafts, t],
   );
 
   const startRecording = useCallback(async () => {
@@ -741,6 +950,52 @@ export function MessageComposer({
     setDraft((d) => (d ? { ...d, caption } : d));
   }, []);
 
+  // ---- Multi-image draft send / discard / edit ----------------------
+
+  const sendImageDrafts = useCallback(() => {
+    if (imageDrafts.length === 0 || busy) return;
+    const payloads = buildMediaSendPayloads(imageDrafts, replyTo?.id);
+    // Os objetos agora pertencem às mensagens enviadas — limpa sem GC.
+    clearImageDrafts(false);
+    onClearReply?.();
+    if (onSendMediaBatch) {
+      onSendMediaBatch(payloads);
+    } else {
+      for (const payload of payloads) {
+        onSendMedia(payload);
+      }
+    }
+  }, [
+    imageDrafts,
+    busy,
+    replyTo?.id,
+    clearImageDrafts,
+    onClearReply,
+    onSendMediaBatch,
+    onSendMedia,
+  ]);
+
+  const discardImageDrafts = useCallback(() => {
+    clearImageDrafts(true);
+  }, [clearImageDrafts]);
+
+  const removeImageDraft = useCallback((index: number) => {
+    const current = imageDraftsRef.current;
+    const target = current[index];
+    if (!target) return;
+    removeStaged(target.path);
+    setImageDrafts((prev) => prev.filter((_, i) => i !== index));
+    setActiveImageIndex((prevActive) =>
+      nextActiveIndexAfterRemove(current.length, prevActive, index),
+    );
+  }, [removeStaged]);
+
+  const setImageCaption = useCallback((index: number, caption: string) => {
+    setImageDrafts((prev) =>
+      prev.map((item, i) => (i === index ? { ...item, caption } : item)),
+    );
+  }, []);
+
   // ---- Render --------------------------------------------------------
 
   return (
@@ -754,7 +1009,29 @@ export function MessageComposer({
         paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))",
       }}
     >
-      {replyTo && (
+      {editingMessage && (
+        <div className="mb-2 flex items-center gap-2 rounded-lg border-l-2 border-primary bg-muted/70 px-3 py-1.5">
+          <Pencil className="h-3.5 w-3.5 shrink-0 text-primary" />
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-semibold text-primary">
+              {t("editingMessage")}
+            </p>
+            <p className="truncate text-xs text-muted-foreground">
+              {editingMessage.text}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onCancelEdit}
+            aria-label={t("cancelEdit")}
+            title={t("cancelEdit")}
+            className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+      {replyTo && !editingMessage && (
         <div className="mb-2">
           <ReplyQuote
             authorLabel={replyTo.authorLabel}
@@ -785,9 +1062,11 @@ export function MessageComposer({
         ref={imageInputRef}
         type="file"
         accept={PICKER_ACCEPT.image}
+        multiple
         className="hidden"
         onChange={(e) => {
-          handlePicked("image", e.target.files?.[0]);
+          const files = Array.from(e.target.files ?? []);
+          if (files.length > 0) void stageImageFiles(files);
           e.target.value = "";
         }}
       />
@@ -812,7 +1091,23 @@ export function MessageComposer({
         }}
       />
 
-      {draft ? (
+      {imageDrafts.length > 0 || uploadingImagesCount > 0 ? (
+        <MultiImageDraftPreview
+          drafts={imageDrafts}
+          activeIndex={activeImageIndex}
+          uploadingCount={uploadingImagesCount}
+          busy={busy}
+          readOnly={readOnly}
+          captionMax={MEDIA_CAPTION_MAX}
+          onSelect={setActiveImageIndex}
+          onCaptionChange={setImageCaption}
+          onRemoveItem={removeImageDraft}
+          onDiscardAll={discardImageDrafts}
+          onAddMore={() => imageInputRef.current?.click()}
+          onSend={sendImageDrafts}
+          onPaste={handlePaste}
+        />
+      ) : draft ? (
         <MediaDraftPreview
           draft={draft}
           busy={busy}
@@ -1002,9 +1297,16 @@ export function MessageComposer({
             gateReason={tGate("reasons.sendMessages")}
             disabled={!text.trim() || sessionExpired || sending}
             onClick={handleSend}
+            title={editingMessage ? t("saveEdit") : undefined}
             className="order-1 h-9 w-9 shrink-0 bg-primary p-0 hover:bg-primary/90 disabled:opacity-40 sm:order-3"
           >
-            <Send className="h-4 w-4" />
+            {sending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : editingMessage ? (
+              <Check className="h-4 w-4" />
+            ) : (
+              <Send className="h-4 w-4" />
+            )}
           </GatedButton>
         </div>
       )}

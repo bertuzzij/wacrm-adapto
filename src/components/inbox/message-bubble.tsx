@@ -22,6 +22,7 @@ import {
   Phone,
   Copy,
   Ban,
+  Forward,
   type LucideIcon,
 } from "lucide-react";
 import { format } from "date-fns";
@@ -419,6 +420,17 @@ export function MessageBubble({
             : "rounded-bl-md bg-muted text-foreground",
         )}
       >
+        {message.is_forwarded && message.content_type !== "deleted" && (
+          <div
+            className={cn(
+              "mb-1 flex items-center gap-1 text-[11px] italic",
+              isAgent ? "text-primary-foreground/75" : "text-muted-foreground",
+            )}
+          >
+            <Forward className="h-3 w-3 shrink-0" />
+            <span>{t("forwarded")}</span>
+          </div>
+        )}
         {reply && (
           <ReplyQuote
             authorLabel={reply.authorLabel}
@@ -464,6 +476,16 @@ export function MessageBubble({
             >
               <Sparkles className="h-2.5 w-2.5" />
               {t("aiBadge")}
+            </span>
+          )}
+          {message.edited_at && message.content_type !== "deleted" && (
+            <span
+              className={cn(
+                "text-[10px] italic",
+                isAgent ? "text-primary-foreground/70" : "text-muted-foreground",
+              )}
+            >
+              {t("edited")}
             </span>
           )}
           <span

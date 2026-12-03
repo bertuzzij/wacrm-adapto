@@ -75,6 +75,15 @@ export function notificationIconUrl(): string {
   return base ? `${base}/icons/icon-256.png` : '/icons/icon-256.png'
 }
 
+/** Resolve caminho relativo para URL absoluta quando `NEXT_PUBLIC_SITE_URL` existe. */
+export function resolveNotificationUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path
+  const base = siteUrl()
+  if (!base) return path
+  const normalized = path.startsWith('/') ? path : `/${path}`
+  return `${base}${normalized}`
+}
+
 /**
  * App ID do OneSignal.
  *

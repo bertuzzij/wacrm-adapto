@@ -118,15 +118,16 @@ describe('o envio usa o OneSignal e mira inscrições válidas', () => {
   })
 
   it('filtra inscrições mortas antes de enviar', () => {
-    // `invalid_identifier: true` marca os registros deixados por tentativas
-    // antigas com o service worker no caminho errado.
-    expect(sender).toMatch(/invalid_identifier\s*!==\s*true/)
+    // Exige `enabled === true` e `token` presente: inscrições órfãs ou sem
+    // token ficam fora do envio.
+    expect(sender).toMatch(/sub\.enabled\s*===\s*true\s*&&\s*Boolean\(sub\.token\)/)
   })
 
-  it('só envia para inscrições de membros da própria conta', () => {
-    // Sem este filtro, a inscrição de outra pessoa receberia o conteúdo da
-    // mensagem.
-    expect(sender).toMatch(/wanted\.has\(p\.external_user_id\)/)
+  it('só busca inscrições dos membros da própria conta', () => {
+    // Consulta por `external_id` de cada membro da conta, nunca um broadcast
+    // global que possa vazar para outra conta.
+    expect(sender).toMatch(/externalIds\.map/)
+    expect(sender).toMatch(/users\/by\/external_id/)
   })
 
   it('NÃO usa web_push_topic', () => {

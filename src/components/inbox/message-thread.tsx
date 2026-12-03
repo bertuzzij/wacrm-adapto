@@ -65,6 +65,12 @@ import { resolveAssignmentResult } from "@/lib/inbox/assignment";
 import { resolveMessagingWindow } from "@/adapto/messaging-window/config";
 import { failedDraftFrom, retryNeedsConfirm } from "@/adapto/inbox/retry";
 import { ScrollToBottomButton } from "@/adapto/inbox/scroll-to-bottom-button";
+import { ForwardSelectionBar } from "@/adapto/inbox/forward/selection-bar";
+import { ForwardDialog } from "@/adapto/inbox/forward/forward-dialog";
+import {
+  MAX_FORWARD_MESSAGES,
+  canForwardMessage,
+} from "@/adapto/inbox/forward/rules";
 import { useMessagingWindowEnabled } from "@/adapto/messaging-window/use-messaging-window";
 import {
   businessReactionOn,
@@ -215,6 +221,8 @@ export function MessageThread({
   const t = useTranslations("Inbox.messageThread");
   const tTimer = useTranslations("Inbox.sessionTimer");
   const tQuote = useTranslations("Inbox.replyQuote");
+  const tActions = useTranslations("Inbox.actions");
+  const tForward = useTranslations("Inbox.forward");
 
   const { user, accountId } = useAuth();
   // Ligado por omissão: até a leitura chegar, vale a regra que já existia.
@@ -284,6 +292,13 @@ export function MessageThread({
     }, 700);
   }, [isRefreshing, onRefresh]);
   const [replyTo, setReplyTo] = useState<ReplyDraft | null>(null);
+  const [editingMessage, setEditingMessage] = useState<{
+    id: string;
+    text: string;
+  } | null>(null);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedMessageIds, setSelectedMessageIds] = useState<string[]>([]);
+  const [forwardDialogOpen, setForwardDialogOpen] = useState(false);
   // Which attachment the media viewer is showing. Lives here rather than in
   // the bubble so the viewer can page through every image/video in the
   // thread (issue #373). Paired with the conversation it belongs to and read
@@ -566,10 +581,14 @@ export function MessageThread({
     };
   }, [conversationId]);
 
-  // Clear any in-progress reply draft when the active conversation changes —
-  // a quote pulled from conversation A shouldn't bleed into conversation B.
+  // Clear any in-progress reply/edit draft when the active conversation changes —
+  // a quote or edit pulled from conversation A shouldn't bleed into conversation B.
   useEffect(() => {
     setReplyTo(null);
+    setEditingMessage(null);
+    setSelectionMode(false);
+    setSelectedMessageIds([]);
+    setForwardDialogOpen(false);
   }, [conversationId]);
 
   // Reset the server-side unread_count to 0 whenever an unread count
@@ -783,6 +802,17 @@ export function MessageThread({
     [conversation, onNewMessage, onUpdateMessage, t],
   );
 
+  // Envio sequencial de múltiplas imagens: aguarda cada envio para preservar
+  // a ordem escolhida no compositor tanto no CRM quanto no WhatsApp.
+  const handleSendMediaBatch = useCallback(
+    async (payloads: SendMediaPayload[]) => {
+      for (const payload of payloads) {
+        await handleSendMedia(payload);
+      }
+    },
+    [handleSendMedia],
+  );
+
   const handleSendInteractive = useCallback(
     async (payload: InteractiveMessagePayload, replyToId?: string) => {
       if (!conversation) return;
@@ -965,13 +995,91 @@ export function MessageThread({
 
   const handleStartReply = useCallback(
     (msg: Message) => {
+      setEditingMessage(null);
       setReplyTo({
         id: msg.id,
         authorLabel: authorLabelFor(msg),
         preview: buildReplyPreview(msg, tQuote),
       });
     },
-    [authorLabelFor],
+    [authorLabelFor, tQuote],
+  );
+
+  const handleStartEdit = useCallback((msg: Message) => {
+    setReplyTo(null);
+    setSelectionMode(false);
+    setSelectedMessageIds([]);
+    setEditingMessage({
+      id: msg.id,
+      text: msg.content_text ?? "",
+    });
+  }, []);
+
+  const handleStartForward = useCallback((msg: Message) => {
+    setReplyTo(null);
+    setEditingMessage(null);
+    setSelectionMode(true);
+    setSelectedMessageIds([msg.id]);
+  }, []);
+
+  const handleCancelSelection = useCallback(() => {
+    setSelectionMode(false);
+    setSelectedMessageIds([]);
+    setForwardDialogOpen(false);
+  }, []);
+
+  const handleToggleSelectMessage = useCallback(
+    (msg: Message) => {
+      if (!canForwardMessage(msg)) return;
+      setSelectedMessageIds((prev) => {
+        if (prev.includes(msg.id)) {
+          return prev.filter((id) => id !== msg.id);
+        }
+        if (prev.length >= MAX_FORWARD_MESSAGES) {
+          toast.error(tForward("maxMessagesHint", { max: MAX_FORWARD_MESSAGES }));
+          return prev;
+        }
+        return [...prev, msg.id];
+      });
+    },
+    [tForward],
+  );
+
+  const handleSaveEdit = useCallback(
+    async (messageId: string, newText: string): Promise<boolean> => {
+      try {
+        const res = await fetch("/api/whatsapp/message", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message_id: messageId, text: newText }),
+        });
+        const data = (await res.json().catch(() => null)) as {
+          error?: string;
+          unchanged?: boolean;
+          content_text?: string;
+          edited_at?: string;
+        } | null;
+
+        if (!res.ok) {
+          toast.error(data?.error ?? tActions("editFailed"));
+          return false;
+        }
+
+        if (!data?.unchanged) {
+          onUpdateMessage(messageId, {
+            content_text: data?.content_text ?? newText,
+            edited_at: data?.edited_at ?? new Date().toISOString(),
+          });
+          toast.success(tActions("edited"));
+        }
+        setEditingMessage(null);
+        return true;
+      } catch {
+        toast.error(tActions("editFailed"));
+        return false;
+      }
+    },
+    [onUpdateMessage, tActions],
   );
 
   // Single reaction-set primitive. emoji === "" removes; otherwise adds/swaps.
@@ -1336,11 +1444,17 @@ export function MessageThread({
                       const next = current?.emoji === emoji ? "" : emoji;
                       void postReaction(msg.id, next);
                     };
-                    return (
+                    const isSelectable = canForwardMessage(msg);
+                    const isSelected =
+                      selectionMode && selectedMessageIds.includes(msg.id);
+                    const bubbleRow = (
                       <MessageActions
                         key={msg.id}
                         message={msg}
                         onReply={() => handleStartReply(msg)}
+                        onEdit={() => handleStartEdit(msg)}
+                        onForward={() => handleStartForward(msg)}
+                        hideToolbar={selectionMode}
                         onReact={(emoji) => {
                           if (emoji) void postReaction(msg.id, emoji);
                         }}
@@ -1370,10 +1484,42 @@ export function MessageThread({
                           reply={reply}
                           reactions={msgReactions}
                           onToggleReaction={handlePillToggle}
-                          onOpenMedia={handleMediaChange}
+                          onOpenMedia={selectionMode ? undefined : handleMediaChange}
                           onRetry={handleRetry}
                         />
                       </MessageActions>
+                    );
+
+                    if (!selectionMode) return bubbleRow;
+
+                    return (
+                      <div
+                        key={msg.id}
+                        onClick={() => {
+                          if (isSelectable) handleToggleSelectMessage(msg);
+                        }}
+                        className={cn(
+                          "flex items-center gap-2.5 rounded-lg px-1.5 py-1 transition-colors",
+                          isSelectable && "cursor-pointer hover:bg-muted/40",
+                          isSelected && "bg-primary/10 hover:bg-primary/15",
+                        )}
+                      >
+                        <div className="flex h-5 w-5 shrink-0 items-center justify-center">
+                          {isSelectable && (
+                            <span
+                              className={cn(
+                                "flex h-5 w-5 items-center justify-center rounded-full border transition-colors",
+                                isSelected
+                                  ? "border-primary bg-primary text-primary-foreground"
+                                  : "border-muted-foreground/40 bg-card",
+                              )}
+                            >
+                              {isSelected && <Check className="h-3 w-3" />}
+                            </span>
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">{bubbleRow}</div>
+                      </div>
                     );
                   })}
                 </div>
@@ -1406,25 +1552,41 @@ export function MessageThread({
         }}
       />
 
-      {/* Composer. Grupos passaram a aceitar envio: o número é o mesmo, e
-          a mensagem sai como o WhatsApp da empresa — igual ao que já
-          acontece quando alguém responde pelo celular. O aviso abaixo do
-          campo lembra que todo mundo no grupo lê. */}
-      <MessageComposer
-        conversationId={conversation.id}
-        sessionExpired={sessionInfo.expired}
-        isGroup={conversation.kind === "group"}
-        onSend={handleSend}
-        onSendMedia={handleSendMedia}
-        onSendInteractive={handleSendInteractive}
-        onOpenTemplates={handleOpenTemplates}
-        replyTo={replyTo}
-        onClearReply={() => setReplyTo(null)}
-      />
+      {/* Composer — ou barra de seleção quando o atendente está encaminhando mensagens. */}
+      {selectionMode ? (
+        <ForwardSelectionBar
+          selectedCount={selectedMessageIds.length}
+          onCancel={handleCancelSelection}
+          onForward={() => setForwardDialogOpen(true)}
+        />
+      ) : (
+        <MessageComposer
+          conversationId={conversation.id}
+          sessionExpired={sessionInfo.expired}
+          isGroup={conversation.kind === "group"}
+          onSend={handleSend}
+          onSendMedia={handleSendMedia}
+          onSendMediaBatch={handleSendMediaBatch}
+          onSendInteractive={handleSendInteractive}
+          onOpenTemplates={handleOpenTemplates}
+          replyTo={replyTo}
+          onClearReply={() => setReplyTo(null)}
+          editingMessage={editingMessage}
+          onSaveEdit={handleSaveEdit}
+          onCancelEdit={() => setEditingMessage(null)}
+        />
+      )}
       {/* O aviso "mensagem enviada para o grupo" saiu daqui: ocupava uma
           faixa fixa no rodapé para dizer o que o próprio seletor de
           conversa já indica (o cabeçalho mostra o grupo, e o compositor só
           existe em conversa onde se pode responder). */}
+
+      <ForwardDialog
+        open={forwardDialogOpen}
+        onOpenChange={setForwardDialogOpen}
+        messageIds={selectedMessageIds}
+        onForwarded={handleCancelSelection}
+      />
 
       <TemplatePicker
         open={templateModalOpen}

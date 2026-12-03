@@ -97,23 +97,21 @@ export function pastedFileName(mime: string, now: number = Date.now()): string {
 }
 
 /**
- * Extrai um anexo do clipboard, se houver.
+ * Extrai todos os anexos reconhecíveis do clipboard (em ordem).
  *
- * Ordem deliberada: primeiro `items` (onde o Chrome coloca a imagem), só
- * depois `files` (preenchido por outros navegadores). Ler `files` primeiro
- * funcionaria no Firefox e falharia no Chrome — o inverso do navegador que
- * este time usa.
- *
- * Devolve `null` quando o clipboard não tem arquivo reconhecível, e nesse
- * caso o chamador deixa o paste seguir o fluxo normal (colar texto).
+ * Útil quando o usuário copia múltiplos arquivos de imagem no Explorador
+ * e cola direto no compositor. Segue a mesma precedência de `items` antes
+ * de `files` para funcionar no Chrome e no Firefox.
  */
-export function extractPastedFile(
+export function extractPastedFiles(
   items: readonly ClipboardItemLike[] | null | undefined,
   files: readonly File[] | null | undefined,
   getAsFile: (index: number) => File | null,
   now: number = Date.now()
-): ExtractedPaste | null {
-  // 1) `items`: é onde o Chrome entrega a imagem colada.
+): ExtractedPaste[] {
+  const results: ExtractedPaste[] = [];
+
+  // 1) `items`: é onde o Chrome entrega imagens coladas.
   if (items && items.length > 0) {
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
@@ -130,10 +128,13 @@ export function extractPastedFile(
       const named =
         file.name && file.name !== 'blob' && file.name.includes('.')
           ? file
-          : new File([file], pastedFileName(item.type, now), { type: item.type });
+          : new File([file], pastedFileName(item.type, now + results.length), {
+              type: item.type,
+            });
 
-      return { kind, file: named };
+      results.push({ kind, file: named });
     }
+    if (results.length > 0) return results;
   }
 
   // 2) `files`: caminho alternativo, usado quando `items` não traz nada.
@@ -141,9 +142,29 @@ export function extractPastedFile(
     for (const file of files) {
       const kind = kindForMime(file.type);
       if (!kind) continue;
-      return { kind, file };
+      results.push({ kind, file });
     }
   }
 
-  return null;
+  return results;
+}
+
+/**
+ * Extrai um anexo do clipboard, se houver.
+ *
+ * Ordem deliberada: primeiro `items` (onde o Chrome coloca a imagem), só
+ * depois `files` (preenchido por outros navegadores). Ler `files` primeiro
+ * funcionaria no Firefox e falharia no Chrome — o inverso do navegador que
+ * este time usa.
+ *
+ * Devolve `null` quando o clipboard não tem arquivo reconhecível, e nesse
+ * caso o chamador deixa o paste seguir o fluxo normal (colar texto).
+ */
+export function extractPastedFile(
+  items: readonly ClipboardItemLike[] | null | undefined,
+  files: readonly File[] | null | undefined,
+  getAsFile: (index: number) => File | null,
+  now: number = Date.now()
+): ExtractedPaste | null {
+  return extractPastedFiles(items, files, getAsFile, now)[0] ?? null;
 }

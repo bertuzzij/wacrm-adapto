@@ -1,10 +1,12 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-import { CornerUpLeft, Copy, SmilePlus, Trash2, Loader2 } from "lucide-react";
+import { CornerUpLeft, Copy, Forward, Pencil, SmilePlus, Trash2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { shouldOpenTouchToolbar } from "@/lib/inbox/context-menu";
+import { canEditMessage } from "@/adapto/inbox/edit-message";
+import { canForwardMessage } from "@/adapto/inbox/forward/rules";
 import {
   Popover,
   PopoverContent,
@@ -21,6 +23,10 @@ interface MessageActionsProps {
   message: Message;
   onReply: () => void;
   onReact: (emoji: string) => void;
+  onEdit?: () => void;
+  onForward?: () => void;
+  /** Oculta a barra flutuante enquanto o modo de seleção múltipla estiver ativo. */
+  hideToolbar?: boolean;
   children: ReactNode;
 }
 
@@ -33,6 +39,9 @@ export function MessageActions({
   message,
   onReply,
   onReact,
+  onEdit,
+  onForward,
+  hideToolbar = false,
   children,
 }: MessageActionsProps) {
   const t = useTranslations("Inbox.actions");
@@ -82,6 +91,22 @@ export function MessageActions({
 
   const handleReply = () => {
     onReply();
+    setTouchOpen(false);
+  };
+
+  // Editar: só mensagem própria de texto, já enviada e dentro da janela de
+  // 15 minutos (regra oficial do WhatsApp).
+  const editable = Boolean(onEdit) && canEditMessage(message);
+
+  const handleEdit = () => {
+    onEdit?.();
+    setTouchOpen(false);
+  };
+
+  const forwardable = Boolean(onForward) && canForwardMessage(message);
+
+  const handleForward = () => {
+    onForward?.();
     setTouchOpen(false);
   };
 
@@ -140,6 +165,7 @@ export function MessageActions({
        *  area. See issue #165. */}
       <div className="group/actions relative min-w-0 max-w-[75%]">
         {children}
+      {!hideToolbar && (
       <div
         data-touch-open={touchOpen || pickerOpen ? "true" : undefined}
         className={cn(
@@ -189,6 +215,28 @@ export function MessageActions({
         >
           <Copy className="h-3.5 w-3.5" />
         </button>
+        {forwardable && (
+          <button
+            type="button"
+            onClick={handleForward}
+            className="flex h-5 w-5 items-center justify-center rounded-full text-popover-foreground hover:bg-muted hover:text-foreground"
+            aria-label={t("forward")}
+            title={t("forward")}
+          >
+            <Forward className="h-3.5 w-3.5" />
+          </button>
+        )}
+        {editable && (
+          <button
+            type="button"
+            onClick={handleEdit}
+            className="flex h-5 w-5 items-center justify-center rounded-full text-popover-foreground hover:bg-muted hover:text-foreground"
+            aria-label={t("edit")}
+            title={t("edit")}
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </button>
+        )}
         {deletable && (
           <button
             type="button"
@@ -206,6 +254,7 @@ export function MessageActions({
           </button>
         )}
       </div>
+      )}
       </div>
     </div>
   );

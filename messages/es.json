@@ -466,7 +466,16 @@
         "document": "documento",
         "audio": "audio"
       },
-      "uploadFailed": "Falló la carga."
+      "uploadFailed": "Falló la carga.",
+      "editingMessage": "Editando mensaje",
+      "cancelEdit": "Cancelar edición",
+      "saveEdit": "Guardar edición",
+      "addMorePhotos": "Agregar más fotos",
+      "removeAllAttachments": "Quitar todos los adjuntos",
+      "tooManyImages": "Límite de {max} imágenes por envío. Solo se agregaron las primeras {added}.",
+      "unsupportedFilesSkipped": "Se omitieron {count} archivo(s) por formato no compatible.",
+      "uploadingImages": "Subiendo {count} imagen(es)…",
+      "sendImagesCount": "Enviar {count} imágenes"
     },
     "bubble": {
       "photo": "Foto",
@@ -490,7 +499,9 @@
       "retry": "Reenviar",
       "deleted": "Este mensaje fue eliminado",
       "transcribe": "Transcribir audio",
-      "transcribeFailed": "No se pudo transcribir"
+      "transcribeFailed": "No se pudo transcribir",
+      "edited": "Editado",
+      "forwarded": "Reenviado"
     },
     "mediaViewer": {
       "counter": "{index} de {total}",
@@ -516,7 +527,11 @@
       "copyFailed": "Error al copiar",
       "deleteConfirm": "¿Eliminar este mensaje para todos en WhatsApp? No se puede deshacer.",
       "deleteFailed": "No se pudo eliminar el mensaje",
-      "deleted": "Mensaje eliminado"
+      "deleted": "Mensaje eliminado",
+      "edit": "Editar mensaje",
+      "edited": "Mensaje editado",
+      "editFailed": "No se pudo editar el mensaje",
+      "forward": "Reenviar mensaje"
     },
     "replyQuote": {
       "photo": "[Foto]",
@@ -589,6 +604,28 @@
       "large": "archivo grande",
       "play": "Ver vídeo",
       "close": "Cerrar vídeo"
+    },
+    "forward": {
+      "cancelSelection": "Cancelar selección",
+      "selectedCount": "{count, plural, =1 {1 mensaje seleccionado} other {# mensajes seleccionados}}",
+      "maxMessagesHint": "Límite de {max} mensajes por reenvío",
+      "forwardAction": "Reenviar",
+      "dialogTitle": "Reenviar a...",
+      "searchPlaceholder": "Buscar contacto, grupo o escribir número...",
+      "filterAll": "Todos",
+      "filterContacts": "Contactos",
+      "filterGroups": "Grupos",
+      "unnamedGroup": "Grupo sin nombre",
+      "groupLabel": "Grupo",
+      "newPhoneHint": "Reenviar a este número",
+      "removeTarget": "Quitar destino",
+      "noTargetsFound": "No se encontraron contactos ni grupos.",
+      "maxTargetsReached": "Límite de {max} destinatarios por reenvío.",
+      "summary": "{messages} msg · {targets}/{max} destinos",
+      "sendForward": "Reenviar",
+      "forwardSuccess": "{messages, plural, =1 {1 mensaje reenviado} other {# mensajes reenviados}} a {targets, plural, =1 {1 destino} other {# destinos}}.",
+      "forwardPartial": "{messages} envío(s) completado(s) a {targets} destino(s), con {failed} error(es).",
+      "forwardFailed": "No se pudieron reenviar los mensajes."
     }
   },
   "Contacts": {
@@ -2407,6 +2444,34 @@
       "syncResultPreserved": "{count} nombre(s) preservado(s) (editados por ti)",
       "syncResultFailed": "{count} fallo(s)"
     },
+    "wahaCalls": {
+      "title": "Rechazo automático de llamadas",
+      "description": "Rechaza llamadas entrantes de WhatsApp fuera del horario de atención o cuando el bloqueo manual está activado.",
+      "forceRejectLabel": "Rechazar llamadas ahora",
+      "forceRejectDesc": "Fuerza el rechazo automático inmediato de cualquier llamada, incluso dentro del horario.",
+      "startTimeLabel": "Hora de inicio",
+      "endTimeLabel": "Hora de fin",
+      "timezoneLabel": "Zona horaria",
+      "activeDaysLabel": "Días activos para llamadas",
+      "day0": "Dom",
+      "day1": "Lun",
+      "day2": "Mar",
+      "day3": "Mié",
+      "day4": "Jue",
+      "day5": "Vie",
+      "day6": "Sáb",
+      "autoReplyLabel": "Mensaje automático al rechazar",
+      "autoReplyPlaceholder": "Nuestro horario de atención por llamada es de 08:00 a 17:00. Envía un texto o audio por aquí.",
+      "autoReplyHint": "Déjalo vacío para rechazar llamadas sin enviar mensaje automático.",
+      "cooldownLabel": "Espera anti-spam (minutos)",
+      "cooldownHint": "Intervalo mínimo entre respuestas automáticas al mismo contacto (0 desactiva).",
+      "adminOnlyHint": "Solo los administradores de la cuenta pueden cambiar esta configuración.",
+      "save": "Guardar reglas de llamadas",
+      "saving": "Guardando...",
+      "saveSuccess": "Reglas de llamadas actualizadas",
+      "saveFailed": "No se pudieron guardar las reglas de llamadas",
+      "loadFailed": "No se pudieron cargar las reglas de llamadas"
+    },
     "messagingWindow": {
       "title": "Ventana de mensajes",
       "description": "Controla la regla de 24 horas en el campo de escritura de la bandeja de entrada.",
@@ -3230,6 +3295,34 @@
       "idRequired": "Indica el mensaje a transcribir.",
       "messageNotFound": "Mensaje no encontrado.",
       "notAudio": "Este mensaje no es un audio."
+    },
+    "edit": {
+      "wahaOnly": "Editar mensajes solo está disponible en modo WAHA.",
+      "idRequired": "Indica el mensaje a editar.",
+      "textRequired": "Escribe el nuevo texto del mensaje.",
+      "textTooLong": "El texto no puede superar los {max} caracteres.",
+      "messageNotFound": "Mensaje no encontrado.",
+      "customerMessage": "No se puede editar un mensaje del cliente — solo los tuyos.",
+      "notSent": "Este mensaje aún no fue enviado.",
+      "deletedMessage": "No se puede editar un mensaje eliminado.",
+      "unsupportedType": "Solo se pueden editar mensajes de texto.",
+      "windowExpired": "El plazo de 15 minutos de WhatsApp para editar este mensaje expiró.",
+      "unknownWahaError": "Error desconocido de WhatsApp.",
+      "wahaError": "WhatsApp rechazó la edición: {message}",
+      "dbFailed": "El mensaje fue editado en WhatsApp pero no se pudo actualizar en el CRM."
+    },
+    "forward": {
+      "wahaOnly": "Reenviar mensajes solo está disponible en modo WAHA.",
+      "messagesRequired": "Selecciona al menos un mensaje para reenviar.",
+      "tooManyMessages": "Puedes reenviar como máximo {max} mensajes a la vez.",
+      "targetsRequired": "Selecciona al menos un destinatario.",
+      "tooManyTargets": "Puedes reenviar a un máximo de {max} destinatarios a la vez.",
+      "noForwardableMessages": "Ninguno de los mensajes seleccionados se puede reenviar.",
+      "noValidTargets": "No se encontraron destinatarios válidos.",
+      "invalidPhone": "Número de teléfono inválido.",
+      "unsupportedMessage": "Este tipo de mensaje no se puede reenviar.",
+      "unknownError": "Error desconocido al reenviar.",
+      "failed": "WhatsApp rechazó el reenvío."
     }
   },
   "Pwa": {

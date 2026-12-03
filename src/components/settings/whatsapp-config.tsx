@@ -26,6 +26,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Switch } from '@/components/ui/switch';
 import { SettingsPanelHead } from './settings-panel-head';
+import { WahaCallRejectCard } from '@/adapto/call-auto-reject/panel';
 import {
   Accordion,
   AccordionItem,
@@ -576,21 +577,26 @@ export function WhatsAppConfig() {
           Fica no topo, antes de qualquer campo, para ninguém digitar antes
           de ler. */}
       {mode === 'waha' ? (
-        <Alert className="mb-6" data-testid="waha-mode-notice">
-          <Info className="h-4 w-4" aria-hidden />
-          <AlertTitle>{t('wahaModeTitle')}</AlertTitle>
-          <AlertDescription>
-            {t('wahaModeDesc')}
-            <span className="mt-2 block">
-              <Link
-                href="/settings?tab=waha"
-                className="font-medium text-primary underline underline-offset-3 hover:no-underline"
-              >
-                {t('wahaModeLink')}
-              </Link>
-            </span>
-          </AlertDescription>
-        </Alert>
+        <>
+          <Alert className="mb-6" data-testid="waha-mode-notice">
+            <Info className="h-4 w-4" aria-hidden />
+            <AlertTitle>{t('wahaModeTitle')}</AlertTitle>
+            <AlertDescription>
+              {t('wahaModeDesc')}
+              <span className="mt-2 block">
+                <Link
+                  href="/settings?tab=waha"
+                  className="font-medium text-primary underline underline-offset-3 hover:no-underline"
+                >
+                  {t('wahaModeLink')}
+                </Link>
+              </span>
+            </AlertDescription>
+          </Alert>
+          <div className="mb-6">
+            <WahaCallRejectCard />
+          </div>
+        </>
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">

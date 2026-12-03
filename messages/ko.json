@@ -466,7 +466,16 @@
         "document": "문서",
         "audio": "오디오"
       },
-      "uploadFailed": "업로드에 실패했습니다."
+      "uploadFailed": "업로드에 실패했습니다.",
+      "editingMessage": "메시지 수정 중",
+      "cancelEdit": "수정 취소",
+      "saveEdit": "수정 저장",
+      "addMorePhotos": "사진 더 추가",
+      "removeAllAttachments": "모든 첨부파일 제거",
+      "tooManyImages": "한 번에 최대 {max}장의 이미지만 보낼 수 있습니다. 처음 {added}장만 추가되었습니다.",
+      "unsupportedFilesSkipped": "지원하지 않는 형식의 파일 {count}개를 건너뛰었습니다.",
+      "uploadingImages": "이미지 {count}장 업로드 중…",
+      "sendImagesCount": "이미지 {count}장 보내기"
     },
     "bubble": {
       "photo": "사진",
@@ -490,7 +499,9 @@
       "retry": "다시 보내기",
       "deleted": "이 메시지는 삭제되었습니다",
       "transcribe": "오디오 트랜스크립트",
-      "transcribeFailed": "트랜스크립트 실패"
+      "transcribeFailed": "트랜스크립트 실패",
+      "edited": "수정됨",
+      "forwarded": "전달됨"
     },
     "mediaViewer": {
       "counter": "{total}개 중 {index}번째",
@@ -516,7 +527,11 @@
       "copyFailed": "복사 실패",
       "deleteConfirm": "WhatsApp에서 모두에게 이 메시지를 삭제할까요? 되돌릴 수 없습니다.",
       "deleteFailed": "메시지를 삭제하지 못했습니다",
-      "deleted": "메시지가 삭제되었습니다"
+      "deleted": "메시지가 삭제되었습니다",
+      "edit": "메시지 수정",
+      "edited": "메시지가 수정되었습니다",
+      "editFailed": "메시지를 수정하지 못했습니다",
+      "forward": "메시지 전달"
     },
     "replyQuote": {
       "photo": "[사진]",
@@ -589,6 +604,28 @@
       "large": "큰 파일",
       "play": "동영상 재생",
       "close": "동영상 닫기"
+    },
+    "forward": {
+      "cancelSelection": "선택 취소",
+      "selectedCount": "{count}개 메시지 선택됨",
+      "maxMessagesHint": "한 번에 최대 {max}개까지 전달할 수 있습니다",
+      "forwardAction": "전달",
+      "dialogTitle": "전달 대상 선택...",
+      "searchPlaceholder": "연락처, 그룹 검색 또는 전화번호 입력...",
+      "filterAll": "전체",
+      "filterContacts": "연락처",
+      "filterGroups": "그룹",
+      "unnamedGroup": "이름 없는 그룹",
+      "groupLabel": "그룹",
+      "newPhoneHint": "이 번호로 전달",
+      "removeTarget": "대상 제거",
+      "noTargetsFound": "연락처나 그룹을 찾을 수 없습니다.",
+      "maxTargetsReached": "한 번에 최대 {max}개의 대상까지 선택할 수 있습니다.",
+      "summary": "{messages}개 메시지 · {targets}/{max} 대상",
+      "sendForward": "전달",
+      "forwardSuccess": "{messages}개 메시지를 {targets}개 채팅으로 전달했습니다.",
+      "forwardPartial": "{targets}개 채팅으로 {messages}건 전달됨 ({failed}건 실패).",
+      "forwardFailed": "메시지를 전달하지 못했습니다."
     }
   },
   "Contacts": {
@@ -2407,6 +2444,34 @@
       "syncResultPreserved": "이름 {count}개 유지됨 (직접 수정함)",
       "syncResultFailed": "실패 {count}건"
     },
+    "wahaCalls": {
+      "title": "통화 자동 거절",
+      "description": "영업 시간 외이거나 수동 거절 스위치가 켜져 있을 때 WhatsApp 수신 전화를 자동으로 거절합니다.",
+      "forceRejectLabel": "지금 전화 거절",
+      "forceRejectDesc": "영업 시간 중에도 모든 수신 전화를 즉시 거절합니다.",
+      "startTimeLabel": "시작 시간",
+      "endTimeLabel": "종료 시간",
+      "timezoneLabel": "시간대",
+      "activeDaysLabel": "통화 허용 요일",
+      "day0": "일",
+      "day1": "월",
+      "day2": "화",
+      "day3": "수",
+      "day4": "목",
+      "day5": "금",
+      "day6": "토",
+      "autoReplyLabel": "거절 시 자동 응답 메시지",
+      "autoReplyPlaceholder": "전화 상담 시간은 08:00~17:00입니다. 텍스트나 음성 메시지를 남겨주세요.",
+      "autoReplyHint": "비워 두면 자동 메시지 없이 전화만 거절합니다.",
+      "cooldownLabel": "스팸 방지 대기 시간(분)",
+      "cooldownHint": "동일 연락처에 대한 자동 응답 최소 간격(0은 비활성화).",
+      "adminOnlyHint": "계정 관리자만 이 설정을 변경할 수 있습니다.",
+      "save": "통화 규칙 저장",
+      "saving": "저장 중...",
+      "saveSuccess": "통화 규칙이 업데이트되었습니다",
+      "saveFailed": "통화 규칙을 저장하지 못했습니다",
+      "loadFailed": "통화 규칙을 불러오지 못했습니다"
+    },
     "messagingWindow": {
       "title": "메시지 전송 가능 시간",
       "description": "받은편지함 입력창의 24시간 규칙을 제어합니다.",
@@ -3230,6 +3295,34 @@
       "idRequired": "트랜스크립트할 메시지를 지정하세요.",
       "messageNotFound": "메시지를 찾을 수 없습니다.",
       "notAudio": "이 메시지는 오디오가 아닙니다."
+    },
+    "edit": {
+      "wahaOnly": "메시지 수정은 WAHA 모드에서만 사용할 수 있습니다.",
+      "idRequired": "수정할 메시지를 지정하세요.",
+      "textRequired": "새 메시지 내용을 입력하세요.",
+      "textTooLong": "텍스트는 {max}자를 초과할 수 없습니다.",
+      "messageNotFound": "메시지를 찾을 수 없습니다.",
+      "customerMessage": "고객의 메시지는 수정할 수 없습니다 — 본인 것만 가능합니다.",
+      "notSent": "이 메시지는 아직 전송되지 않았습니다.",
+      "deletedMessage": "삭제된 메시지는 수정할 수 없습니다.",
+      "unsupportedType": "텍스트 메시지만 수정할 수 있습니다.",
+      "windowExpired": "이 메시지를 수정할 수 있는 WhatsApp 15분 제한 시간이 지났습니다.",
+      "unknownWahaError": "알 수 없는 WhatsApp 오류입니다.",
+      "wahaError": "WhatsApp이 수정을 거부했습니다: {message}",
+      "dbFailed": "WhatsApp에서는 수정되었지만 CRM에 반영하지 못했습니다."
+    },
+    "forward": {
+      "wahaOnly": "메시지 전달은 WAHA 모드에서만 사용할 수 있습니다.",
+      "messagesRequired": "전달할 메시지를 하나 이상 선택하세요.",
+      "tooManyMessages": "한 번에 최대 {max}개의 메시지만 전달할 수 있습니다.",
+      "targetsRequired": "전달할 대상을 하나 이상 선택하세요.",
+      "tooManyTargets": "한 번에 최대 {max}개의 대상에게만 전달할 수 있습니다.",
+      "noForwardableMessages": "선택한 메시지 중 전달할 수 있는 항목이 없습니다.",
+      "noValidTargets": "유효한 대상을 찾을 수 없습니다.",
+      "invalidPhone": "유효하지 않은 전화번호입니다.",
+      "unsupportedMessage": "이 메시지 유형은 전달할 수 없습니다.",
+      "unknownError": "알 수 없는 전달 오류입니다.",
+      "failed": "WhatsApp이 전달을 거부했습니다."
     }
   },
   "Pwa": {
