@@ -71,6 +71,11 @@ import {
   MAX_FORWARD_MESSAGES,
   canForwardMessage,
 } from "@/adapto/inbox/forward/rules";
+import {
+  MULTI_IMAGE_SEND_DELAY_MS,
+  TRANSIENT_GATEWAY_RETRY_DELAYS_MS,
+  isTransientGatewayError,
+} from "@/adapto/inbox/multi-media/rules";
 import { useMessagingWindowEnabled } from "@/adapto/messaging-window/use-messaging-window";
 import {
   businessReactionOn,
@@ -763,51 +768,81 @@ export function MessageThread({
       onNewMessage(optimisticMsg);
       setReplyTo(null);
 
-      try {
-        const res = await fetch("/api/whatsapp/send", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            conversation_id: conversation.id,
-            message_type: payload.kind,
-            media_url: payload.mediaUrl,
-            content_text: contentText,
-            filename: payload.filename,
-            reply_to_message_id: payload.replyToId,
-          }),
-        });
+      const requestBody = JSON.stringify({
+        conversation_id: conversation.id,
+        message_type: payload.kind,
+        media_url: payload.mediaUrl,
+        content_text: contentText,
+        filename: payload.filename,
+        reply_to_message_id: payload.replyToId,
+      });
 
-        const data = await res.json().catch(() => ({}));
+      let lastReason: string | null = null;
+      const maxAttempts = 1 + TRANSIENT_GATEWAY_RETRY_DELAYS_MS.length;
 
-        if (!res.ok) {
-          const reason = data?.error || `HTTP ${res.status}`;
-          console.error("Failed to send media:", reason);
-          toast.error(t("sendFailed", { reason }));
-          onUpdateMessage(tempId, { status: "failed" });
-          // The upload never reached the recipient — GC the orphaned
-          // object rather than leaving it in the public bucket forever.
-          void deleteAccountMedia(CHAT_MEDIA_BUCKET, payload.path).catch(() => {});
-          return;
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        try {
+          const res = await fetch("/api/whatsapp/send", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: requestBody,
+          });
+
+          const data = await res.json().catch(() => ({}));
+
+          if (res.ok) {
+            onUpdateMessage(tempId, confirmedSendUpdate(data));
+            return;
+          }
+
+          const hasAppError =
+            typeof data?.error === "string" && data.error.trim().length > 0;
+          lastReason = hasAppError ? data.error : `HTTP ${res.status}`;
+
+          if (
+            isTransientGatewayError(res.status, hasAppError) &&
+            attempt < TRANSIENT_GATEWAY_RETRY_DELAYS_MS.length
+          ) {
+            await new Promise((r) =>
+              setTimeout(r, TRANSIENT_GATEWAY_RETRY_DELAYS_MS[attempt]),
+            );
+            continue;
+          }
+
+          break;
+        } catch (err) {
+          console.error("Failed to send media:", err);
+          lastReason = err instanceof Error ? err.message : t("networkError");
+          if (attempt < TRANSIENT_GATEWAY_RETRY_DELAYS_MS.length) {
+            await new Promise((r) =>
+              setTimeout(r, TRANSIENT_GATEWAY_RETRY_DELAYS_MS[attempt]),
+            );
+            continue;
+          }
+          break;
         }
-
-        onUpdateMessage(tempId, confirmedSendUpdate(data));
-      } catch (err) {
-        console.error("Failed to send media:", err);
-        const reason = err instanceof Error ? err.message : t("networkError");
-        toast.error(t("sendFailed", { reason }));
-        onUpdateMessage(tempId, { status: "failed" });
-        void deleteAccountMedia(CHAT_MEDIA_BUCKET, payload.path).catch(() => {});
       }
+
+      const reason = lastReason ?? t("networkError");
+      console.error("Failed to send media:", reason);
+      toast.error(t("sendFailed", { reason }));
+      onUpdateMessage(tempId, { status: "failed" });
+      // The upload never reached the recipient — GC the orphaned
+      // object rather than leaving it in the public bucket forever.
+      void deleteAccountMedia(CHAT_MEDIA_BUCKET, payload.path).catch(() => {});
     },
     [conversation, onNewMessage, onUpdateMessage, t],
   );
 
-  // Envio sequencial de múltiplas imagens: aguarda cada envio para preservar
-  // a ordem escolhida no compositor tanto no CRM quanto no WhatsApp.
+  // Envio sequencial de múltiplas imagens com pequeno espaçamento entre
+  // chamadas para preservar a ordem e evitar 502 transitório no proxy/WAHA.
   const handleSendMediaBatch = useCallback(
     async (payloads: SendMediaPayload[]) => {
-      for (const payload of payloads) {
-        await handleSendMedia(payload);
+      for (let i = 0; i < payloads.length; i++) {
+        await handleSendMedia(payloads[i]);
+        if (i < payloads.length - 1) {
+          await new Promise((r) => setTimeout(r, MULTI_IMAGE_SEND_DELAY_MS));
+        }
       }
     },
     [handleSendMedia],

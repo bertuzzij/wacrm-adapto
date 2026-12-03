@@ -17,6 +17,37 @@ import { kindForMime } from '../paste';
  */
 export const MAX_MULTI_IMAGE_DRAFTS = 10;
 
+/**
+ * Intervalo entre envios consecutivos de um lote de imagens.
+ *
+ * Sem pausa, 4+ chamadas seguidas a `/api/whatsapp/send` (cada uma
+ * baixando imagem no WAHA e disparando webhook de eco) podem derrubar
+ * conexões keep-alive no proxy reverso / túnel Cloudflare com HTTP 502.
+ */
+export const MULTI_IMAGE_SEND_DELAY_MS = 450;
+
+/**
+ * Backoff para retry automático quando o gateway/proxy devolve 502/503/504
+ * transitório (sem payload JSON de erro da aplicação).
+ */
+export const TRANSIENT_GATEWAY_RETRY_DELAYS_MS = [1200, 2500] as const;
+
+/**
+ * Identifica erro transitório de gateway/proxy (Cloudflare, Nginx, túnel)
+ * onde vale tentar de novo automaticamente.
+ *
+ * Só considera transitório quando NÃO há `data.error` vindo da API do CRM:
+ * um 502 com JSON `{ error: "Meta API error: ..." }` significa que o Next.js
+ * processou a requisição e o provedor rejeitou explicitamente.
+ */
+export function isTransientGatewayError(
+  status: number,
+  hasAppErrorMessage: boolean,
+): boolean {
+  if (hasAppErrorMessage) return false;
+  return status === 502 || status === 503 || status === 504;
+}
+
 export interface ImageDraftItem {
   /** Identificador local estável para key do React e remoção precisa. */
   id: string;

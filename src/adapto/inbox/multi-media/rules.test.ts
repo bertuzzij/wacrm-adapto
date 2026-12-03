@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_MULTI_IMAGE_DRAFTS,
   buildMediaSendPayloads,
+  isTransientGatewayError,
   nextActiveIndexAfterRemove,
   planImageBatch,
   uniqueBatchFileName,
@@ -156,5 +157,24 @@ describe('buildMediaSendPayloads', () => {
         replyToId: undefined,
       },
     ]);
+  });
+});
+
+describe('isTransientGatewayError', () => {
+  it('retorna true para 502/503/504 sem mensagem JSON da aplicação', () => {
+    expect(isTransientGatewayError(502, false)).toBe(true);
+    expect(isTransientGatewayError(503, false)).toBe(true);
+    expect(isTransientGatewayError(504, false)).toBe(true);
+  });
+
+  it('retorna false quando a aplicação devolveu erro JSON estruturado', () => {
+    expect(isTransientGatewayError(502, true)).toBe(false);
+    expect(isTransientGatewayError(503, true)).toBe(false);
+  });
+
+  it('retorna false para outros status HTTP (400, 429, 500)', () => {
+    expect(isTransientGatewayError(400, false)).toBe(false);
+    expect(isTransientGatewayError(429, false)).toBe(false);
+    expect(isTransientGatewayError(500, false)).toBe(false);
   });
 });
