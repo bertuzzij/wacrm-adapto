@@ -40,6 +40,34 @@ const ONESIGNAL_API = 'https://api.onesignal.com/notifications'
 /** Limite da API: até 20.000 aliases por chamada. Muito acima do real. */
 const MAX_ALIASES = 20000
 
+/**
+ * Cache curto em memória das inscrições ativas por conta.
+ *
+ * Antes, toda mensagem recebida fazia:
+ *   1) SELECT user_id FROM profiles WHERE account_id = ... (~150ms)
+ *   2) GET api.onesignal.com/apps/{appId}/users/by/external_id/{id} (~250-400ms)
+ * ANTES de disparar o POST /notifications.
+ *
+ * Como inscrições de aparelho mudam raramente, cachear por 2 minutos (e
+ * invalidar imediatamente se o OneSignal recusar ou devolver 0 recipients)
+ * economiza ~400–600ms em toda notificação com o app fechado.
+ */
+const SUBSCRIPTION_CACHE_TTL_MS = 2 * 60 * 1000
+const EMPTY_SUBSCRIPTION_CACHE_TTL_MS = 15 * 1000
+
+const subscriptionCache = new Map<
+  string,
+  { ids: string[]; memberCount: number; expiresAt: number }
+>()
+
+export function invalidatePushSubscriptionCache(accountId?: string): void {
+  if (accountId) {
+    subscriptionCache.delete(accountId)
+  } else {
+    subscriptionCache.clear()
+  }
+}
+
 export interface PushPayload {
   title: string
   body: string
@@ -178,37 +206,57 @@ export async function sendPushToAccount(
     return { sent: 0, pruned: 0, skipped: true, reason: 'not-configured' }
   }
 
-  const externalIds = await accountMembers(accountId)
-  if (externalIds.length === 0) {
-    return { sent: 0, pruned: 0, skipped: true, reason: 'no-members' }
-  }
-
   const appId = onesignalAppId()!
   const restKey = onesignalRestKey()!
 
-  // -------------------------------------------------------------------
-  // Alvo: subscription_ids, NÃO external_id.
-  //
-  // Medido em produção, com um usuário que tinha 3 inscrições (1 válida e
-  // 2 mortas de tentativas antigas). Enviar por `include_aliases` devolvia:
-  //
-  //   {"errors":{"invalid_aliases":{"external_id":["2ae39d2c-...",
-  //                                                "2ae39d2c-..."]}}}
-  //
-  // Ou seja: UMA inscrição inválida no mesmo usuário envenena o alias
-  // inteiro e o envio não sai para NINGUÉM — nem para os aparelhos bons.
-  // O mesmo envio por `include_subscription_ids` devolveu
-  // successful=1, failed=0.
-  //
-  // A causa das inscrições mortas é a nossa própria migração: cada
-  // tentativa com o service worker no caminho errado (Typical Site x
-  // Custom Code) registrou um aparelho que nunca completou. Elas ficam no
-  // OneSignal como `invalid_identifier=true`.
-  //
-  // Alvo por subscription_id também é mais preciso: o aviso vai para os
-  // aparelhos que existem, em vez de depender de o alias estar limpo.
-  // -------------------------------------------------------------------
-  const subscriptionIds = await activeSubscriptionIds(externalIds)
+  let subscriptionIds: string[]
+  let fallbackRecipientCount = 1
+  const nowMs = Date.now()
+  const cachedSubs = subscriptionCache.get(accountId)
+  if (cachedSubs && cachedSubs.expiresAt > nowMs) {
+    subscriptionIds = cachedSubs.ids
+    fallbackRecipientCount = cachedSubs.memberCount
+  } else {
+    const externalIds = await accountMembers(accountId)
+    if (externalIds.length === 0) {
+      return { sent: 0, pruned: 0, skipped: true, reason: 'no-members' }
+    }
+    fallbackRecipientCount = externalIds.length
+
+    // -------------------------------------------------------------------
+    // Alvo: subscription_ids, NÃO external_id.
+    //
+    // Medido em produção, com um usuário que tinha 3 inscrições (1 válida e
+    // 2 mortas de tentativas antigas). Enviar por `include_aliases` devolvia:
+    //
+    //   {"errors":{"invalid_aliases":{"external_id":["2ae39d2c-...",
+    //                                                "2ae39d2c-..."]}}}
+    //
+    // Ou seja: UMA inscrição inválida no mesmo usuário envenena o alias
+    // inteiro e o envio não sai para NINGUÉM — nem para os aparelhos bons.
+    // O mesmo envio por `include_subscription_ids` devolveu
+    // successful=1, failed=0.
+    //
+    // A causa das inscrições mortas é a nossa própria migração: cada
+    // tentativa com o service worker no caminho errado (Typical Site x
+    // Custom Code) registrou um aparelho que nunca completou. Elas ficam no
+    // OneSignal como `invalid_identifier=true`.
+    //
+    // Alvo por subscription_id também é mais preciso: o aviso vai para os
+    // aparelhos que existem, em vez de depender de o alias estar limpo.
+    // -------------------------------------------------------------------
+    subscriptionIds = await activeSubscriptionIds(externalIds)
+    subscriptionCache.set(accountId, {
+      ids: subscriptionIds,
+      memberCount: externalIds.length,
+      expiresAt:
+        nowMs +
+        (subscriptionIds.length > 0
+          ? SUBSCRIPTION_CACHE_TTL_MS
+          : EMPTY_SUBSCRIPTION_CACHE_TTL_MS),
+    })
+  }
+
   if (subscriptionIds.length === 0) {
     return { sent: 0, pruned: 0, skipped: true, reason: 'no-subscriptions' }
   }
@@ -247,6 +295,7 @@ export async function sendPushToAccount(
     if (!response.ok) {
       // 401/403 = chave errada ou revogada; 400 = corpo inválido. Nenhum
       // dos dois se resolve repetindo, então só registramos.
+      invalidatePushSubscriptionCache(accountId)
       const detail = await response.text().catch(() => '')
       console.error(
         `[push] OneSignal recusou (HTTP ${response.status}): ${detail.slice(0, 300)}`
@@ -258,8 +307,14 @@ export async function sendPushToAccount(
       | { id?: string; recipients?: number }
       | null
 
+    const sent = typeof json?.recipients === 'number' ? json.recipients : fallbackRecipientCount
+    if (sent === 0) {
+      // Inscrição pode ter expirado desde que foi cacheada; força refresh na próxima.
+      invalidatePushSubscriptionCache(accountId)
+    }
+
     return {
-      sent: typeof json?.recipients === 'number' ? json.recipients : externalIds.length,
+      sent,
       pruned: 0,
       skipped: false,
     }

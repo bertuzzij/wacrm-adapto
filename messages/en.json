@@ -43,7 +43,9 @@
     "menuSettings": "Settings",
     "menuSignOut": "Sign out",
     "collapseMenu": "Collapse menu",
-    "expandMenu": "Expand menu"
+    "expandMenu": "Expand menu",
+    "errors": "Errors",
+    "openErrors": "{count, plural, one {# open error} other {# open errors}}"
   },
   "Header": {
     "dashboard": "Dashboard",
@@ -448,6 +450,13 @@
       "recordingUnsupported": "Voice recording isn't supported in this browser.",
       "microphoneDenied": "Microphone access denied or unavailable.",
       "draftWithAI": "Draft a reply with AI",
+      "spellcheck": {
+        "button": "Fix spelling & grammar with AI",
+        "applied": "Spelling and grammar corrected.",
+        "undo": "Undo",
+        "noChanges": "No spelling or grammar issues found.",
+        "failed": "Could not proofread the text."
+      },
       "addCaption": "Add a caption…",
       "removeAttachment": "Remove attachment",
       "moreActions": "More",
@@ -531,7 +540,8 @@
       "edit": "Edit message",
       "edited": "Message edited",
       "editFailed": "Could not edit the message",
-      "forward": "Forward message"
+      "forward": "Forward message",
+      "openMenu": "Message actions"
     },
     "replyQuote": {
       "photo": "[Photo]",
@@ -2442,7 +2452,10 @@
       "syncResultPhotos": "{count} photo(s) imported",
       "syncResultNoPhoto": "{count} contact(s) have no photo on WhatsApp",
       "syncResultPreserved": "{count} name(s) preserved (edited by you)",
-      "syncResultFailed": "{count} failure(s)"
+      "syncResultFailed": "{count} failure(s)",
+      "openErrorsTitle": "{count, plural, one {# open integration error} other {# open integration errors}}",
+      "openErrorsDesc": "WhatsApp events failed to process in the CRM and need review or reprocessing.",
+      "openErrorsLink": "Open Error Center"
     },
     "wahaCalls": {
       "title": "Automatic call rejection",
@@ -3364,6 +3377,58 @@
     },
     "preview": {
       "label": "Preview"
+    }
+  },
+  "Errors": {
+    "title": "Error Center",
+    "description": "Monitor webhook processing failures (such as LID conversion and WAHA instability) and failed outbound messages.",
+    "refresh": "Refresh",
+    "retryAllOpen": "Retry open ({count})",
+    "loading": "Loading errors…",
+    "loadError": "Could not load errors.",
+    "retryError": "Failed to request retry.",
+    "retrySuccess": "Event reprocessed successfully! The message is now in the Inbox.",
+    "retryStillFailed": "Reprocessing failed again. Check technical details.",
+    "retryAllSummary": "Batch retry finished: {resolved} of {attempted} resolved, {failed} failed.",
+    "updateError": "Could not update error status.",
+    "updateSuccess": "Status updated.",
+    "searchPlaceholder": "Search by sender, LID, or error…",
+    "categoryFilter": "Filter by category",
+    "emptyTitle": "No errors found",
+    "emptyDesc": "Everything looks good for the selected filters.",
+    "outboundEmptyTitle": "No failed outbound messages",
+    "senderLabel": "Sender",
+    "codeLabel": "Code",
+    "retriesCount": "{count, plural, one {# retry} other {# retries}}",
+    "details": "Details",
+    "retry": "Retry",
+    "dismiss": "Dismiss error",
+    "reopen": "Reopen",
+    "detailsTitle": "Technical error details",
+    "diagnosticsHeading": "Resolution diagnostics",
+    "payloadHeading": "Event payload (sanitized)",
+    "unknownContact": "Unknown contact",
+    "unknownReason": "Unknown reason",
+    "kpi": {
+      "openErrors": "Open errors",
+      "lid24h": "LID failures (24h)",
+      "outboundFailed24h": "Outbound failures (24h)"
+    },
+    "tabs": {
+      "integration": "Integration / Webhook",
+      "outbound": "Outbound failures"
+    },
+    "status": {
+      "open": "Open",
+      "resolved": "Resolved",
+      "dismissed": "Dismissed",
+      "all": "All"
+    },
+    "categories": {
+      "all": "All categories",
+      "lid_resolution": "LID conversion",
+      "waha_unreachable": "WAHA connection",
+      "webhook_processing": "Webhook"
     }
   }
 }

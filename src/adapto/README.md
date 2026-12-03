@@ -29,9 +29,14 @@ estiver, ou o código deveria estar aqui, ou a lista está desatualizada.
 | `src/components/settings/settings-sections.ts` | `'waha'` e `'messaging-window'` na lista + entradas em `SECTION_META` + imports de ícone | registra as abas no rail |
 | `src/app/(dashboard)/settings/page.tsx` | dois `import` + duas entradas no mapa `panel` | monta os painéis |
 | `src/components/inbox/message-thread.tsx` | o `useMemo` da janela de 24h passou a delegar para `src/adapto/messaging-window/config.ts` e adiciona `handleSendMediaBatch` para envio sequencial de múltiplas imagens | a regra da Meta precisa ser opcional no modo WAHA; envio em lote preserva a ordem |
-| `src/components/inbox/message-composer.tsx` | `multiple` no input de imagem + delegação do preview multi-imagem para `src/adapto/inbox/multi-media/` | anexos múltiplos de imagem no estilo WhatsApp |
+| `src/components/inbox/message-composer.tsx` | `multiple` no input de imagem + delegação do preview multi-imagem para `src/adapto/inbox/multi-media/` + `<SpellcheckButton />` e `spellCheck={true}` | anexos múltiplos de imagem no estilo WhatsApp + corretor ortográfico/gramatical com IA |
+| `src/components/inbox/message-actions.tsx` | delega o gatilho/menu de ações para `src/adapto/inbox/message-menu/` | botão de ação visível no mobile e menu acessível com rótulos em desktop/mobile |
 | `src/components/inbox/conversation-list.tsx` | o chip "Janela fechando" some quando a janela está desligada | filtro que nunca enche parece defeito |
-| `src/app/(dashboard)/dashboard-shell.tsx` | um `import` + `<OneSignalIdentity />` headless | amarrar o aparelho ao usuário no OneSignal (`login(external_id)`), do mesmo jeito que o `ServiceWorkerRegistrar` já faz com o worker |
+| `src/app/(dashboard)/dashboard-shell.tsx` | `<OneSignalIdentity />` + `<RealtimeBusProvider>` | amarrar o aparelho no OneSignal e consolidar todas as subscriptions Realtime em 1 canal por aba |
+| `src/hooks/use-realtime.ts`, `src/hooks/use-total-unread.ts`, `src/hooks/use-browser-notifications.ts` | consome `useRealtimeBus()` quando montado sob o provider (mantendo fallback standalone) | reduz de 5 para 2 listeners `postgres_changes` por aba, cortando reavaliação repetida de RLS |
+| `src/components/inbox/message-media.tsx` | estabiliza `src` inicial em `<audio>` / `<video>` montados | impede reinício da reprodução quando o espelhamento assíncrono troca `media_url` em background |
+| `src/app/api/whatsapp/config/route.ts` | `invalidateWhatsappConfigCache()` em POST e DELETE | invalida o cache de 60s da config WhatsApp usada no caminho quente do webhook |
+| `src/components/layout/sidebar.tsx` | item `/errors` (admin/owner) + badge `useOpenErrorCount` | expõe a Central de Erros no painel com alerta de falhas em aberto |
 | `Dockerfile` | `ARG`/`ENV` trocados de `NEXT_PUBLIC_VAPID_PUBLIC_KEY` para `NEXT_PUBLIC_ONESIGNAL_APP_ID` | `NEXT_PUBLIC_*` é inlinado em build time |
 | `docker-compose.yml` | mesmo build arg, idem | idem |
 | `.env.local.example` | bloco VAPID substituído pelo bloco OneSignal | documenta as variáveis novas sem valores reais |
@@ -56,12 +61,16 @@ e a chave `Inbox.sessionTimer.noWindow`.
 | `contact-sync/` | nome e foto de contato importados do WhatsApp |
 | `inbox/` | sino de não-lidas, status da conversa, resumos |
 | `waha-connection/` | painel de conexão, QR, reconexão, métricas |
+| `waha-lid/` | extração inline GOWS/Baileys + cache local `waha_lid_map` + retry/diagnóstico de conversão de LID |
+| `system-errors/` | registro de falhas de integração/webhook (`adapto_system_errors`), reprocessamento e Central de Erros (`/errors`) |
 | `waha-interactive/` | botões/lista nativos com fallback para enquete |
 | `messaging-window/` | interruptor da janela de 24h da Meta |
 | `onesignal/` | push com o app fechado: init do SDK, `login(external_id)`, estado da inscrição |
 | `push/` | o card de notificações e o ENVIO no servidor (agora via API REST do OneSignal) |
 | `pwa/` | instalação guiada, manifest, tela offline, `public/sw.js` |
 | `notifications/` | painel de Configurações → Notificações, som, alerta na aba |
+| `webhook-perf/` | deduplicação TTL de eventos WAHA, cache de `whatsapp_config`, rastreamento de prompt interativo, lookup combinado contato+conversa e telemetria `[waha-perf]` |
+| `realtime/` | barramento único de Supabase Realtime por aba (`RealtimeBusProvider`) com filtro `account_id` e cache de nome de contato |
 
 ## Servidor e cliente
 

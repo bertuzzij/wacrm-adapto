@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useCallback, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { useRealtimeBus } from "@/adapto/realtime/realtime-bus";
 import type { Message, Conversation } from "@/types";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 
@@ -24,8 +25,9 @@ export function useRealtime({
   onConversationEvent,
   enabled = true,
 }: UseRealtimeOptions) {
+  const bus = useRealtimeBus();
   const channelRef = useRef<RealtimeChannel | null>(null);
-  const [isConnected, setIsConnected] = useState(false);
+  const [standaloneConnected, setStandaloneConnected] = useState(false);
 
   // Store latest callbacks in refs to avoid re-subscribing when the
   // parent re-renders with fresh closures. Assigned inside an effect
@@ -41,6 +43,22 @@ export function useRealtime({
 
   useEffect(() => {
     if (!enabled) return;
+
+    // Quando montado sob <RealtimeBusProvider>, compartilha o canal único
+    // da aba em vez de abrir mais uma subscription duplicada em messages +
+    // conversations.
+    if (bus) {
+      const offMsg = bus.subscribeMessages((event) => {
+        onMessageRef.current?.(event);
+      });
+      const offConv = bus.subscribeConversations((event) => {
+        onConversationRef.current?.(event);
+      });
+      return () => {
+        offMsg();
+        offConv();
+      };
+    }
 
     const supabase = createClient();
 
@@ -69,7 +87,7 @@ export function useRealtime({
         }
       )
       .subscribe((status) => {
-        setIsConnected(status === "SUBSCRIBED");
+        setStandaloneConnected(status === "SUBSCRIBED");
       });
 
     channelRef.current = channel;
@@ -77,18 +95,19 @@ export function useRealtime({
     return () => {
       supabase.removeChannel(channel);
       channelRef.current = null;
-      setIsConnected(false);
+      setStandaloneConnected(false);
     };
-  }, [channelName, enabled]);
+  }, [bus, channelName, enabled]);
 
   const unsubscribe = useCallback(() => {
     if (channelRef.current) {
       const supabase = createClient();
       supabase.removeChannel(channelRef.current);
       channelRef.current = null;
-      setIsConnected(false);
+      setStandaloneConnected(false);
     }
   }, []);
 
+  const isConnected = bus ? bus.isConnected : standaloneConnected;
   return { isConnected, unsubscribe };
 }

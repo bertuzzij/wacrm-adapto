@@ -30,14 +30,22 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 /** Quanto tempo um nome de grupo fica em cache. */
 const GROUP_NAME_TTL_MS = 10 * 60 * 1000;
 
-/** Teto de tempo da consulta; um nome não vale travar o webhook. */
+/** Teto de tempo da consulta para listagem de membros. */
 const TIMEOUT_MS = 5_000;
 
+/**
+ * Teto de tempo da consulta de nome de grupo no caminho crítico do webhook:
+ * um nome cosmético não pode segurar a entrega da mensagem por 5 segundos.
+ */
+const GROUP_NAME_TIMEOUT_MS = 1_200;
+
 const cache = new Map<string, { name: string; expiresAt: number }>();
+const inFlightGroupNameRefreshes = new Set<string>();
 
 /** Só para testes e para invalidar quando o grupo é renomeado. */
 export function clearGroupNameCache(): void {
   cache.clear();
+  inFlightGroupNameRefreshes.clear();
 }
 
 /**
@@ -210,24 +218,15 @@ function headers(): Record<string, string> {
   return h;
 }
 
-/**
- * Nome do grupo, ou `null` quando o WAHA não sabe responder.
- *
- * `null` é um resultado legítimo: grupo recém-criado, sessão fora do ar,
- * WAHA indisponível. O chamador decide o rótulo (ver `groupDisplayName`),
- * e a mensagem nunca é descartada só porque o nome falhou.
- */
-export async function fetchGroupName(
+async function refreshGroupNameFromWaha(
   groupId: string,
-  now: () => number = Date.now
+  timeoutMs: number,
+  now: () => number,
 ): Promise<string | null> {
-  const cached = cache.get(groupId);
-  if (cached && cached.expiresAt > now()) return cached.name;
-
   const url = `${wahaBaseUrl()}/api/${encodeURIComponent(wahaSession())}/groups/${encodeURIComponent(groupId)}`;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(url, { headers: headers(), signal: controller.signal });
     if (!res.ok) return null;
@@ -244,4 +243,35 @@ export async function fetchGroupName(
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Nome do grupo, ou `null` quando o WAHA não sabe responder.
+ *
+ * `null` é um resultado legítimo: grupo recém-criado, sessão fora do ar,
+ * WAHA indisponível. O chamador decide o rótulo (ver `groupDisplayName`),
+ * e a mensagem nunca é descartada só porque o nome falhou.
+ *
+ * Usa stale-while-revalidate: se já conhecemos o nome em cache (mesmo após
+ * o TTL), devolve na hora em 0ms e atualiza em segundo plano para nunca
+ * segurar a entrega de uma mensagem de grupo.
+ */
+export async function fetchGroupName(
+  groupId: string,
+  now: () => number = Date.now
+): Promise<string | null> {
+  const cached = cache.get(groupId);
+  if (cached) {
+    if (cached.expiresAt > now()) return cached.name;
+    // Stale-while-revalidate: entrega imediata + refresh em background.
+    if (!inFlightGroupNameRefreshes.has(groupId)) {
+      inFlightGroupNameRefreshes.add(groupId);
+      void refreshGroupNameFromWaha(groupId, TIMEOUT_MS, now).finally(() => {
+        inFlightGroupNameRefreshes.delete(groupId);
+      });
+    }
+    return cached.name;
+  }
+
+  return refreshGroupNameFromWaha(groupId, GROUP_NAME_TIMEOUT_MS, now);
 }

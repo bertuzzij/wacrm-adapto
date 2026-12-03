@@ -43,7 +43,9 @@
     "menuSettings": "Configurações",
     "menuSignOut": "Sair",
     "collapseMenu": "Recolher menu",
-    "expandMenu": "Expandir menu"
+    "expandMenu": "Expandir menu",
+    "errors": "Erros",
+    "openErrors": "{count, plural, one {# erro em aberto} other {# erros em aberto}}"
   },
   "Header": {
     "dashboard": "Painel",
@@ -448,6 +450,13 @@
       "recordingUnsupported": "A gravação de voz não é suportada neste navegador.",
       "microphoneDenied": "Acesso ao microfone negado ou indisponível.",
       "draftWithAI": "Redigir uma resposta com IA",
+      "spellcheck": {
+        "button": "Corrigir ortografia e gramática com IA",
+        "applied": "Ortografia e gramática corrigidas.",
+        "undo": "Desfazer",
+        "noChanges": "Nenhum erro de ortografia ou gramática encontrado.",
+        "failed": "Não foi possível corrigir o texto."
+      },
       "addCaption": "Adicionar uma legenda…",
       "removeAttachment": "Remover anexo",
       "moreActions": "Mais",
@@ -531,7 +540,8 @@
       "edit": "Editar mensagem",
       "edited": "Mensagem editada",
       "editFailed": "Não foi possível editar a mensagem",
-      "forward": "Encaminhar mensagem"
+      "forward": "Encaminhar mensagem",
+      "openMenu": "Ações da mensagem"
     },
     "replyQuote": {
       "photo": "[Foto]",
@@ -2442,7 +2452,10 @@
       "syncResultPhotos": "{count} foto(s) importada(s)",
       "syncResultNoPhoto": "{count} contato(s) não têm foto no WhatsApp",
       "syncResultPreserved": "{count} nome(s) preservado(s) (editados por você)",
-      "syncResultFailed": "{count} falha(s)"
+      "syncResultFailed": "{count} falha(s)",
+      "openErrorsTitle": "{count, plural, one {# erro de integração em aberto} other {# erros de integração em aberto}}",
+      "openErrorsDesc": "Eventos do WhatsApp falharam ao ser processados pelo CRM e aguardam revisão ou reprocessamento.",
+      "openErrorsLink": "Abrir Central de Erros"
     },
     "wahaCalls": {
       "title": "Recusa automática de ligações",
@@ -3364,6 +3377,58 @@
     },
     "preview": {
       "label": "Pré-visualização"
+    }
+  },
+  "Errors": {
+    "title": "Central de Erros",
+    "description": "Acompanhe falhas de processamento de webhooks (como conversão de LID e instabilidade do WAHA) e falhas de envio.",
+    "refresh": "Atualizar",
+    "retryAllOpen": "Reprocessar abertos ({count})",
+    "loading": "Carregando erros…",
+    "loadError": "Não foi possível carregar os erros.",
+    "retryError": "Falha ao solicitar reprocessamento.",
+    "retrySuccess": "Evento reprocessado com sucesso! A mensagem foi entregue ao Inbox.",
+    "retryStillFailed": "O reprocessamento falhou novamente. Verifique os detalhes técnicos.",
+    "retryAllSummary": "Reprocessamento concluído: {resolved} de {attempted} resolvido(s), {failed} com falha.",
+    "updateError": "Não foi possível atualizar o status do erro.",
+    "updateSuccess": "Status atualizado.",
+    "searchPlaceholder": "Buscar por remetente, LID ou erro…",
+    "categoryFilter": "Filtrar por categoria",
+    "emptyTitle": "Nenhum erro encontrado",
+    "emptyDesc": "Tudo certo por aqui com os filtros selecionados.",
+    "outboundEmptyTitle": "Nenhuma falha de envio registrada",
+    "senderLabel": "Remetente",
+    "codeLabel": "Código",
+    "retriesCount": "{count, plural, one {# tentativa} other {# tentativas}}",
+    "details": "Detalhes",
+    "retry": "Reprocessar",
+    "dismiss": "Ignorar erro",
+    "reopen": "Reabrir",
+    "detailsTitle": "Detalhes técnicos do erro",
+    "diagnosticsHeading": "Diagnóstico da resolução",
+    "payloadHeading": "Payload do evento (sanitizado)",
+    "unknownContact": "Contato desconhecido",
+    "unknownReason": "Motivo desconhecido",
+    "kpi": {
+      "openErrors": "Erros em aberto",
+      "lid24h": "Falhas de LID (24h)",
+      "outboundFailed24h": "Falhas de envio (24h)"
+    },
+    "tabs": {
+      "integration": "Integração / Webhook",
+      "outbound": "Falhas de envio"
+    },
+    "status": {
+      "open": "Em aberto",
+      "resolved": "Resolvidos",
+      "dismissed": "Ignorados",
+      "all": "Todos"
+    },
+    "categories": {
+      "all": "Todas as categorias",
+      "lid_resolution": "Conversão de LID",
+      "waha_unreachable": "Conexão WAHA",
+      "webhook_processing": "Webhook"
     }
   }
 }

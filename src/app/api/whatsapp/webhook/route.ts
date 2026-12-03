@@ -28,6 +28,10 @@ import { sendPushToAccount } from '@/adapto/push/sender'
 import { buildPushPayload } from '@/adapto/push/payload'
 import { getT } from '@/lib/i18n/translate'
 import { APP_NAME } from '@/adapto/brand'
+import { isWahaMediaId, isWahaMode } from '@/lib/whatsapp/waha'
+import { getCachedWhatsappConfigRows } from '@/adapto/webhook-perf/cache'
+import { findExistingContactWithConversation } from '@/adapto/webhook-perf/fast-lookup'
+import { logWebhookPerf } from '@/adapto/webhook-perf/perf-log'
 import type { ContentType } from '@/types'
 
 /**
@@ -293,9 +297,15 @@ export async function POST(request: Request) {
   // (see issue #301). `after()` hands the callback to the runtime, which
   // keeps the function alive until it resolves (within the route's
   // maxDuration).
+  const rawWahaReceivedAt = Number(request.headers.get('x-waha-received-at'))
+  const wahaReceivedAtMs =
+    Number.isFinite(rawWahaReceivedAt) && rawWahaReceivedAt > 0
+      ? rawWahaReceivedAt
+      : null
+
   after(async () => {
     try {
-      await processWebhook(body)
+      await processWebhook(body, wahaReceivedAtMs)
     } catch (error) {
       console.error('Error processing webhook:', error)
     }
@@ -331,7 +341,10 @@ function metaTimestampToIso(timestamp: string): string | null {
   return Number.isFinite(seconds) ? new Date(seconds * 1000).toISOString() : null
 }
 
-async function processWebhook(body: { entry?: WhatsAppWebhookEntry[] }) {
+async function processWebhook(
+  body: { entry?: WhatsAppWebhookEntry[] },
+  wahaReceivedAtMs: number | null = null,
+) {
   if (!body.entry) return
 
   for (const entry of body.entry) {
@@ -378,10 +391,12 @@ async function processWebhook(body: { entry?: WhatsAppWebhookEntry[] }) {
       // operators see the real cause in logs. ≥2 rows shouldn't happen
       // post-migration 013 (UNIQUE constraint), but a row created
       // before the constraint, or a race, would still surface here.
-      const { data: configRows, error: configError } = await supabaseAdmin()
-        .from('whatsapp_config')
-        .select('*')
-        .eq('phone_number_id', phoneNumberId)
+      const { data: configRows, error: configError } = isWahaMode()
+        ? await getCachedWhatsappConfigRows(supabaseAdmin(), phoneNumberId)
+        : await supabaseAdmin()
+            .from('whatsapp_config')
+            .select('*')
+            .eq('phone_number_id', phoneNumberId)
 
       if (configError) {
         console.error(
@@ -430,7 +445,8 @@ async function processWebhook(body: { entry?: WhatsAppWebhookEntry[] }) {
           // Default ON: the column is NOT NULL DEFAULT TRUE, but a row
           // read before migration 039 lands would have it undefined,
           // and losing attachments is the failure mode worth avoiding.
-          config.mirror_inbound_media !== false
+          config.mirror_inbound_media !== false,
+          wahaReceivedAtMs,
         )
       }
     }
@@ -617,8 +633,12 @@ async function processMessage(
   accessToken: string,
   // Per-account opt-out for the inbound-media mirror (migration 039).
   // See parseMessageContent for what it turns off.
-  mirrorMedia: boolean
+  mirrorMedia: boolean,
+  wahaReceivedAtMs: number | null = null,
 ) {
+  const webhookStartedAtMs = Date.now()
+  const backgroundTasks: Promise<unknown>[] = []
+
   // Phone number OR business-scoped user ID — Meta sends only the
   // latter for a sender who has adopted a WhatsApp username (#519).
   const identity = resolveInboundIdentity(message, contact)
@@ -633,12 +653,54 @@ async function processMessage(
     return
   }
 
+  // Em modo WAHA, colapsa o lookup de contato + conversa em 1 única consulta
+  // PostgREST (economiza 1 RTT Brasil <-> US-East por mensagem). Se o contato
+  // ainda não existe ou não tem conversa, cai no caminho padrão abaixo.
+  let contactOutcome: ContactOutcome | null = null
+  let preloadedConversation: ContactRow | null = null
+
+  if (isWahaMode() && !identity.waUserId && identity.phone) {
+    const combined = await findExistingContactWithConversation(
+      supabaseAdmin(),
+      accountId,
+      identity.phone,
+      Boolean(identity.isGroup),
+    )
+    if (combined) {
+      let existingContact = combined.contact
+      const patch = contactIdentityPatch(existingContact, identity)
+      if (patch) {
+        existingContact = { ...existingContact, ...patch }
+        backgroundTasks.push(
+          Promise.resolve(
+            supabaseAdmin()
+              .from('contacts')
+              .update({ ...patch, updated_at: new Date().toISOString() })
+              .eq('id', existingContact.id),
+          ).then(({ error: updateError }: { error: { message?: string } | null }) => {
+            if (updateError) {
+              console.error(
+                '[webhook] contact identity backfill failed:',
+                updateError.message,
+              )
+            }
+          }),
+        )
+      }
+      contactOutcome = { contact: existingContact, wasCreated: false }
+      preloadedConversation = combined.conversation
+    }
+  }
+
   // Find or create contact
-  const contactOutcome = await findOrCreateContact(
-    accountId,
-    configOwnerUserId,
-    identity
-  )
+  if (!contactOutcome) {
+    contactOutcome = await findOrCreateContact(
+      accountId,
+      configOwnerUserId,
+      identity,
+      backgroundTasks,
+    )
+  }
   if (!contactOutcome) return
   const contactRecord = contactOutcome.contact
 
@@ -675,12 +737,14 @@ async function processMessage(
   }
 
   // Find or create conversation
-  const convResult = await findOrCreateConversation(
-    accountId,
-    configOwnerUserId,
-    contactRecord.id,
-    identity.isGroup ? 'group' : 'direct',
-  )
+  const convResult = preloadedConversation
+    ? { conversation: preloadedConversation, created: false }
+    : await findOrCreateConversation(
+        accountId,
+        configOwnerUserId,
+        contactRecord.id,
+        identity.isGroup ? 'group' : 'direct',
+      )
   if (!convResult) return
   const conversation = convResult.conversation
 
@@ -700,11 +764,12 @@ async function processMessage(
   // Done before parseMessageContent so the media-URL fetch is skipped.
   if (message.type === 'reaction') {
     await handleReaction(message, conversation.id, contactRecord.id)
+    if (backgroundTasks.length > 0) await Promise.allSettled(backgroundTasks)
     return
   }
 
   // Parse message content based on type
-  const { contentText, mediaUrl, mediaType, interactiveReplyId } =
+  const { contentText, mediaUrl, mediaType, interactiveReplyId, deferredMirror } =
     await parseMessageContent(
       message,
       accessToken,
@@ -834,6 +899,7 @@ async function processMessage(
 
   if (msgError) {
     console.error('Error inserting message:', msgError)
+    if (backgroundTasks.length > 0) await Promise.allSettled(backgroundTasks)
     return
   }
 
@@ -846,17 +912,61 @@ async function processMessage(
       '[webhook] duplicate inbound message ignored (idempotent replay):',
       message.id
     )
+    if (backgroundTasks.length > 0) await Promise.allSettled(backgroundTasks)
     return
   }
 
-  // Só uma mensagem DO CLIENTE pode reivindicar "primeira mensagem de
-  // entrada". Uma mensagem nossa num grupo recém-criado não é o cliente
-  // chegando — marcá-la faria o gatilho `first_inbound_message` disparar
-  // por causa de quem atendeu primeiro.
-  const isFirstInboundMessage =
-    senderType === 'agent'
-      ? false
-      : await claimFirstInboundMessage(supabaseAdmin(), conversation, receivedAt)
+  const insertedAtMs = Date.now()
+  const insertedMessageId = (insertedRows[0] as { id?: string } | undefined)?.id ?? null
+  let pushMs: number | null = null
+  let mirrorBgMs: number | null = null
+
+  const postInsertTasks: Promise<unknown>[] = [...backgroundTasks]
+
+  // Espelhamento assíncrono em background (modo WAHA): a mensagem já está
+  // gravada e visível na Inbox via `/api/whatsapp/media/<id>`; agora copiamos
+  // para o bucket durável `chat-media` e atualizamos `media_url` sem bloquear
+  // a chegada da mensagem nem o disparo do Push.
+  if (deferredMirror && insertedMessageId) {
+    const mirrorTarget = deferredMirror
+    const mirrorStartedAt = Date.now()
+    postInsertTasks.push(
+      (async () => {
+        try {
+          const info = await getMediaUrl({
+            mediaId: mirrorTarget.mediaId,
+            accessToken,
+          })
+          const mirrored = await mirrorInboundMedia({
+            storage: supabaseAdmin().storage,
+            accountId,
+            mediaId: mirrorTarget.mediaId,
+            downloadUrl: info.url,
+            accessToken,
+            mimeType: info.mimeType,
+            fileSize: info.fileSize,
+            fileName: mirrorTarget.fileName,
+            messageTimestamp: mirrorTarget.messageTimestamp,
+          })
+          if (mirrored) {
+            const { error: updateErr } = await supabaseAdmin()
+              .from('messages')
+              .update({ media_url: mirrored })
+              .eq('id', insertedMessageId)
+            if (updateErr) {
+              console.warn('[webhook] async media_url update failed:', updateErr.message)
+            }
+          }
+          mirrorBgMs = Date.now() - mirrorStartedAt
+        } catch (error) {
+          console.error(
+            `Failed to mirror WAHA media ${mirrorTarget.mediaId} in background:`,
+            error instanceof Error ? error.message : error
+          )
+        }
+      })()
+    )
+  }
 
   // Update conversation. The unread bump is done DB-side (migration 037's
   // bump_conversation_on_inbound) rather than as a read-modify-write of the
@@ -870,243 +980,204 @@ async function processMessage(
   // entrada: incrementar aqui faria a conversa aparecer como não-lida
   // para quem acabou de escrever nela. A função do banco sempre soma, então
   // a decisão fica nesta chamada.
-  const { error: convError } =
-    senderType === 'agent'
-      ? await supabaseAdmin()
-          .from('conversations')
-          .update({
-            last_message_text: contentText || `[${message.type}]`,
-            last_message_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', conversation.id)
-      : await supabaseAdmin().rpc('bump_conversation_on_inbound', {
-          p_conversation_id: conversation.id,
-          p_last_message_text: contentText || `[${message.type}]`,
-        })
+  postInsertTasks.push(
+    (async () => {
+      const { error: convError } =
+        senderType === 'agent'
+          ? await supabaseAdmin()
+              .from('conversations')
+              .update({
+                last_message_text: contentText || `[${message.type}]`,
+                last_message_at: new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+              })
+              .eq('id', conversation.id)
+          : await supabaseAdmin().rpc('bump_conversation_on_inbound', {
+              p_conversation_id: conversation.id,
+              p_last_message_text: contentText || `[${message.type}]`,
+            })
 
-  if (convError) {
-    console.error('Error updating conversation:', convError)
-  }
+      if (convError) {
+        console.error('Error updating conversation:', convError)
+      }
+    })()
+  )
 
-  // A customer writing again re-opens the thread (issue #409). Kept as a
-  // separate conditional statement rather than a `status` field on the
-  // update above so the write can be gated on the row's CURRENT status in
-  // SQL — see the helper for why that matters.
-  //
-  // Só cliente reabre: uma mensagem nossa não é sinal de que o atendimento
-  // recomeçou.
-  if (senderType !== 'agent') {
-    await reopenClosedConversation(supabaseAdmin(), conversation)
-  }
-
-  // If this contact was a recent broadcast recipient, flag the reply
-  // so the broadcast's `replied_count` advances (via the aggregate
-  // trigger installed in migration 003).
-  if (senderType !== 'agent') {
-    await flagBroadcastReplyIfAny(accountId, contactRecord.id)
-  }
-
-  // ============================================================
-  // Flow runner dispatch.
-  //
-  // Mensagem enviada pelo próprio número (fromMe em grupo) NÃO entra aqui:
-  // ela não é estímulo de nada. Deixar passar faria fluxos e automações
-  // reagirem ao que os atendentes escrevem — o risco clássico de bot
-  // respondendo a bot, dentro de um grupo onde todo mundo lê.
-  //
-  // If the runner consumes the message (it either advanced an active
-  // run or started a new one), we suppress the `new_message_received`
-  // + `keyword_match` automation triggers for this inbound. Customer
-  // is navigating the bot menu, not sending a fresh trigger word
-  // that should fork into automations.
-  //
-  // The relationship-level triggers (`new_contact_created`,
-  // `first_inbound_message`) still fire even when consumed — those
-  // are about WHO is messaging, not what they said.
-  //
-  // Awaited (not fire-and-forget) because we need the `consumed`
-  // result before deciding whether to dispatch automations. The
-  // runner has its own try/catch and never throws. Accounts with
-  // no active flows take the runner's early-exit "no_match" path
-  // basically for free (one indexed SELECT for the active run).
-  // ============================================================
   if (senderType === 'agent') {
+    await Promise.allSettled(postInsertTasks)
+    logWebhookPerf({
+      messageId: message.id,
+      contentType,
+      senderType,
+      waTimestampSec: Number.parseInt(message.timestamp, 10),
+      wahaReceivedAtMs,
+      webhookStartedAtMs,
+      insertedAtMs,
+      mirrorBgMs,
+    })
     return
   }
 
-  const flowResult = await dispatchInboundToFlows({
-    accountId,
-    userId: configOwnerUserId,
-    contactId: contactRecord.id,
-    conversationId: conversation.id,
-    message:
-      interactiveReplyId
-        ? {
-            kind: 'interactive_reply',
-            reply_id: interactiveReplyId,
-            reply_title: contentText ?? '',
-            meta_message_id: message.id,
-          }
-        : {
-            kind: 'text',
-            text: contentText ?? message.text?.body ?? '',
-            meta_message_id: message.id,
-          },
-    isFirstInboundMessage,
-  })
-  const flowConsumed = flowResult.consumed
-
-  // Fire any automations that react to this webhook event. All dispatches
-  // run here (not earlier) so the contact, conversation, and inbound
-  // message all exist before any step — including send_message — runs.
-  // Fire-and-forget: a slow or failing automation must not block the
-  // webhook's 200 OK response to Meta.
-  const inboundText = contentText ?? message.text?.body ?? ''
-
-  // An automation parked at a "wait for reply" Send Buttons / Send List
-  // step takes this message as its reply — a tap or typed text — and
-  // continues from the step after the send. Like a Flow consuming the
-  // message, that suppresses the content-level triggers and AI reply
-  // below so the customer doesn't get a second bot answering. Runs
-  // BEFORE the trigger dispatch so the message that parks a run can
-  // never also resume it. Flows still win: only checked if no flow
-  // consumed the message. Never throws.
-  const automationConsumed = flowConsumed
-    ? false
-    : await resumeAwaitingReply({
-        accountId,
-        contactId: contactRecord.id,
-        context: {
-          message_text: inboundText,
-          conversation_id: conversation.id,
-          interactive_reply_id: interactiveReplyId ?? undefined,
-        },
-      })
-  const contentConsumed = flowConsumed || automationConsumed
-
-  const automationTriggers: (
-    | 'new_contact_created'
-    | 'first_inbound_message'
-    | 'new_message_received'
-    | 'keyword_match'
-    | 'interactive_reply'
-  )[] = []
-  // Content-level triggers are suppressed when a flow or a waiting
-  // automation consumed the message — see the comment blocks above.
-  if (!contentConsumed) {
-    automationTriggers.push('new_message_received', 'keyword_match')
-    // Interactive tap → fire the interactive_reply trigger too (only
-    // meaningful when a button/list reply actually arrived). Enables
-    // automation-only chained menus; when a Flow owns the menu it will
-    // have consumed the reply and this is skipped.
-    if (interactiveReplyId) {
-      automationTriggers.push('interactive_reply')
-    }
-  }
-  // new_contact_created fires only when the webhook just auto-created the
-  // contact row. first_inbound_message fires whenever this is the contact's
-  // first-ever customer-sent message — a superset that also catches
-  // manually-imported contacts sending for the first time. We dispatch both
-  // so users can pick whichever semantic they want; an automation that
-  // listens to only one trigger runs only when that trigger matches.
-  if (contactOutcome.wasCreated) automationTriggers.unshift('new_contact_created')
-  if (isFirstInboundMessage) automationTriggers.unshift('first_inbound_message')
-  // Awaited — not fire-and-forget. We're inside the route's `after()`
-  // block, which only keeps the function alive for promises it can see, so
-  // a detached dispatch can be frozen part-way through: the log row is
-  // inserted, then the steps never run. That is issue #301's failure mode
-  // recurring one level down, and it's what issue #409 reported as runs
-  // logging zero steps. `runAutomationsForTrigger` owns its own try/catch
-  // and never throws; the `.catch` is belt-and-braces so one trigger
-  // type's failure can't skip the rest of the loop.
-  for (const triggerType of automationTriggers) {
-    await runAutomationsForTrigger({
-      accountId,
-      triggerType,
-      contactId: contactRecord.id,
-      context: {
-        message_text: inboundText,
-        conversation_id: conversation.id,
-        // Only set on interactive taps; drives the interactive_reply
-        // trigger's exact-id match.
-        interactive_reply_id: interactiveReplyId ?? undefined,
-      },
-    }).catch((err) => console.error('[automations] dispatch failed:', err))
-  }
-
-  // AI auto-reply. Runs only for plain-text inbound the deterministic
-  // flow runner did NOT consume (flows win over the LLM), and only when
-  // the account has enabled it. Awaited inside `after()` (same reason as
-  // the webhook dispatch below); `dispatchInboundToAiReply` owns its
-  // eligibility gates + try/catch and never throws.
-  if (!contentConsumed && !interactiveReplyId && inboundText.trim()) {
-    await dispatchInboundToAiReply({
-      accountId,
-      conversationId: conversation.id,
-      contactId: contactRecord.id,
-      configOwnerUserId,
-      // Lets the bot show "typing…" (and mark the message read) while
-      // the reply is generated.
-      inboundMessageId: message.id,
-    })
-  }
-
-  // message.received webhook (public API). Awaited — not fire-and-forget
-  // — because we're inside the route's `after()` block, which only keeps
-  // the function alive for promises it can see; a detached promise could
-  // be frozen before it delivers. `dispatchWebhookEvent` early-exits
-  // when the account has no matching endpoint and never throws.
-  // (conversation.created is emitted earlier, right after the thread is
-  // opened.)
-  await dispatchWebhookEvent(supabaseAdmin(), accountId, 'message.received', {
-    conversation_id: conversation.id,
-    contact_id: contactRecord.id,
-    whatsapp_message_id: message.id,
-    content_type: contentType,
-    text: contentText,
-  })
-
-  // Web Push — o aviso que chega com o app FECHADO.
-  //
-  // Aqui, e não antes, porque tudo o que o aviso precisa já existe: a
-  // conversa, o contato e a mensagem. E DEPOIS do fan-out de automações e
-  // IA, porque o celular não deve apitar antes de o servidor terminar de
-  // decidir se um bot vai responder pelo cliente.
-  //
-  // Awaited (não fire-and-forget) pelo mesmo motivo das chamadas acima:
-  // estamos dentro do `after()`, que só mantém vivas as promises que
-  // consegue ver. `sendPushToAccount` nunca lança e sai cedo quando não há
-  // VAPID configurado ou nenhuma inscrição.
-  // Só se chega aqui com mensagem de cliente (`senderType === 'agent'`
-  // já retornou acima), então o valor é literal — sem o ternário, que o
-  // TypeScript rejeita por não haver sobreposição possível.
+  // Web Push (app fechado) disparado IMEDIATAMENTE após o INSERT, em paralelo
+  // com o fan-out de fluxos/automações/IA — antes esperava ~10–12 consultas
+  // sequenciais no Supabase antes sequer de chamar o OneSignal.
   const pushPayload = buildPushPayload({
     message: {
       conversation_id: conversation.id,
       sender_type: 'customer',
-      // `contentType` é string simples (vem de um Set); o domínio do
-      // `ContentType` já foi garantido pela lista ALLOWED_CONTENT_TYPES.
       content_type: contentType as ContentType,
       content_text: contentText,
     },
     contact: contactRecord,
-    // Rótulos traduzidos: o aviso aparece fora do app, então precisa estar
-    // no idioma da instalação, não no inglês padrão do módulo.
     labels: pushLabels,
     appName: APP_NAME,
   })
 
   if (pushPayload) {
-    const pushResult = await sendPushToAccount(accountId, pushPayload)
-    if (pushResult.sent === 0) {
-      console.warn('[push] notificação não enviada:', {
+    postInsertTasks.push(
+      (async () => {
+        const pushResult = await sendPushToAccount(accountId, pushPayload)
+        pushMs = Date.now() - insertedAtMs
+        if (pushResult.sent === 0) {
+          console.warn('[push] notificação não enviada:', {
+            accountId,
+            skipped: pushResult.skipped,
+            reason: pushResult.reason,
+          })
+        }
+      })()
+    )
+  }
+
+  // A customer writing again re-opens the thread (issue #409).
+  postInsertTasks.push(reopenClosedConversation(supabaseAdmin(), conversation))
+
+  // If this contact was a recent broadcast recipient, flag the reply.
+  postInsertTasks.push(flagBroadcastReplyIfAny(accountId, contactRecord.id))
+
+  // Public API message.received webhook can run concurrently after INSERT.
+  postInsertTasks.push(
+    dispatchWebhookEvent(supabaseAdmin(), accountId, 'message.received', {
+      conversation_id: conversation.id,
+      contact_id: contactRecord.id,
+      whatsapp_message_id: message.id,
+      content_type: contentType,
+      text: contentText,
+    })
+  )
+
+  // ============================================================
+  // Flow runner -> waiting automation -> trigger automations -> AI reply.
+  // Mantém a ordem exata de precedência (Flows > wait_for_reply > triggers > AI),
+  // rodando em paralelo com bump/reopen/broadcast/push/media-mirror acima.
+  // ============================================================
+  const botPipelineTask = (async () => {
+    const isFirstInboundMessage = await claimFirstInboundMessage(
+      supabaseAdmin(),
+      conversation,
+      receivedAt
+    )
+
+    const flowResult = await dispatchInboundToFlows({
+      accountId,
+      userId: configOwnerUserId,
+      contactId: contactRecord.id,
+      conversationId: conversation.id,
+      message:
+        interactiveReplyId
+          ? {
+              kind: 'interactive_reply',
+              reply_id: interactiveReplyId,
+              reply_title: contentText ?? '',
+              meta_message_id: message.id,
+            }
+          : {
+              kind: 'text',
+              text: contentText ?? message.text?.body ?? '',
+              meta_message_id: message.id,
+            },
+      isFirstInboundMessage,
+    })
+    const flowConsumed = flowResult.consumed
+
+    const inboundText = contentText ?? message.text?.body ?? ''
+
+    const automationConsumed = flowConsumed
+      ? false
+      : await resumeAwaitingReply({
+          accountId,
+          contactId: contactRecord.id,
+          context: {
+            message_text: inboundText,
+            conversation_id: conversation.id,
+            interactive_reply_id: interactiveReplyId ?? undefined,
+          },
+        })
+    const contentConsumed = flowConsumed || automationConsumed
+
+    const automationTriggers: (
+      | 'new_contact_created'
+      | 'first_inbound_message'
+      | 'new_message_received'
+      | 'keyword_match'
+      | 'interactive_reply'
+    )[] = []
+    if (!contentConsumed) {
+      automationTriggers.push('new_message_received', 'keyword_match')
+      if (interactiveReplyId) {
+        automationTriggers.push('interactive_reply')
+      }
+    }
+    if (contactOutcome.wasCreated) automationTriggers.unshift('new_contact_created')
+    if (isFirstInboundMessage) automationTriggers.unshift('first_inbound_message')
+
+    await Promise.all(
+      automationTriggers.map((triggerType) =>
+        runAutomationsForTrigger({
+          accountId,
+          triggerType,
+          contactId: contactRecord.id,
+          context: {
+            message_text: inboundText,
+            conversation_id: conversation.id,
+            interactive_reply_id: interactiveReplyId ?? undefined,
+          },
+        }).catch((err) => console.error('[automations] dispatch failed:', err))
+      )
+    )
+
+    if (!contentConsumed && !interactiveReplyId && inboundText.trim()) {
+      await dispatchInboundToAiReply({
         accountId,
-        skipped: pushResult.skipped,
-        reason: pushResult.reason,
+        conversationId: conversation.id,
+        contactId: contactRecord.id,
+        configOwnerUserId,
+        inboundMessageId: message.id,
       })
     }
-  }
+  })()
+
+  postInsertTasks.push(botPipelineTask)
+
+  await Promise.allSettled(postInsertTasks)
+
+  logWebhookPerf({
+    messageId: message.id,
+    contentType,
+    senderType,
+    waTimestampSec: Number.parseInt(message.timestamp, 10),
+    wahaReceivedAtMs,
+    webhookStartedAtMs,
+    insertedAtMs,
+    pushMs,
+    mirrorBgMs,
+  })
+}
+
+interface DeferredMediaMirror {
+  mediaId: string
+  fileName?: string | null
+  messageTimestamp: string
 }
 
 async function parseMessageContent(
@@ -1127,28 +1198,30 @@ async function parseMessageContent(
    * tap with the right affordance. Null for everything else.
    */
   interactiveReplyId: string | null
+  /** Preenchido em modo WAHA para espelhar a mídia em background após o INSERT. */
+  deferredMirror: DeferredMediaMirror | null
 }> {
-  // getMediaUrl signature is (mediaId, accessToken) — earlier code had
-  // the args swapped, so every verification hit an invalid Meta URL and
-  // fell through to the catch block, leaving mediaUrl as null. That's
-  // why images showed up as empty bubbles in the inbox.
-  //
-  // Beyond verifying, this is where inbound media gets COPIED into the
-  // `chat-media` bucket (issue #466). Meta deletes media ~30 days after
-  // receipt, so the `/api/whatsapp/media/<id>` proxy URL we used to
-  // store is a pointer with an expiry date on it — every inbound
-  // attachment silently became "Photo unavailable" a month later.
-  // Mirroring stores a durable public URL instead.
-  //
-  // The mirror is strictly best-effort. `mirrorInboundMedia` swallows
-  // its own failures and returns null, and we fall back to the proxy
-  // URL — a webhook that throws would have Meta retry the delivery and
-  // re-run everything downstream, which is a far worse outcome than an
-  // attachment that expires.
+  let deferredMirror: DeferredMediaMirror | null = null
+
   const verifyAndBuildUrl = async (
     mediaId: string,
     fileName?: string | null
   ): Promise<string | null> => {
+    // Em modo WAHA, o proxy `/api/whatsapp/media/<id>` já funciona e faz
+    // streaming imediatamente. Espelhar para o Supabase Storage ANTES do
+    // INSERT travava a chegada da foto/áudio/vídeo em 2–20s. Adiamos o
+    // espelhamento para rodar logo após o INSERT no mesmo `after()`.
+    if (isWahaMediaId(mediaId)) {
+      if (mirror) {
+        deferredMirror = {
+          mediaId,
+          fileName,
+          messageTimestamp: message.timestamp,
+        }
+      }
+      return `/api/whatsapp/media/${mediaId}`
+    }
+
     try {
       const info = await getMediaUrl({ mediaId, accessToken })
 
@@ -1184,6 +1257,7 @@ async function parseMessageContent(
     mediaUrl: null,
     mediaType: null,
     interactiveReplyId: null,
+    deferredMirror: null as DeferredMediaMirror | null,
   }
 
   switch (message.type) {
@@ -1192,63 +1266,67 @@ async function parseMessageContent(
 
     case 'image':
       if (message.image?.id) {
+        const mediaUrl = await verifyAndBuildUrl(message.image.id)
         return {
           ...empty,
           contentText: message.image.caption || null,
-          mediaUrl: await verifyAndBuildUrl(message.image.id),
+          mediaUrl,
           mediaType: message.image.mime_type,
+          deferredMirror,
         }
       }
       return empty
 
     case 'video':
       if (message.video?.id) {
+        const mediaUrl = await verifyAndBuildUrl(message.video.id)
         return {
           ...empty,
           contentText: message.video.caption || null,
-          mediaUrl: await verifyAndBuildUrl(message.video.id),
+          mediaUrl,
           mediaType: message.video.mime_type,
+          deferredMirror,
         }
       }
       return empty
 
     case 'document':
       if (message.document?.id) {
+        const mediaUrl = await verifyAndBuildUrl(
+          message.document.id,
+          message.document.filename
+        )
         return {
           ...empty,
           contentText:
             message.document.caption || message.document.filename || null,
-          // The sender's own filename becomes the mirrored object's
-          // name, so saving the attachment yields `invoice.pdf` even
-          // when a caption displaced the filename in content_text.
-          mediaUrl: await verifyAndBuildUrl(
-            message.document.id,
-            message.document.filename
-          ),
+          mediaUrl,
           mediaType: message.document.mime_type,
+          deferredMirror,
         }
       }
       return empty
 
     case 'audio':
       if (message.audio?.id) {
+        const mediaUrl = await verifyAndBuildUrl(message.audio.id)
         return {
           ...empty,
-          mediaUrl: await verifyAndBuildUrl(message.audio.id),
+          mediaUrl,
           mediaType: message.audio.mime_type,
+          deferredMirror,
         }
       }
       return empty
 
     case 'sticker':
-      // Stickers are images under the hood. Treat them as such so the
-      // MessageBubble renders the <img>. The caller maps the DB
-      // content_type to 'image' for the CHECK constraint.
       if (message.sticker?.id) {
+        const mediaUrl = await verifyAndBuildUrl(message.sticker.id)
         return {
           ...empty,
-          mediaUrl: await verifyAndBuildUrl(message.sticker.id),
+          mediaUrl,
           mediaType: message.sticker.mime_type,
+          deferredMirror,
         }
       }
       return empty
@@ -1441,7 +1519,8 @@ function contactIdentityPatch(
 async function findOrCreateContact(
   accountId: string,
   configOwnerUserId: string,
-  identity: WaIdentity
+  identity: WaIdentity,
+  backgroundTasks?: Promise<unknown>[],
 ): Promise<ContactOutcome | null> {
   // BSUID first when we have one. It's stable per (user, business
   // portfolio) and, unlike the phone number, Meta will keep sending it
@@ -1472,23 +1551,30 @@ async function findOrCreateContact(
   if (existingContact) {
     const patch = contactIdentityPatch(existingContact, identity)
     if (patch) {
-      const { data: updated, error: updateError } = await supabaseAdmin()
-        .from('contacts')
-        .update({ ...patch, updated_at: new Date().toISOString() })
-        .eq('id', existingContact.id)
-        .select()
-        .maybeSingle()
+      const updateTask = Promise.resolve(
+        supabaseAdmin()
+          .from('contacts')
+          .update({ ...patch, updated_at: new Date().toISOString() })
+          .eq('id', existingContact.id)
+          .select()
+          .maybeSingle(),
+      ).then(({ data: updated, error: updateError }: { data: ContactRow | null; error: { message?: string } | null }) => {
+        if (updateError) {
+          console.error(
+            '[webhook] contact identity backfill failed:',
+            updateError.message
+          )
+        }
+        return updated
+      })
 
-      if (updateError) {
-        // A BSUID backfill can lose a race with a concurrent delivery
-        // that already claimed it for another row. Not fatal — the
-        // message still belongs to the contact we matched.
-        console.error(
-          '[webhook] contact identity backfill failed:',
-          updateError.message
-        )
-      } else if (updated) {
-        existingContact = updated
+      if (backgroundTasks) {
+        // Não bloqueia o INSERT da mensagem esperando UPDATE cosmético de nome/handle.
+        backgroundTasks.push(updateTask)
+        existingContact = { ...existingContact, ...patch }
+      } else {
+        const updated = await updateTask
+        if (updated) existingContact = updated
       }
     }
     return { contact: existingContact, wasCreated: false }

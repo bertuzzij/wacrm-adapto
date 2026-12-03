@@ -23,6 +23,7 @@ import {
   readSoundPref,
 } from "@/adapto/notifications/sound";
 import { showDeviceNotification } from "@/adapto/pwa/notify";
+import { useRealtimeBus } from "@/adapto/realtime/realtime-bus";
 
 const serverSnapshot = () => false;
 
@@ -56,6 +57,7 @@ export function useBrowserNotifyPref(): boolean {
  */
 export function useBrowserNotifications(): void {
   const enabled = useBrowserNotifyPref();
+  const bus = useRealtimeBus();
   const router = useRouter();
   const t = useTranslations("Settings.browserNotifications.labels");
   const channelSuffix = useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -111,18 +113,27 @@ export function useBrowserNotifications(): void {
     let cancelled = false;
 
     const notify = async (msg: Message) => {
-      // One small select to put the contact's name in the title. A
-      // failure here just means the generic fallback title.
-      const { data } = await supabase
-        .from("conversations")
-        .select("contact:contacts(name, wa_username, phone)")
-        .eq("id", msg.conversation_id)
-        .maybeSingle();
+      // Usa o cache compartilhado do barramento Realtime quando disponível,
+      // evitando consultas duplicadas entre o toast e a notificação do sistema.
+      const contact = bus
+        ? await bus.resolveConversationContact(msg.conversation_id)
+        : (
+            (
+              await supabase
+                .from("conversations")
+                .select("contact:contacts(name, wa_username, phone)")
+                .eq("id", msg.conversation_id)
+                .maybeSingle()
+            ).data as {
+              contact?: {
+                name?: string | null;
+                wa_username?: string | null;
+                phone?: string | null;
+              } | null;
+            } | null
+          )?.contact;
       if (cancelled) return;
 
-      const contact = (data as {
-        contact?: { name?: string | null; wa_username?: string | null; phone?: string | null } | null;
-      } | null)?.contact;
       const { title, body } = buildNotificationContent(
         msg,
         pickContactDisplayName(contact),
@@ -147,6 +158,42 @@ export function useBrowserNotifications(): void {
       }
     };
 
+    const handleInsert = (msg: Message) => {
+      const shouldNotify = shouldNotifyForMessage(msg, {
+        // Exige foco além de visibilidade: uma aba aberta num segundo
+        // monitor ou atrás de outro app está "visible", mas o atendente
+        // não está olhando para ela.
+        documentVisible:
+          document.visibilityState === "visible" && document.hasFocus(),
+        viewingConversationId: viewedConversationFromLocation(
+          window.location.pathname,
+          window.location.search,
+        ),
+        seen: seenRef.current,
+      });
+      if (!shouldNotify) return;
+
+      // Som: preferência própria, independente do switch de notificação.
+      if (readSoundPref()) playNotificationSound();
+
+      // Notificação do sistema: exige o opt-in E a permissão do
+      // navegador. Re-checada a cada evento porque o usuário pode
+      // revogar a permissão sem o switch mudar.
+      if (!enabled) return;
+      if (getNotificationPermission() !== "granted") return;
+      void notify(msg);
+    };
+
+    if (bus) {
+      const off = bus.subscribeMessages((event) => {
+        if (event.eventType === "INSERT") handleInsert(event.new);
+      });
+      return () => {
+        cancelled = true;
+        off();
+      };
+    }
+
     const channel = supabase
       // Nome único por instância: supabase-js deduplica canais por nome e
       // devolve o MESMO objeto, então um segundo mount cairia no erro
@@ -157,30 +204,7 @@ export function useBrowserNotifications(): void {
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "messages" },
         (payload) => {
-          const msg = payload.new as Message;
-          const shouldNotify = shouldNotifyForMessage(msg, {
-            // Exige foco além de visibilidade: uma aba aberta num segundo
-            // monitor ou atrás de outro app está "visible", mas o atendente
-            // não está olhando para ela.
-            documentVisible:
-              document.visibilityState === "visible" && document.hasFocus(),
-            viewingConversationId: viewedConversationFromLocation(
-              window.location.pathname,
-              window.location.search,
-            ),
-            seen: seenRef.current,
-          });
-          if (!shouldNotify) return;
-
-          // Som: preferência própria, independente do switch de notificação.
-          if (readSoundPref()) playNotificationSound();
-
-          // Notificação do sistema: exige o opt-in E a permissão do
-          // navegador. Re-checada a cada evento porque o usuário pode
-          // revogar a permissão sem o switch mudar.
-          if (!enabled) return;
-          if (getNotificationPermission() !== "granted") return;
-          void notify(msg);
+          handleInsert(payload.new as Message);
         },
       )
       .subscribe((status, err) => {
@@ -193,7 +217,7 @@ export function useBrowserNotifications(): void {
       cancelled = true;
       supabase.removeChannel(channel);
     };
-  }, [enabled, channelSuffix]);
+  }, [bus, enabled, channelSuffix]);
 
   // Clique no aviso exibido pelo service worker.
   //

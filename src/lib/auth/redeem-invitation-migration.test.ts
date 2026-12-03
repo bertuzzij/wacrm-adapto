@@ -21,6 +21,12 @@ const tablesWithoutDomainData = new Set([
   // migração por causa de uma inscrição de push seria hostil — o usuário
   // ficaria preso na conta antiga por causa de uma permissão de navegador.
   "push_subscriptions",
+  // Tabelas operacionais/cache/log do adaptador WAHA (com ON DELETE CASCADE):
+  // não representam dados de negócio do usuário e não devem bloquear a
+  // migração de conta ao aceitar um convite.
+  "waha_call_cooldowns",
+  "waha_lid_map",
+  "adapto_system_errors",
 ]);
 
 function accountScopedTables(): Set<string> {

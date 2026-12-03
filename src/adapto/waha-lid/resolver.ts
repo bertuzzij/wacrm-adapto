@@ -53,6 +53,51 @@ export interface LidResolutionResult {
 }
 
 const RETRY_DELAYS_MS = [400, 1_000];
+const LID_MEMORY_TTL_MS = 30 * 60 * 1000;
+const LID_MEMORY_MAX_ENTRIES = 5_000;
+
+const lidMemoryCache = new Map<string, { phone: string; expiresAt: number }>();
+
+function lidCacheKey(accountId: string, lid: string): string {
+  return `${accountId}:${lid}`;
+}
+
+function readLidMemory(accountId: string | null | undefined, lid: string): string | null {
+  if (!accountId) return null;
+  const key = lidCacheKey(accountId, lid);
+  const entry = lidMemoryCache.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt <= Date.now()) {
+    lidMemoryCache.delete(key);
+    return null;
+  }
+  return entry.phone;
+}
+
+function writeLidMemory(
+  accountId: string | null | undefined,
+  lid: string,
+  phone: string,
+): { unchanged: boolean } {
+  if (!accountId) return { unchanged: false };
+  const key = lidCacheKey(accountId, lid);
+  const nowMs = Date.now();
+  const existing = lidMemoryCache.get(key);
+  if (existing && existing.phone === phone && existing.expiresAt > nowMs) {
+    return { unchanged: true };
+  }
+  if (lidMemoryCache.size >= LID_MEMORY_MAX_ENTRIES) {
+    const oldest = lidMemoryCache.keys().next().value;
+    if (oldest !== undefined) lidMemoryCache.delete(oldest);
+  }
+  lidMemoryCache.set(key, { phone, expiresAt: nowMs + LID_MEMORY_TTL_MS });
+  return { unchanged: false };
+}
+
+/** Apenas para testes unitários. */
+export function clearLidMemoryCache(): void {
+  lidMemoryCache.clear();
+}
 
 const defaultSleep = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -178,7 +223,12 @@ export async function resolveWahaPhone(args: {
   if (fromPayload) {
     diagnostics.payloadSource = fromPayload.source;
     if (lid) {
-      await saveLidMapping(args.db, args.accountId, lid, fromPayload.phone, 'payload');
+      const { unchanged } = writeLidMemory(args.accountId, lid, fromPayload.phone);
+      if (!unchanged) {
+        // Best-effort em segundo plano: nunca deve bloquear o caminho crítico
+        // da entrega da mensagem esperando um RTT Brasil <-> Supabase.
+        void saveLidMapping(args.db, args.accountId, lid, fromPayload.phone, 'payload');
+      }
     }
     return {
       phone: fromPayload.phone,
@@ -204,18 +254,31 @@ export async function resolveWahaPhone(args: {
     };
   }
 
-  // Camada 2: cache local `waha_lid_map`
-  if (args.db && args.accountId) {
+  // Camada 2: cache local (memória 0ms -> tabela `waha_lid_map`)
+  if (args.accountId) {
     diagnostics.cacheChecked = true;
-    const cached = await lookupCachedLid(args.db, args.accountId, lid);
-    if (cached) {
+    const memHit = readLidMemory(args.accountId, lid);
+    if (memHit) {
       diagnostics.cacheHit = true;
       return {
-        phone: cached,
+        phone: memHit,
         lid,
         resolvedVia: 'cache',
         diagnostics,
       };
+    }
+    if (args.db) {
+      const cached = await lookupCachedLid(args.db, args.accountId, lid);
+      if (cached) {
+        writeLidMemory(args.accountId, lid, cached);
+        diagnostics.cacheHit = true;
+        return {
+          phone: cached,
+          lid,
+          resolvedVia: 'cache',
+          diagnostics,
+        };
+      }
     }
   }
 
@@ -230,7 +293,10 @@ export async function resolveWahaPhone(args: {
     diagnostics.wahaAttempts = attempt + 1;
     const res = await lookup(lid);
     if (res.ok) {
-      await saveLidMapping(args.db, args.accountId, lid, res.phone, 'waha_api');
+      const { unchanged } = writeLidMemory(args.accountId, lid, res.phone);
+      if (!unchanged) {
+        void saveLidMapping(args.db, args.accountId, lid, res.phone, 'waha_api');
+      }
       return {
         phone: res.phone,
         lid,

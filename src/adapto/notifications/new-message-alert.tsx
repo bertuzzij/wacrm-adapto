@@ -35,10 +35,12 @@ import { toast } from 'sonner';
 
 import { createClient } from '@/lib/supabase/client';
 import { shouldNotifyForMessage, viewedConversationFromLocation } from '@/lib/notifications/browser-notify';
+import { useRealtimeBus } from '@/adapto/realtime/realtime-bus';
 import type { Message } from '@/types';
 
 export function NewMessageAlert() {
   const router = useRouter();
+  const bus = useRealtimeBus();
   const t = useTranslations('Inbox.page');
   const channelSuffix = useId().replace(/[^a-zA-Z0-9_-]/g, '');
 
@@ -63,67 +65,83 @@ export function NewMessageAlert() {
     const supabase = createClient();
     let cancelled = false;
 
+    const handleInsert = (msg: Message) => {
+      const should = shouldNotifyForMessage(msg, {
+        documentVisible: document.visibilityState === 'visible',
+        viewingConversationId: viewedConversationFromLocation(
+          window.location.pathname,
+          window.location.search
+        ),
+        seen: seenRef.current,
+      });
+      if (!should) return;
+
+      // Não avisa de mensagem anterior ao mount: numa reconexão o
+      // Realtime pode entregar eventos atrasados, e uma enxurrada de
+      // toasts de mensagens lidas horas atrás é pior que nenhum.
+      const createdAt = new Date(msg.created_at).getTime();
+      const mountedAt = mountedAtRef.current ?? Date.now();
+      if (Number.isFinite(createdAt) && createdAt < mountedAt - 60_000) {
+        return;
+      }
+
+      void (async () => {
+        const contact = bus
+          ? await bus.resolveConversationContact(msg.conversation_id)
+          : (
+              (
+                await supabase
+                  .from('conversations')
+                  .select('contact:contacts(name, wa_username, phone)')
+                  .eq('id', msg.conversation_id)
+                  .maybeSingle()
+              ).data as {
+                contact?: {
+                  name?: string | null;
+                  wa_username?: string | null;
+                  phone?: string | null;
+                } | null;
+              } | null
+            )?.contact;
+        if (cancelled) return;
+
+        const name =
+          contact?.name?.trim() ||
+          contact?.wa_username?.trim() ||
+          contact?.phone?.trim() ||
+          t('newMessageGenericSender');
+
+        toast(t('newMessageToast', { name }), {
+          description: (msg.content_text ?? '').slice(0, 90),
+          action: {
+            label: t('newMessageOpen'),
+            onClick: () => {
+              router.push(`/inbox?c=${msg.conversation_id}`, {
+                scroll: false,
+              });
+            },
+          },
+        });
+      })();
+    };
+
+    if (bus) {
+      const off = bus.subscribeMessages((event) => {
+        if (event.eventType === 'INSERT') handleInsert(event.new);
+      });
+      return () => {
+        cancelled = true;
+        off();
+      };
+    }
+
     const channel = supabase
       .channel(`new-message-alert-${channelSuffix}`)
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'messages' },
         (payload) => {
-          const msg = payload.new as Message;
-
-          const should = shouldNotifyForMessage(msg, {
-            documentVisible: document.visibilityState === 'visible',
-            viewingConversationId: viewedConversationFromLocation(
-              window.location.pathname,
-              window.location.search
-            ),
-            seen: seenRef.current,
-          });
-          if (!should) return;
-
-          // Não avisa de mensagem anterior ao mount: numa reconexão o
-          // Realtime pode entregar eventos atrasados, e uma enxurrada de
-          // toasts de mensagens lidas horas atrás é pior que nenhum.
-          const createdAt = new Date(msg.created_at).getTime();
-          const mountedAt = mountedAtRef.current ?? Date.now();
-          if (Number.isFinite(createdAt) && createdAt < mountedAt - 60_000) {
-            return;
-          }
-
-          void (async () => {
-            const { data } = await supabase
-              .from('conversations')
-              .select('contact:contacts(name, wa_username, phone)')
-              .eq('id', msg.conversation_id)
-              .maybeSingle();
-            if (cancelled) return;
-
-            const contact = (data as {
-              contact?: {
-                name?: string | null;
-                wa_username?: string | null;
-                phone?: string | null;
-              } | null;
-            } | null)?.contact;
-
-            const name =
-              contact?.name?.trim() ||
-              contact?.wa_username?.trim() ||
-              contact?.phone?.trim() ||
-              t('newMessageGenericSender');
-
-            toast(t('newMessageToast', { name }), {
-              description: (msg.content_text ?? '').slice(0, 90),
-              action: {
-                label: t('newMessageOpen'),
-                onClick: () => {
-                  router.push(`/inbox?c=${msg.conversation_id}`, {
-                    scroll: false,
-                  });
-                },
-              },
-            });
-          })();
+          handleInsert(payload.new as Message);
         }
       )
       .subscribe();
@@ -132,7 +150,7 @@ export function NewMessageAlert() {
       cancelled = true;
       supabase.removeChannel(channel);
     };
-  }, [router, channelSuffix, t]);
+  }, [bus, router, channelSuffix, t]);
 
   return null;
 }

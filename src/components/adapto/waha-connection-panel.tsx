@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
@@ -21,6 +22,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useAuth } from '@/hooks/use-auth';
 import { SettingsPanelHead } from '@/components/settings/settings-panel-head';
 import { WahaCallRejectCard } from '@/adapto/call-auto-reject/panel';
+import { useOpenErrorCount } from '@/adapto/system-errors/use-open-error-count';
 import type { Conflict, ConnectionState } from '@/adapto/waha-connection/status';
 
 /**
@@ -76,7 +78,8 @@ const POLL_ISSUE_MS = 10_000;
 
 export function WahaConnectionPanel() {
   const t = useTranslations('Settings.waha');
-  const { canEditSettings } = useAuth();
+  const { canEditSettings, accountRole } = useAuth();
+  const openErrors = useOpenErrorCount(accountRole);
 
   const [data, setData] = useState<StatusPayload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -327,6 +330,22 @@ export function WahaConnectionPanel() {
           ) : null
         }
       />
+
+      {openErrors > 0 ? (
+        <Alert variant="destructive" className="mb-4">
+          <AlertTriangle className="h-4 w-4" aria-hidden />
+          <AlertTitle>{t('openErrorsTitle', { count: openErrors })}</AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+            <span>{t('openErrorsDesc')}</span>
+            <Link
+              href="/errors"
+              className="font-medium underline underline-offset-4 hover:opacity-80"
+            >
+              {t('openErrorsLink')}
+            </Link>
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       <Card>
         <CardHeader>

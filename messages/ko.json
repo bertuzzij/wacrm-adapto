@@ -43,7 +43,9 @@
     "menuSettings": "설정",
     "menuSignOut": "로그아웃",
     "collapseMenu": "메뉴 접기",
-    "expandMenu": "메뉴 펼치기"
+    "expandMenu": "메뉴 펼치기",
+    "errors": "오류",
+    "openErrors": "미해결 오류 {count}건"
   },
   "Header": {
     "dashboard": "대시보드",
@@ -448,6 +450,13 @@
       "recordingUnsupported": "이 브라우저에서는 음성 녹음을 지원하지 않습니다.",
       "microphoneDenied": "마이크 접근이 거부되었거나 사용할 수 없습니다.",
       "draftWithAI": "AI로 답장 초안 작성",
+      "spellcheck": {
+        "button": "AI 맞춤법 및 문법 교정",
+        "applied": "맞춤법과 문법이 교정되었습니다.",
+        "undo": "되돌리기",
+        "noChanges": "맞춤법이나 문법 오류가 없습니다.",
+        "failed": "텍스트를 교정하지 못했습니다."
+      },
       "addCaption": "캡션 추가…",
       "removeAttachment": "첨부 파일 제거",
       "moreActions": "더보기",
@@ -531,7 +540,8 @@
       "edit": "메시지 수정",
       "edited": "메시지가 수정되었습니다",
       "editFailed": "메시지를 수정하지 못했습니다",
-      "forward": "메시지 전달"
+      "forward": "메시지 전달",
+      "openMenu": "메시지 작업"
     },
     "replyQuote": {
       "photo": "[사진]",
@@ -2442,7 +2452,10 @@
       "syncResultPhotos": "사진 {count}개 가져옴",
       "syncResultNoPhoto": "연락처 {count}개는 WhatsApp에 사진이 없습니다",
       "syncResultPreserved": "이름 {count}개 유지됨 (직접 수정함)",
-      "syncResultFailed": "실패 {count}건"
+      "syncResultFailed": "실패 {count}건",
+      "openErrorsTitle": "미해결 통합 오류 {count}건",
+      "openErrorsDesc": "WhatsApp 이벤트 처리에 실패하여 확인 또는 재처리가 필요합니다.",
+      "openErrorsLink": "오류 센터 열기"
     },
     "wahaCalls": {
       "title": "통화 자동 거절",
@@ -3364,6 +3377,58 @@
     },
     "preview": {
       "label": "미리보기"
+    }
+  },
+  "Errors": {
+    "title": "오류 센터",
+    "description": "웹훅 처리 오류(LID 변환, WAHA 불안정 등) 및 발송 실패 내역을 확인합니다.",
+    "refresh": "새로고침",
+    "retryAllOpen": "미해결 일괄 재처리 ({count})",
+    "loading": "오류를 불러오는 중…",
+    "loadError": "오류 목록을 불러올 수 없습니다.",
+    "retryError": "재처리 요청에 실패했습니다.",
+    "retrySuccess": "이벤트가 재처리되었습니다. 메시지가 받은편지함에 반영되었습니다.",
+    "retryStillFailed": "재처리에 다시 실패했습니다. 기술 세부 정보를 확인하세요.",
+    "retryAllSummary": "일괄 재처리 완료: {attempted}건 중 {resolved}건 해결, {failed}건 실패.",
+    "updateError": "오류 상태를 업데이트할 수 없습니다.",
+    "updateSuccess": "상태가 업데이트되었습니다.",
+    "searchPlaceholder": "발신자, LID 또는 오류 검색…",
+    "categoryFilter": "카테고리 필터",
+    "emptyTitle": "오류가 없습니다",
+    "emptyDesc": "선택한 필터에 해당하는 오류가 없습니다.",
+    "outboundEmptyTitle": "발송 실패 내역이 없습니다",
+    "senderLabel": "발신자",
+    "codeLabel": "코드",
+    "retriesCount": "재시도 {count}회",
+    "details": "세부 정보",
+    "retry": "재처리",
+    "dismiss": "무시",
+    "reopen": "다시 열기",
+    "detailsTitle": "기술 오류 세부 정보",
+    "diagnosticsHeading": "해결 진단",
+    "payloadHeading": "이벤트 페이로드(정제됨)",
+    "unknownContact": "알 수 없는 연락처",
+    "unknownReason": "알 수 없는 이유",
+    "kpi": {
+      "openErrors": "미해결 오류",
+      "lid24h": "LID 오류 (24시간)",
+      "outboundFailed24h": "발송 실패 (24시간)"
+    },
+    "tabs": {
+      "integration": "통합 / 웹훅",
+      "outbound": "발송 실패"
+    },
+    "status": {
+      "open": "미해결",
+      "resolved": "해결됨",
+      "dismissed": "무시됨",
+      "all": "전체"
+    },
+    "categories": {
+      "all": "모든 카테고리",
+      "lid_resolution": "LID 변환",
+      "waha_unreachable": "WAHA 연결",
+      "webhook_processing": "웹훅"
     }
   }
 }

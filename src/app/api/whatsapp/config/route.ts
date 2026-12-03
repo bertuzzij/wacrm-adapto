@@ -28,6 +28,7 @@ import {
 } from '@/lib/whatsapp/waba-pairing'
 import { encrypt, decrypt } from '@/lib/whatsapp/encryption'
 import { isWahaMode } from '@/lib/whatsapp/waha'
+import { invalidateWhatsappConfigCache } from '@/adapto/webhook-perf/cache'
 import { resolveVerifyTokenForSave } from '@/lib/whatsapp/verify-token'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
 import { getT } from '@/lib/i18n/translate'
@@ -558,6 +559,8 @@ export async function POST(request: Request) {
       }
     }
 
+    invalidateWhatsappConfigCache()
+
     if (registrationError) {
       // Save succeeded but the number isn't actually live. Return
       // 200 with a structured error so the UI can show the specific
@@ -616,6 +619,8 @@ export async function DELETE() {
         { status: 500 }
       )
     }
+
+    invalidateWhatsappConfigCache()
 
     return NextResponse.json({ success: true })
   } catch (error) {

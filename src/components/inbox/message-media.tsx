@@ -191,13 +191,18 @@ export function MediaVideoBubble({
   t: Translator;
 }) {
   const { downloading, download } = useMediaDownload(message, t);
+  // Estabiliza a URL inicial do player montado: o espelhamento assíncrono
+  // atualiza `media_url` em background (proxy -> bucket), e trocar `src` no
+  // meio da reprodução reiniciaria o vídeo do zero.
+  const [stableUrl] = useState(() => message.media_url);
+  const playerSrc = stableUrl || message.media_url;
 
   return (
     <div className="relative w-fit">
       {/* Plain URL, not a blob: the element should stream rather than wait
           for up to 16 MB to land. */}
       <video
-        src={message.media_url}
+        src={playerSrc}
         controls
         preload="metadata"
         className={cn(MEDIA_BOX, "rounded-lg")}
@@ -232,6 +237,10 @@ export function MediaAudioBubble({
   t: Translator;
 }) {
   const { downloading, download } = useMediaDownload(message, t);
+  // Estabiliza a URL inicial do player montado para o espelhamento assíncrono
+  // não interromper o áudio se o atendente já tiver dado play.
+  const [stableUrl] = useState(() => message.media_url);
+  const playerSrc = stableUrl || message.media_url;
   // Transcrição é por clique e NÃO persiste: o texto aparece sob o áudio
   // para o atendente ler. Guardar no banco é decisão de produto à parte.
   const [transcription, setTranscription] = useState<string | null>(null);
@@ -265,7 +274,7 @@ export function MediaAudioBubble({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
-        <audio src={message.media_url} controls className="max-w-60" />
+        <audio src={playerSrc} controls className="max-w-60" />
         <MediaActionButton
           icon={Download}
           label={t("download")}

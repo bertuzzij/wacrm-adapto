@@ -23,6 +23,10 @@ import {
   type WahaInteractiveMode,
 } from '@/adapto/waha-interactive/strategy'
 import { stanzaMessageId } from '@/adapto/whatsapp-groups/message-key'
+import {
+  clearInteractivePromptFor,
+  markInteractivePromptSent,
+} from '@/adapto/webhook-perf/open-prompt'
 
 export type { WahaInteractiveMode }
 
@@ -135,6 +139,7 @@ export async function wahaSendText(args: {
   // Em grupo o WAHA pode devolver o id com um quarto segmento (o
   // participante), enquanto o eco do webhook traz outro. Reduzir ao stanza
   // nos dois caminhos é o que impede a mesma mensagem de virar duas linhas.
+  clearInteractivePromptFor(args.to)
   return { messageId: stanzaMessageId(extractMessageId(data)) }
 }
 
@@ -165,6 +170,7 @@ export async function wahaSendMedia(args: {
     ...(args.caption && args.kind !== 'audio' ? { caption: args.caption } : {}),
     ...(args.replyTo ? { reply_to: args.replyTo } : {}),
   })
+  clearInteractivePromptFor(args.to)
   return { messageId: stanzaMessageId(extractMessageId(data)) }
 }
 
@@ -265,6 +271,9 @@ async function sendInteractiveWithFallback(
   native: () => Promise<unknown>,
 ): Promise<{ messageId: string }> {
   const strategies = interactiveStrategies(wahaInteractiveMode())
+  const flatOptions = groups.flatMap((g) =>
+    g.options.map((o) => ({ id: o.id, title: o.title })),
+  )
   let lastError: unknown = null
 
   for (const strategy of strategies) {
@@ -274,6 +283,7 @@ async function sendInteractiveWithFallback(
     try {
       if (strategy === 'native') {
         const data = await native()
+        markInteractivePromptSent(base.to, flatOptions)
         return { messageId: stanzaMessageId(extractMessageId(data)) }
       }
 
@@ -289,6 +299,7 @@ async function sendInteractiveWithFallback(
         poll: { name: poll.name, options: poll.options, multipleAnswers: false },
         ...(base.replyTo ? { reply_to: base.replyTo } : {}),
       })
+      markInteractivePromptSent(base.to, flatOptions)
       return { messageId: stanzaMessageId(extractMessageId(data)) }
     } catch (err) {
       if (!(err instanceof WahaApiError)) throw err
@@ -299,11 +310,13 @@ async function sendInteractiveWithFallback(
 
   // Último recurso: menu numerado em texto. Funciona em qualquer motor.
   void lastError
-  return wahaSendText({
+  const result = await wahaSendText({
     to: base.to,
     text: buildTextMenu(base, groups),
     replyTo: base.replyTo,
   })
+  markInteractivePromptSent(base.to, flatOptions)
+  return result
 }
 
 export function wahaSendButtons(

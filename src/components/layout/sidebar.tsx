@@ -7,11 +7,13 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { useBellCounts } from "@/adapto/inbox/unread-count-context";
 import { useSidebarCollapsed } from "@/adapto/layout/use-sidebar-collapsed";
+import { useOpenErrorCount } from "@/adapto/system-errors/use-open-error-count";
 import {
   formatUnreadBadge,
   shouldShowUnreadIndicator,
 } from "@/adapto/inbox/unread-summary";
 import {
+  AlertTriangle,
   Bell,
   Bot,
   Crown,
@@ -108,7 +110,8 @@ const navItems: NavItem[] = [
 ];
 
 const bottomNavItems = [
-  { href: "/settings", labelKey: "settings", icon: Settings },
+  { href: "/errors", labelKey: "errors", icon: AlertTriangle, adminOnly: true },
+  { href: "/settings", labelKey: "settings", icon: Settings, adminOnly: false },
 ];
 
 interface SidebarProps {
@@ -125,6 +128,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
   const { profile, profileLoading, account, accountRole, signOut } = useAuth();
   const { unreadConversations: totalUnread, unreadNotifications } =
     useBellCounts();
+  const openErrors = useOpenErrorCount(accountRole);
   const { collapsed, toggle: toggleCollapsed } = useSidebarCollapsed();
   // Only surface the account-name strip when it actually carries
   // information. A solo user's personal account is named after them
@@ -340,25 +344,43 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
           <div className="my-4 border-t border-border" />
 
           <ul className="flex flex-col gap-1">
-            {bottomNavItems.map((item) => {
-              const isActive = pathname.startsWith(item.href);
-              return (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    className={cn(
-                      "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors lg:py-2",
-                      isActive
-                        ? "bg-primary/10 text-primary"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                    )}
-                  >
-                    <item.icon className="h-4 w-4" />
-                    {t(item.labelKey as string)}
-                  </Link>
-                </li>
-              );
-            })}
+            {bottomNavItems
+              .filter(
+                (item) =>
+                  !item.adminOnly ||
+                  accountRole === "owner" ||
+                  accountRole === "admin",
+              )
+              .map((item) => {
+                const isActive = pathname.startsWith(item.href);
+                const showErrorBadge = item.href === "/errors" && openErrors > 0;
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      className={cn(
+                        "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors lg:py-2",
+                        isActive
+                          ? "bg-primary/10 text-primary"
+                          : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                      )}
+                    >
+                      <item.icon className="h-4 w-4 shrink-0" />
+                      <span className={cn("flex-1", collapsed && "lg:hidden")}>
+                        {t(item.labelKey as string)}
+                      </span>
+                      {showErrorBadge && (
+                        <span
+                          aria-label={t("openErrors", { count: openErrors })}
+                          className="flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-destructive-foreground"
+                        >
+                          {openErrors > 9 ? "9+" : openErrors}
+                        </span>
+                      )}
+                    </Link>
+                  </li>
+                );
+              })}
           </ul>
         </nav>
 

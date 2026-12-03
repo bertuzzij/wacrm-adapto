@@ -37,6 +37,13 @@ import {
   recordSystemError,
   type SystemErrorCategory,
 } from '@/adapto/system-errors/server'
+import {
+  buildWahaDedupKey,
+  claimWahaMessageDedup,
+  releaseWahaMessageDedup,
+} from '@/adapto/webhook-perf/dedup'
+import { getCachedAccountIdByPhone } from '@/adapto/webhook-perf/cache'
+import { matchOpenPromptFast } from '@/adapto/webhook-perf/open-prompt'
 
 /**
  * WAHA → CRM bridge.
@@ -154,20 +161,14 @@ async function promptByMessageId(messageId: string): Promise<ReplyOption[] | nul
  * only when the latest message of the conversation is our prompt, so a
  * stray "1" in an ordinary chat is never hijacked.
  */
-async function openPromptFor(myPhone: string, phone: string): Promise<ReplyOption[] | null> {
+async function openPromptFor(accountId: string, phone: string): Promise<ReplyOption[] | null> {
   const db = supabaseAdmin()
-  const { data: cfg } = await db
-    .from('whatsapp_config')
-    .select('account_id')
-    .eq('phone_number_id', myPhone)
-    .maybeSingle()
-  if (!cfg) return null
-  const contact = await findExistingContact(db, cfg.account_id, phone)
+  const contact = await findExistingContact(db, accountId, phone)
   if (!contact) return null
   const { data: conv } = await db
     .from('conversations')
     .select('id')
-    .eq('account_id', cfg.account_id)
+    .eq('account_id', accountId)
     .eq('contact_id', contact.id)
     .order('updated_at', { ascending: false })
     .limit(1)
@@ -221,16 +222,7 @@ function isIgnoredChat(chatId: string | undefined): boolean {
 
 async function resolveAccountIdByPhone(myPhone: string): Promise<string | null> {
   if (!myPhone) return null
-  try {
-    const { data } = await supabaseAdmin()
-      .from('whatsapp_config')
-      .select('account_id')
-      .eq('phone_number_id', myPhone)
-      .maybeSingle()
-    return (data as { account_id?: string } | null)?.account_id ?? null
-  } catch {
-    return null
-  }
+  return getCachedAccountIdByPhone(supabaseAdmin(), myPhone)
 }
 
 /** Real phone digits for a chat id, resolving `@lid` identifiers in layers. */
@@ -343,12 +335,17 @@ function ackToStatus(payload: WahaPayload): string | null {
 }
 
 async function matchOpenPrompt(
-  myPhone: string,
+  accountId: string | null,
   phone: string,
   text: string,
 ): Promise<ReplyOption | null> {
-  const options = await openPromptFor(myPhone, phone)
-  return options ? matchOption(options, text) : null
+  return matchOpenPromptFast({
+    db: supabaseAdmin(),
+    accountId,
+    phone,
+    text,
+    fallbackLookup: () => (accountId ? openPromptFor(accountId, phone) : Promise.resolve(null)),
+  })
 }
 
 type ToMetaOutcome =
@@ -592,7 +589,7 @@ async function toMetaBody(
     // Button / list taps, and typed answers ("2", "Sim") to our last prompt.
     let picked: ReplyOption | null = nativeReply(payload._data)
     if (!picked && !payload.hasMedia && payload.body) {
-      picked = await matchOpenPrompt(myPhone, phone, payload.body)
+      picked = await matchOpenPrompt(accountId, phone, payload.body)
     }
     if (picked) {
       return asInteractiveReply(phone, payload.id, payload.timestamp, picked, name)
@@ -639,6 +636,7 @@ async function toMetaBody(
 }
 
 export async function POST(request: Request) {
+  const wahaReceivedAtMs = Date.now()
   if (!isWahaMode()) {
     return NextResponse.json({ error: 'WAHA mode is disabled (WAHA_URL not set)' }, { status: 404 })
   }
@@ -662,6 +660,25 @@ export async function POST(request: Request) {
   if (!secret) {
     console.error('[waha-webhook] META_APP_SECRET must be set (any value) to bridge events.')
     return NextResponse.json({ error: 'Server misconfigured' }, { status: 500 })
+  }
+
+  // Deduplicação imediata de entregas simultâneas `message` + `message.any`
+  // antes de qualquer consulta ao Supabase ou chamada ao WAHA.
+  const isReprocess = Boolean(request.headers.get('x-adapto-reprocess-error-id'))
+  let dedupKey: string | null = null
+  if (
+    !isReprocess &&
+    (event.event === 'message' || event.event === 'message.any') &&
+    event.payload?.id
+  ) {
+    dedupKey = buildWahaDedupKey({
+      session: event.session,
+      messageId: stanzaMessageId(event.payload.id),
+      fromMe: event.payload.fromMe,
+    })
+    if (!claimWahaMessageDedup(dedupKey)) {
+      return NextResponse.json({ status: 'deduped' }, { status: 200 })
+    }
   }
 
   const myPhone = event.me?.id ? chatIdToPhone(event.me.id) : ''
@@ -702,13 +719,8 @@ export async function POST(request: Request) {
     }
 
     const db = supabaseAdmin()
-    const myPhone = chatIdToPhone(meId)
-    const { data: cfg } = await db
-      .from('whatsapp_config')
-      .select('account_id')
-      .eq('phone_number_id', myPhone)
-      .maybeSingle()
-    if (!cfg?.account_id) {
+    const editAccountId = accountId ?? (await resolveAccountIdByPhone(chatIdToPhone(meId)))
+    if (!editAccountId) {
       return NextResponse.json({ status: 'ignored' }, { status: 200 })
     }
 
@@ -723,7 +735,7 @@ export async function POST(request: Request) {
       const conv = Array.isArray(row.conversations)
         ? row.conversations[0]
         : row.conversations
-      return conv?.account_id === cfg.account_id
+      return conv?.account_id === editAccountId
     }
 
     let target: MatchedRow | null = null
@@ -782,7 +794,7 @@ export async function POST(request: Request) {
   if (!outcome) return NextResponse.json({ status: 'ignored' }, { status: 200 })
 
   if (outcome.kind === 'failure') {
-    const isReprocess = Boolean(request.headers.get('x-adapto-reprocess-error-id'))
+    if (dedupKey) releaseWahaMessageDedup(dedupKey)
     if (isReprocess) {
       return NextResponse.json(
         {
@@ -836,7 +848,11 @@ export async function POST(request: Request) {
   return metaWebhookPost(
     new Request(new URL('/api/whatsapp/webhook', request.url), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-hub-signature-256': signature },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-hub-signature-256': signature,
+        'x-waha-received-at': String(wahaReceivedAtMs),
+      },
       body: raw,
     }),
   )

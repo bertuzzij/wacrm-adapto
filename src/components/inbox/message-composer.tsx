@@ -63,6 +63,7 @@ import {
 } from "@/adapto/whatsapp-formatting/editing";
 import { FormatBar } from "@/adapto/whatsapp-formatting/format-bar";
 import { MessagePreview } from "@/adapto/whatsapp-formatting/message-preview";
+import { SpellcheckButton } from "@/adapto/inbox/spellcheck/spellcheck-button";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import {
@@ -547,6 +548,21 @@ export function MessageComposer({
       setDrafting(false);
     }
   }, [drafting, conversationId, adjustHeight, t]);
+
+  const handleApplySpellcheck = useCallback(
+    (correctedText: string) => {
+      setText(correctedText);
+      requestAnimationFrame(() => {
+        adjustHeight();
+        const el = textareaRef.current;
+        if (el) {
+          el.focus();
+          el.setSelectionRange(el.value.length, el.value.length);
+        }
+      });
+    },
+    [adjustHeight]
+  );
 
   // ---- Interactive message + quick replies --------------------------
 
@@ -1248,6 +1264,14 @@ export function MessageComposer({
             <LayoutTemplate className="h-4 w-4" />
           </GatedButton>
 
+          <SpellcheckButton
+            text={text}
+            conversationId={conversationId}
+            readOnly={readOnly}
+            disabled={inputsDisabled || busy || drafting}
+            onApply={handleApplySpellcheck}
+          />
+
           <GatedButton
             variant="ghost"
             size="sm"
@@ -1272,6 +1296,7 @@ export function MessageComposer({
             onChange={handleChange}
             onPaste={handlePaste}
             onKeyDown={handleKeyDown}
+            spellCheck={true}
             placeholder={
               readOnly
                 ? t("readOnlyPlaceholder")

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/paged-query";
 import { applyUnreadChange, type UnreadChange } from "@/lib/inbox/unread-set";
+import { useRealtimeBus } from "@/adapto/realtime/realtime-bus";
 
 /**
  * Count of conversations with at least one unread inbound message for
@@ -33,6 +34,7 @@ import { applyUnreadChange, type UnreadChange } from "@/lib/inbox/unread-set";
  */
 export function useTotalUnread(): number {
   const [total, setTotal] = useState(0);
+  const bus = useRealtimeBus();
   // Sanitised because React ids look like ":r0:" and a colon has no
   // business being in a channel name.
   const channelName = `total-unread-realtime-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
@@ -65,16 +67,26 @@ export function useTotalUnread(): number {
       setTotal(unreadIds.size);
     })();
 
+    const onChange = (payload: unknown) => {
+      const unreadIds = unreadIdsRef.current;
+      applyUnreadChange(unreadIds, payload as UnreadChange);
+      setTotal(unreadIds.size);
+    };
+
+    if (bus) {
+      const off = bus.subscribeConversations(onChange);
+      return () => {
+        cancelled = true;
+        off();
+      };
+    }
+
     const channel = supabase
       .channel(channelName)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "conversations" },
-        (payload) => {
-          const unreadIds = unreadIdsRef.current;
-          applyUnreadChange(unreadIds, payload as unknown as UnreadChange);
-          setTotal(unreadIds.size);
-        },
+        onChange,
       )
       .subscribe();
 
@@ -82,7 +94,7 @@ export function useTotalUnread(): number {
       cancelled = true;
       supabase.removeChannel(channel);
     };
-  }, [channelName]);
+  }, [bus, channelName]);
 
   return total;
 }
