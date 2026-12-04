@@ -178,3 +178,28 @@ describe("middleware — every dashboard route requires a session", () => {  // 
     expect(new URL(res.headers.get("location")!).pathname).toBe("/login");
   });
 });
+
+describe("middleware — public /signup lock", () => {
+  afterEach(() => {
+    delete process.env.ALLOW_PUBLIC_SIGNUP;
+  });
+
+  it("redirects /signup to /login by default when ALLOW_PUBLIC_SIGNUP is unset", async () => {
+    delete process.env.ALLOW_PUBLIC_SIGNUP;
+    mockUser = null;
+
+    const res = await middleware(new NextRequest("https://app.test/signup"));
+
+    expect(res.status).toBe(307);
+    expect(new URL(res.headers.get("location")!).pathname).toBe("/login");
+  });
+
+  it("allows /signup when ALLOW_PUBLIC_SIGNUP=true", async () => {
+    process.env.ALLOW_PUBLIC_SIGNUP = "true";
+    mockUser = null;
+
+    const res = await middleware(new NextRequest("https://app.test/signup"));
+
+    expect(res.headers.get("location")).toBeNull();
+  });
+});

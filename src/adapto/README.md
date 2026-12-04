@@ -36,9 +36,17 @@ estiver, ou o código deveria estar aqui, ou a lista está desatualizada.
 | `src/hooks/use-realtime.ts`, `src/hooks/use-total-unread.ts`, `src/hooks/use-browser-notifications.ts` | consome `useRealtimeBus()` quando montado sob o provider (mantendo fallback standalone) | reduz de 5 para 2 listeners `postgres_changes` por aba, cortando reavaliação repetida de RLS |
 | `src/components/inbox/message-media.tsx` | estabiliza `src` inicial em `<audio>` / `<video>` montados | impede reinício da reprodução quando o espelhamento assíncrono troca `media_url` em background |
 | `src/app/api/whatsapp/config/route.ts` | `invalidateWhatsappConfigCache()` em POST e DELETE | invalida o cache de 60s da config WhatsApp usada no caminho quente do webhook |
-| `src/components/layout/sidebar.tsx` | item `/errors` (admin/owner) + badge `useOpenErrorCount` | expõe a Central de Erros no painel com alerta de falhas em aberto |
-| `src/app/api/whatsapp/webhook/route.ts`, `src/lib/whatsapp/send-message.ts` | chama `ensureInboundDeal` em mensagens recebidas e `advanceDealOnAgentReply` em respostas do atendente | alimenta e avança o pipeline automaticamente sem duplicar cards |
+| `src/components/layout/sidebar.tsx` | item `/errors` (admin/owner) + badge `useOpenErrorCount` + filtro por `useEntitlements().hasModule` + link `/settings` | expõe Central de Erros e aplica liberações de módulos na navegação |
+| `src/components/layout/header.tsx` | link do menu de usuário apontando para `/settings` | evita redirecionar agentes para aba exclusiva de admin |
+| `src/components/settings/settings-sections.ts`, `settings-rail.tsx`, `settings-overview.tsx`, `src/app/(dashboard)/settings/page.tsx` | `notifications` em `account` + `canAccessSettingsSection` (grupo `workspace` restrito a admin/owner; `deals`/`templates`/`api` condicionados ao plano) | impede acesso de agentes/visualizadores a Espaço de trabalho e oculta abas de módulos bloqueados |
+| `src/app/(dashboard)/dashboard-shell.tsx` | `<OneSignalIdentity />` + `<RealtimeBusProvider>` + `<EntitlementsProvider>` + `<ModuleRouteGuard>` | amarrar OneSignal, consolidar Realtime e bloquear URLs diretas de módulos desabilitados |
+| `src/app/(dashboard)/dashboard/page.tsx`, `src/components/dashboard/*` | ocultação condicional de cards/KPIs/atalhos de Pipelines, Disparos, Automações, Fluxos, IA e Templates | mantém o Painel coerente com o plano contratado |
+| `src/components/inbox/*`, `src/components/contacts/contact-detail-view.tsx` | ocultação condicional de Negócios (`pipelines`), Templates (`templates`) e recursos de IA (`ai_agents`) | remove botões/abas de módulos desabilitados na Inbox e em Contatos |
+| `src/middleware.ts`, `src/app/(auth)/login/page.tsx`, `src/app/(auth)/signup/page.tsx` | bloqueio de `/signup` por padrão via `isPublicSignupAllowed*()` | instituições nascem somente pelo Super Admin (`/super-admin`) |
+| `src/lib/auth/account.ts`, `src/lib/auth/api-context.ts`, `src/lib/webhooks/deliver.ts`, APIs modulares e `webhook/route.ts` | `requireModule` / `accountHasModule` + suporte a `ModuleDisabledError` (403) | defesa em profundidade server-side para APIs, API v1, crons e webhooks |
+| `src/app/api/whatsapp/webhook/route.ts`, `src/lib/whatsapp/send-message.ts`, `src/lib/flows/meta-send.ts`, `src/lib/automations/meta-send.ts` | chama `ensureInboundDeal` em mensagens recebidas, `advanceDealOnBotReply` em respostas de IA/Flows/Automações e `advanceDealOnAgentReply` apenas quando agente humano autenticado responde no CRM | alimenta e avança o pipeline separando atendimento automático vs humano sem duplicar cards |
 | `src/app/(dashboard)/pipelines/page.tsx`, `src/components/pipelines/pipeline-settings.tsx`, `src/components/pipelines/deal-card.tsx`, `src/components/pipelines/deal-form.tsx`, `src/components/inbox/contact-sidebar.tsx` | configura entrada/avanço no modal do pipeline, cards ativos com Realtime + prévia/não lidas/Abrir chat (`/inbox?c=...`) e seletor rápido de etapa na Inbox | delega UI e lógica para `src/adapto/pipeline-intake/` |
+| `src/app/(dashboard)/contacts/page.tsx`, `src/components/contacts/import-modal.tsx` | adiciona `<ExportContactsButton />` no cabeçalho de Contatos e `<ImportTemplateButton />` no modal de importação | exportação CSV de contatos (respeitando filtros) e download de modelo CSV prontos em `src/adapto/contacts/` |
 | `Dockerfile` | `ARG`/`ENV` trocados de `NEXT_PUBLIC_VAPID_PUBLIC_KEY` para `NEXT_PUBLIC_ONESIGNAL_APP_ID` | `NEXT_PUBLIC_*` é inlinado em build time |
 | `docker-compose.yml` | mesmo build arg, idem | idem |
 | `.env.local.example` | bloco VAPID substituído pelo bloco OneSignal | documenta as variáveis novas sem valores reais |
@@ -73,7 +81,10 @@ e a chave `Inbox.sessionTimer.noWindow`.
 | `notifications/` | painel de Configurações → Notificações, som, alerta na aba |
 | `webhook-perf/` | deduplicação TTL de eventos WAHA, cache de `whatsapp_config`, rastreamento de prompt interativo, lookup combinado contato+conversa e telemetria `[waha-perf]` |
 | `realtime/` | barramento único de Supabase Realtime por aba (`RealtimeBusProvider`) com filtro `account_id` e cache de nome de contato |
+| `entitlements/` | motor de planos (`basic`/`intermediate`/`complete`) + overrides por módulo, guard de rotas, contexto React e cache server-side |
+| `super-admin/` | autenticação isolada por cookie HMAC (`SUPER_ADMIN_*`), política de bloqueio de `/signup` e console `/super-admin` |
 | `pipeline-intake/` | entrada automática de mensagens recebidas no pipeline (sem duplicar e ignorando grupos), avanço ao responder, Realtime no Kanban, cards ativos e seletor rápido de etapa na Inbox |
+| `pipeline-products/` | catálogo de produtos da conta, itens vinculados ao negócio (`deal_products`) com recálculo automático de `deals.value` via trigger SQL, chips nos cards, botão Editar e faturamento em "Ganhos neste mês" |
 
 ## Servidor e cliente
 

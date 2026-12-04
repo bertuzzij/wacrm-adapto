@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { addContactTag, deleteContactTag } from '@/lib/contacts/tag-api';
 import { useAuth } from '@/hooks/use-auth';
+import { useEntitlements } from '@/adapto/entitlements/context';
 import { formatCurrency } from '@/lib/currency';
 import { toast } from 'sonner';
 import type { Contact, Tag, ContactTag, ContactNote, CustomField, ContactCustomValue, Deal, MessageTemplate } from '@/types';
@@ -62,6 +63,9 @@ export function ContactDetailView({
   const t = useTranslations('Contacts.detailView');
   const supabase = createClient();
   const { accountId, defaultCurrency } = useAuth();
+  const { hasModule } = useEntitlements();
+  const pipelinesEnabled = hasModule('pipelines');
+  const templatesEnabled = hasModule('templates');
 
   const [contact, setContact] = useState<Contact | null>(null);
   const [loading, setLoading] = useState(false);
@@ -173,7 +177,11 @@ export function ContactDetailView({
   }, [contactId, supabase]);
 
   const fetchDeals = useCallback(async () => {
-    if (!contactId) return;
+    if (!contactId || !pipelinesEnabled) {
+      setDeals([]);
+      setLoadingDeals(false);
+      return;
+    }
     setLoadingDeals(true);
     const { data } = await supabase
       .from('deals')
@@ -182,7 +190,7 @@ export function ContactDetailView({
       .order('created_at', { ascending: false });
     setDeals((data ?? []) as Deal[]);
     setLoadingDeals(false);
-  }, [contactId, supabase]);
+  }, [contactId, supabase, pipelinesEnabled]);
 
   useEffect(() => {
     if (open && contactId) {
@@ -454,20 +462,22 @@ export function ContactDetailView({
                   contactId={contact.id}
                   onStarted={() => onOpenChange(false)}
                 />
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setTemplatePickerOpen(true)}
-                  disabled={sendingTemplate}
-                  className="border-border text-foreground hover:bg-muted"
-                >
-                  {sendingTemplate ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <LayoutTemplate className="size-4" />
-                  )}
-                  {t('sendTemplateBtn')}
-                </Button>
+                {templatesEnabled ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setTemplatePickerOpen(true)}
+                    disabled={sendingTemplate}
+                    className="border-border text-foreground hover:bg-muted"
+                  >
+                    {sendingTemplate ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <LayoutTemplate className="size-4" />
+                    )}
+                    {t('sendTemplateBtn')}
+                  </Button>
+                ) : null}
               </div>
             </SheetHeader>
 
@@ -498,12 +508,14 @@ export function ContactDetailView({
                 >
                   {t('tabs.custom')}
                 </TabsTrigger>
-                <TabsTrigger
-                  value="deals"
-                  className="data-active:bg-muted data-active:text-primary text-muted-foreground"
-                >
-                  {t('tabs.deals')}
-                </TabsTrigger>
+                {pipelinesEnabled ? (
+                  <TabsTrigger
+                    value="deals"
+                    className="data-active:bg-muted data-active:text-primary text-muted-foreground"
+                  >
+                    {t('tabs.deals')}
+                  </TabsTrigger>
+                ) : null}
               </TabsList>
 
               {/* Details Tab */}
@@ -771,11 +783,13 @@ export function ContactDetailView({
         )}
       </SheetContent>
     </Sheet>
-    <TemplatePicker
-      open={templatePickerOpen}
-      onOpenChange={setTemplatePickerOpen}
-      onSelect={handleSendTemplate}
-    />
+    {templatesEnabled ? (
+      <TemplatePicker
+        open={templatePickerOpen}
+        onOpenChange={setTemplatePickerOpen}
+        onSelect={handleSendTemplate}
+      />
+    ) : null}
     </>
   );
 }

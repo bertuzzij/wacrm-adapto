@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
+import { requireModule } from '@/adapto/entitlements/server'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { getT } from '@/lib/i18n/translate'
 
@@ -18,6 +19,7 @@ export async function POST(
   let userId: string
   try {
     const ctx = await requireRole('agent')
+    await requireModule(ctx.accountId, 'automations')
     accountId = ctx.accountId
     userId = ctx.userId
   } catch (err) {

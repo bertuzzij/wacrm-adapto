@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
+import { requireModule } from '@/adapto/entitlements/server'
 import { runAutomationsForTrigger } from '@/lib/automations/engine'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
 import type { AutomationTriggerType } from '@/types'
@@ -16,6 +17,7 @@ export async function POST(request: Request) {
   let userId: string
   try {
     const ctx = await requireRole('agent')
+    await requireModule(ctx.accountId, 'automations')
     accountId = ctx.accountId
     userId = ctx.userId
   } catch (err) {

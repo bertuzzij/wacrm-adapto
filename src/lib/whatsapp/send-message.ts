@@ -670,13 +670,16 @@ export async function sendMessageToConversation(  db: SupabaseClient,
     );
   }
 
-  // Advance open deal still in the initial auto-intake stage (best-effort).
-  await advanceDealOnAgentReply(supabaseAdmin(), {
-    accountId,
-    contactId: contact.id,
-    conversationId,
-    agentUserId: senderId ?? null,
-  });
+  // Advance open deal to the human-agent stage strictly when an authenticated
+  // CRM agent replied (senderId present — ignores external API calls).
+  if (senderId) {
+    await advanceDealOnAgentReply(supabaseAdmin(), {
+      accountId,
+      contactId: contact.id,
+      conversationId,
+      agentUserId: senderId,
+    });
+  }
 
   return { messageId: messageRecord.id, whatsappMessageId: waMessageId };
 }

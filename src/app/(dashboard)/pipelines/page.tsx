@@ -24,13 +24,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { GitBranch, Plus, ChevronDown, Settings, Zap } from "lucide-react";
+import { GitBranch, Plus, ChevronDown, Settings, Zap, Package } from "lucide-react";
 import { toast } from "sonner";
 import { useCan } from "@/hooks/use-can";
 import { useAuth } from "@/hooks/use-auth";
 import { GatedButton } from "@/components/ui/gated-button";
 import { useTranslations } from "next-intl";
 import { useDealsRealtime } from "@/adapto/pipeline-intake/use-deals-realtime";
+import { ProductsCatalogDialog } from "@/adapto/pipeline-products/products-catalog-dialog";
 
 // Pipeline creation is admin-class (settings-tier write under
 // the new RLS); deal creation is operational and only requires
@@ -67,6 +68,7 @@ export default function PipelinesPage() {
   const [newPipelineName, setNewPipelineName] = useState("");
   const [creating, setCreating] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [productsOpen, setProductsOpen] = useState(false);
 
   // Deal form state is lifted here so both the top-bar "Add Deal" and
   // the per-column "+" trigger the same Sheet.
@@ -106,7 +108,7 @@ export default function PipelinesPage() {
       const { data } = await supabase
         .from("deals")
         .select(
-          "*, contact:contacts(*), assignee:profiles!deals_assigned_to_fkey(*), conversation:conversations(id, last_message_text, last_message_at, unread_count, status)",
+          "*, contact:contacts(*), assignee:profiles!deals_assigned_to_fkey(*), conversation:conversations(id, last_message_text, last_message_at, unread_count, status), products:deal_products(id, product_id, product_name, quantity, unit_price)",
         )
         .eq("pipeline_id", pipelineId)
         .order("created_at", { ascending: false });
@@ -407,6 +409,14 @@ export default function PipelinesPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => setProductsOpen(true)}
+            className="border-border bg-card text-foreground hover:bg-muted"
+          >
+            <Package className="mr-1.5 h-4 w-4 text-primary" />
+            {t("productsButton")}
+          </Button>
           <GatedButton
             variant="outline"
             canAct={canEditSettings}
@@ -462,6 +472,13 @@ export default function PipelinesPage() {
           />
         </>
       )}
+
+      {/* Products Catalog Dialog */}
+      <ProductsCatalogDialog
+        open={productsOpen}
+        onOpenChange={setProductsOpen}
+        onCatalogChanged={refreshDeals}
+      />
 
       {/* New Pipeline Dialog */}
       <Dialog open={newPipelineOpen} onOpenChange={setNewPipelineOpen}>

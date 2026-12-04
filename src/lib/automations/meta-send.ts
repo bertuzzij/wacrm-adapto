@@ -17,6 +17,7 @@ import {
   templateHeaderMediaUrl,
 } from '@/lib/whatsapp/template-body'
 import { supabaseAdmin } from './admin-client'
+import { advanceDealOnBotReply } from '@/adapto/pipeline-intake/server'
 import { getT } from '@/lib/i18n/translate'
 
 const t = getT('LibErrors')
@@ -261,6 +262,12 @@ async function sendViaMeta(input: SendInput): Promise<{ whatsapp_message_id: str
     })
     .eq('id', input.conversationId)
     .eq('account_id', input.accountId)
+
+  await advanceDealOnBotReply(db, {
+    accountId: input.accountId,
+    contactId: input.contactId,
+    conversationId: input.conversationId,
+  })
 
   return { whatsapp_message_id: waMessageId }
 }

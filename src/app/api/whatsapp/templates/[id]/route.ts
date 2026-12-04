@@ -5,6 +5,7 @@ import {
   requireRole,
   toErrorResponse,
 } from '@/lib/auth/account'
+import { ModuleDisabledError, requireModule } from '@/adapto/entitlements/server'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import {
   deleteMessageTemplate,
@@ -75,6 +76,7 @@ export async function PATCH(
     // Editing a template pushes a component replacement to Meta before
     // anything is written locally, so the role has to be checked here.
     const { supabase, accountId, userId } = await requireRole('admin')
+    await requireModule(accountId, 'templates')
 
     const limit = checkRateLimit(`whatsapp-admin:${userId}`, RATE_LIMITS.whatsappAdmin)
     if (!limit.success) return rateLimitResponse(limit)
@@ -230,7 +232,11 @@ export async function PATCH(
       dry_run: isDryRun(),
     })
   } catch (error) {
-    if (error instanceof UnauthorizedError || error instanceof ForbiddenError) {
+    if (
+      error instanceof UnauthorizedError ||
+      error instanceof ForbiddenError ||
+      error instanceof ModuleDisabledError
+    ) {
       return toErrorResponse(error)
     }
     console.error('Error editing template:', error)
@@ -259,6 +265,7 @@ export async function DELETE(
     // Deleting removes the template on Meta first; same reasoning as
     // the PATCH handler above.
     const { supabase, accountId, userId } = await requireRole('admin')
+    await requireModule(accountId, 'templates')
 
     const limit = checkRateLimit(`whatsapp-admin:${userId}`, RATE_LIMITS.whatsappAdmin)
     if (!limit.success) return rateLimitResponse(limit)
@@ -315,7 +322,11 @@ export async function DELETE(
 
     return NextResponse.json({ success: true, dry_run: isDryRun() })
   } catch (error) {
-    if (error instanceof UnauthorizedError || error instanceof ForbiddenError) {
+    if (
+      error instanceof UnauthorizedError ||
+      error instanceof ForbiddenError ||
+      error instanceof ModuleDisabledError
+    ) {
       return toErrorResponse(error)
     }
     console.error('Error deleting template:', error)

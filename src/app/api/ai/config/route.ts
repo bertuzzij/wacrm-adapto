@@ -4,6 +4,7 @@ import {
   requireRole,
   toErrorResponse,
 } from '@/lib/auth/account'
+import { requireModule } from '@/adapto/entitlements/server'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
 import { encrypt, decrypt } from '@/lib/whatsapp/encryption'
 import { validateAiCredentials } from '@/lib/ai/validate'
@@ -29,6 +30,7 @@ function bad(message: string) {
 export async function GET() {
   try {
     const { supabase, accountId } = await getCurrentAccount()
+    await requireModule(accountId, 'ai_agents')
 
     const { data, error } = await supabase
       .from('ai_configs')
@@ -75,6 +77,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const { supabase, accountId, userId } = await requireRole('admin')
+    await requireModule(accountId, 'ai_agents')
 
     const limit = checkRateLimit(`ai-config:${userId}`, RATE_LIMITS.adminAction)
     if (!limit.success) return rateLimitResponse(limit)
@@ -284,6 +287,7 @@ export async function POST(request: Request) {
 export async function DELETE() {
   try {
     const { supabase, accountId } = await requireRole('admin')
+    await requireModule(accountId, 'ai_agents')
     const { error } = await supabase
       .from('ai_configs')
       .delete()

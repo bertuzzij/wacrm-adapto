@@ -8,6 +8,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { useBellCounts } from "@/adapto/inbox/unread-count-context";
 import { useSidebarCollapsed } from "@/adapto/layout/use-sidebar-collapsed";
 import { useOpenErrorCount } from "@/adapto/system-errors/use-open-error-count";
+import { useEntitlements } from "@/adapto/entitlements/context";
+import type { ModuleKey } from "@/adapto/entitlements/modules";
 import {
   formatUnreadBadge,
   shouldShowUnreadIndicator,
@@ -95,6 +97,8 @@ interface NavItem {
    * Purely informational — doesn't affect routing or access.
    */
   beta?: boolean;
+  /** Módulo opcional exigido pelo plano/overrides da instituição. */
+  module?: ModuleKey;
 }
 
 const navItems: NavItem[] = [
@@ -102,11 +106,11 @@ const navItems: NavItem[] = [
   { href: "/inbox", labelKey: "inbox", icon: MessageSquare },
   { href: "/notifications", labelKey: "notifications", icon: Bell },
   { href: "/contacts", labelKey: "contacts", icon: Users },
-  { href: "/pipelines", labelKey: "pipelines", icon: GitBranch },
-  { href: "/broadcasts", labelKey: "broadcasts", icon: Radio },
-  { href: "/automations", labelKey: "automations", icon: Zap },
-  { href: "/flows", labelKey: "flows", icon: Workflow, beta: true },
-  { href: "/agents", labelKey: "aiAgents", icon: Bot },
+  { href: "/pipelines", labelKey: "pipelines", icon: GitBranch, module: "pipelines" },
+  { href: "/broadcasts", labelKey: "broadcasts", icon: Radio, module: "broadcasts" },
+  { href: "/automations", labelKey: "automations", icon: Zap, module: "automations" },
+  { href: "/flows", labelKey: "flows", icon: Workflow, beta: true, module: "flows" },
+  { href: "/agents", labelKey: "aiAgents", icon: Bot, module: "ai_agents" },
 ];
 
 const bottomNavItems = [
@@ -129,6 +133,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
   const { unreadConversations: totalUnread, unreadNotifications } =
     useBellCounts();
   const openErrors = useOpenErrorCount(accountRole);
+  const { hasModule } = useEntitlements();
   const { collapsed, toggle: toggleCollapsed } = useSidebarCollapsed();
   // Only surface the account-name strip when it actually carries
   // information. A solo user's personal account is named after them
@@ -264,7 +269,9 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         {/* Main navigation */}
         <nav className="flex-1 overflow-y-auto px-3 py-4">
           <ul className="flex flex-col gap-1">
-            {navItems.map((item) => {
+            {navItems
+              .filter((item) => !item.module || hasModule(item.module))
+              .map((item) => {
               const isActive =
                 pathname === item.href ||
                 (item.href !== "/dashboard" && pathname.startsWith(item.href));
@@ -504,7 +511,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
               <DropdownMenuItem
                 render={
                   <Link
-                    href="/settings?tab=whatsapp"
+                    href="/settings"
                     onClick={onClose}
                     className="text-popover-foreground focus:bg-accent focus:text-accent-foreground"
                   />

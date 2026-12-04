@@ -9,6 +9,7 @@ import { useTranslations } from "next-intl";
 export interface PipelineIntakeDraft {
   auto_intake_enabled: boolean;
   auto_intake_stage_id: string | null;
+  auto_advance_on_bot_reply_stage_id: string | null;
   auto_advance_on_reply_stage_id: string | null;
   auto_intake_ignore_groups: boolean;
 }
@@ -17,6 +18,8 @@ export function pipelineIntakeDraftFrom(pipeline: Pipeline): PipelineIntakeDraft
   return {
     auto_intake_enabled: Boolean(pipeline.auto_intake_enabled),
     auto_intake_stage_id: pipeline.auto_intake_stage_id ?? null,
+    auto_advance_on_bot_reply_stage_id:
+      pipeline.auto_advance_on_bot_reply_stage_id ?? null,
     auto_advance_on_reply_stage_id: pipeline.auto_advance_on_reply_stage_id ?? null,
     auto_intake_ignore_groups: pipeline.auto_intake_ignore_groups ?? true,
   };
@@ -110,6 +113,10 @@ export function PipelineIntakeSettings({
                 onChange({
                   ...draft,
                   auto_intake_stage_id: nextInitial,
+                  auto_advance_on_bot_reply_stage_id:
+                    draft.auto_advance_on_bot_reply_stage_id === nextInitial
+                      ? null
+                      : draft.auto_advance_on_bot_reply_stage_id,
                   auto_advance_on_reply_stage_id:
                     draft.auto_advance_on_reply_stage_id === nextInitial
                       ? null
@@ -124,6 +131,34 @@ export function PipelineIntakeSettings({
                 </option>
               ))}
             </select>
+          </div>
+
+          <div className="grid gap-1.5">
+            <Label className="text-xs text-muted-foreground">
+              {t("advanceOnBotReplyLabel")}
+            </Label>
+            <select
+              value={draft.auto_advance_on_bot_reply_stage_id ?? ""}
+              onChange={(e) =>
+                onChange({
+                  ...draft,
+                  auto_advance_on_bot_reply_stage_id: e.target.value || null,
+                })
+              }
+              className="h-9 w-full rounded-lg border border-border bg-muted px-2.5 text-sm text-foreground outline-none focus:border-primary"
+            >
+              <option value="">{t("advanceDisabled")}</option>
+              {stages
+                .filter((s) => s.id !== effectiveInitialStageId)
+                .map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+            </select>
+            <p className="text-[11px] text-muted-foreground">
+              {t("advanceOnBotReplyHint")}
+            </p>
           </div>
 
           <div className="grid gap-1.5">

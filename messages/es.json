@@ -613,7 +613,9 @@
         "createFailed": "No se pudo crear el negocio",
         "won": "Ganado",
         "lost": "Perdido",
-        "reopen": "Reabrir"
+        "reopen": "Reabrir",
+        "addProductPlaceholder": "+ Vincular producto...",
+        "productAdded": "Producto vinculado al negocio"
       }
     },
     "aiBanner": {
@@ -938,7 +940,8 @@
         "negotiation": "Negociación",
         "won": "Ganado"
       },
-      "autoIntakeActiveBadge": "Entrada automática activa"
+      "autoIntakeActiveBadge": "Entrada automática activa",
+      "productsButton": "Productos"
     },
     "board": {
       "dropDealHere": "Suelta un negocio aquí",
@@ -1030,19 +1033,61 @@
       "wonThisMonthTooltip": "Negocios marcados como ganados desde el primer día del mes actual.",
       "lostThisMonth": "Perdidos este mes",
       "lostThisMonthTooltip": "Negocios marcados como perdidos desde el primer día del mes actual.",
-      "howCalculated": "Cómo se calcula {label}"
+      "howCalculated": "Cómo se calcula {label}",
+      "wonCountSub": "{count} negocio(s)"
     },
     "autoIntake": {
       "title": "Entrada automática de mensajes",
       "description": "Crea un negocio automáticamente cuando llega un chat individual sin tarjeta abierta.",
       "initialStageLabel": "Etapa inicial para nuevos mensajes",
-      "advanceOnReplyLabel": "Mover automáticamente al responder",
+      "advanceOnReplyLabel": "Etapa cuando un agente humano responda desde el CRM",
       "advanceDisabled": "No mover automáticamente",
-      "advanceOnReplyHint": "Cuando un agente responde, las tarjetas aún en la etapa inicial avanzan a esta etapa.",
+      "advanceOnReplyHint": "Solo se activa cuando un agente autenticado responde en el CRM (ignora IA, Flows, Automatizaciones, API externa y móvil).",
       "ignoreGroupsLabel": "Ignorar grupos de WhatsApp",
       "singleActiveNote": "Solo un pipeline por cuenta puede recibir mensajes automáticamente. Activar aquí desactiva el anterior.",
       "openChat": "Abrir chat",
-      "unreadBadge": "{count} sin leer"
+      "unreadBadge": "{count} sin leer",
+      "advanceOnBotReplyLabel": "Etapa cuando IA, Flow o Automatización responda",
+      "advanceOnBotReplyHint": "Mueve tarjetas de la etapa inicial aquí mientras el lead es atendido automáticamente."
+    },
+    "products": {
+      "catalogTitle": "Catálogo de Productos",
+      "newProduct": "Nuevo producto",
+      "editProduct": "Editar producto",
+      "nameLabel": "Nombre del producto",
+      "namePlaceholder": "Ej.: Plan Pro",
+      "priceLabel": "Precio unitario",
+      "descriptionLabel": "Descripción (opcional)",
+      "descriptionPlaceholder": "Detalles del producto o servicio",
+      "addProduct": "Agregar producto",
+      "saveProduct": "Guardar producto",
+      "cancelEdit": "Cancelar",
+      "searchPlaceholder": "Buscar productos...",
+      "loading": "Cargando productos...",
+      "emptyCatalog": "Aún no hay productos registrados.",
+      "inactive": "Inactivo",
+      "activate": "Activar",
+      "deactivate": "Desactivar",
+      "deleteProduct": "Eliminar producto",
+      "nameRequired": "Ingresa el nombre del producto",
+      "priceInvalid": "Ingresa un precio válido",
+      "created": "Producto creado",
+      "updated": "Producto actualizado",
+      "deleted": "Producto eliminado",
+      "saveFailed": "No se pudo guardar el producto",
+      "loadFailed": "No se pudieron cargar los productos",
+      "deleteFailed": "No se pudo eliminar el producto",
+      "dealProductsTitle": "Productos del negocio",
+      "quickCreateLink": "+ Nuevo producto",
+      "quickCreateSave": "Crear y vincular",
+      "noCatalogProducts": "Sin productos en el catálogo",
+      "selectProduct": "Selecciona un producto...",
+      "addLine": "Agregar",
+      "removeLine": "Quitar producto",
+      "qtyLabel": "Cant",
+      "productsTotal": "Total de productos",
+      "autoValueHint": "Calculado automáticamente según los productos vinculados.",
+      "editCard": "Editar"
     }
   },
   "Broadcasts": {
@@ -2652,7 +2697,9 @@
     "creating": "Creando cuenta...",
     "submit": "Crear cuenta",
     "haveAccount": "¿Ya tienes una cuenta?",
-    "signIn": "Iniciar sesión"
+    "signIn": "Iniciar sesión",
+    "disabledTitle": "Registro público deshabilitado",
+    "disabledDesc": "El acceso a esta instancia es administrado por el responsable. Pide al administrador de tu institución que cree tu usuario."
   },
   "ForgotPasswordPage": {
     "checkEmailTitle": "Revisa tu correo",
@@ -3489,5 +3536,11 @@
       "waha_unreachable": "Conexión WAHA",
       "webhook_processing": "Webhook"
     }
+  },
+  "Entitlements": {
+    "lockedTitle": "Módulo {module} no habilitado",
+    "lockedDescription": "Tu institución está en el plan {currentPlan}. Este módulo forma parte del plan {minPlan} o superior.",
+    "lockedContactAdmin": "Contacta al administrador de la plataforma para habilitar este módulo.",
+    "backToDashboard": "Volver al Panel"
   }
 }

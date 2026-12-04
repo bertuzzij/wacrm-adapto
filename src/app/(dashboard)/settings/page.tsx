@@ -23,9 +23,12 @@ import { NotificationsPanel } from '@/adapto/notifications/panel';
 import { MembersTab } from '@/components/settings/members-tab';
 import { ApiKeysSettings } from '@/components/settings/api-keys-settings';
 import {
+  DEFAULT_SECTION,
   resolveSection,
   type SettingsSection,
 } from '@/components/settings/settings-sections';
+import { useEntitlements } from '@/adapto/entitlements/context';
+import { canAccessSettingsSection } from '@/adapto/entitlements/modules';
 
 // `useSearchParams` opts this page out of static prerendering unless it
 // sits under a Suspense boundary. Without one, the production build hits
@@ -46,7 +49,8 @@ export default function SettingsPage() {
 function SettingsPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { defaultCurrency } = useAuth();
+  const { defaultCurrency, canEditSettings } = useAuth();
+  const { hasModule } = useEntitlements();
   const { mode } = useTheme();
   const t = useTranslations('Settings');
 
@@ -54,7 +58,13 @@ function SettingsPageInner() {
   // section — deep-linkable, and it keeps the existing links in the
   // app sidebar/header working. Legacy tab values (tags, custom-fields)
   // resolve onto their new home; unknown/empty → the Overview landing.
-  const section = resolveSection(searchParams.get('tab'));
+  const requestedSection = resolveSection(searchParams.get('tab'));
+  const section: SettingsSection = canAccessSettingsSection(requestedSection, {
+    canEditSettings,
+    hasModule,
+  })
+    ? requestedSection
+    : DEFAULT_SECTION;
 
   const go = (next: SettingsSection) => {
     const params = new URLSearchParams(searchParams.toString());

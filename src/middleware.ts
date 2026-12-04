@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { isPublicSignupAllowedServer } from '@/adapto/super-admin/signup-policy'
 
 /**
  * Webhook routes that authenticate themselves and must bypass the
@@ -90,6 +91,19 @@ export async function middleware(request: NextRequest) {
       url.pathname = '/dashboard'
       url.search = ''
     }
+    return withRefreshedCookies(NextResponse.redirect(url))
+  }
+
+  // Bloqueio do cadastro público (/signup): novas instituições nascem apenas
+  // pelo Super Admin (/super-admin), salvo se ALLOW_PUBLIC_SIGNUP=true.
+  if (
+    !user &&
+    request.nextUrl.pathname === '/signup' &&
+    !isPublicSignupAllowedServer()
+  ) {
+    const url = request.nextUrl.clone()
+    url.pathname = '/login'
+    url.search = ''
     return withRefreshedCookies(NextResponse.redirect(url))
   }
 

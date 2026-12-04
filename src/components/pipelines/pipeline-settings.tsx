@@ -167,6 +167,8 @@ export function PipelineSettings({
           name: name.trim(),
           auto_intake_enabled: intakeDraft.auto_intake_enabled,
           auto_intake_stage_id: intakeDraft.auto_intake_stage_id,
+          auto_advance_on_bot_reply_stage_id:
+            intakeDraft.auto_advance_on_bot_reply_stage_id,
           auto_advance_on_reply_stage_id: intakeDraft.auto_advance_on_reply_stage_id,
           auto_intake_ignore_groups: intakeDraft.auto_intake_ignore_groups,
         })

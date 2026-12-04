@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildAutoDealTitle,
+  resolveAdvanceStageOnBotReply,
   resolveAdvanceStageOnReply,
   resolveInitialStageId,
   shouldAutoCreateDeal,
@@ -9,24 +10,26 @@ import {
 } from './rules';
 
 const STAGES: PipelineStageRef[] = [
-  { id: 'st-2', position: 1 },
+  { id: 'st-bot', position: 1 },
   { id: 'st-1', position: 0 },
-  { id: 'st-3', position: 2 },
+  { id: 'st-human', position: 2 },
+  { id: 'st-proposal', position: 3 },
 ];
 
 const ENABLED_CONFIG: PipelineIntakeConfig = {
   id: 'pipe-1',
   auto_intake_enabled: true,
   auto_intake_stage_id: 'st-1',
-  auto_advance_on_reply_stage_id: 'st-2',
+  auto_advance_on_bot_reply_stage_id: 'st-bot',
+  auto_advance_on_reply_stage_id: 'st-human',
   auto_intake_ignore_groups: true,
 };
 
 describe('resolveInitialStageId', () => {
   it('uses configured auto_intake_stage_id when present in stages', () => {
     expect(
-      resolveInitialStageId({ auto_intake_stage_id: 'st-2' }, STAGES),
-    ).toBe('st-2');
+      resolveInitialStageId({ auto_intake_stage_id: 'st-bot' }, STAGES),
+    ).toBe('st-bot');
   });
 
   it('falls back to lowest-position stage when configured stage is null or deleted', () => {
@@ -112,22 +115,78 @@ describe('shouldAutoCreateDeal', () => {
   });
 });
 
+describe('resolveAdvanceStageOnBotReply', () => {
+  it('advances open deal from initial stage to bot stage', () => {
+    expect(
+      resolveAdvanceStageOnBotReply({
+        config: ENABLED_CONFIG,
+        deal: { id: 'd-1', stage_id: 'st-1', status: 'open' },
+        stages: STAGES,
+      }),
+    ).toBe('st-bot');
+  });
+
+  it('never pulls back a deal already in the human or later stage', () => {
+    expect(
+      resolveAdvanceStageOnBotReply({
+        config: ENABLED_CONFIG,
+        deal: { id: 'd-1', stage_id: 'st-human', status: 'open' },
+        stages: STAGES,
+      }),
+    ).toBeNull();
+    expect(
+      resolveAdvanceStageOnBotReply({
+        config: ENABLED_CONFIG,
+        deal: { id: 'd-1', stage_id: 'st-proposal', status: 'open' },
+        stages: STAGES,
+      }),
+    ).toBeNull();
+  });
+
+  it('returns null when bot stage is unset or equals initial stage', () => {
+    expect(
+      resolveAdvanceStageOnBotReply({
+        config: { ...ENABLED_CONFIG, auto_advance_on_bot_reply_stage_id: null },
+        deal: { id: 'd-1', stage_id: 'st-1', status: 'open' },
+        stages: STAGES,
+      }),
+    ).toBeNull();
+    expect(
+      resolveAdvanceStageOnBotReply({
+        config: { ...ENABLED_CONFIG, auto_advance_on_bot_reply_stage_id: 'st-1' },
+        deal: { id: 'd-1', stage_id: 'st-1', status: 'open' },
+        stages: STAGES,
+      }),
+    ).toBeNull();
+  });
+});
+
 describe('resolveAdvanceStageOnReply', () => {
-  it('advances open deal currently in the initial stage', () => {
+  it('advances open deal from initial stage to human agent stage', () => {
     expect(
       resolveAdvanceStageOnReply({
         config: ENABLED_CONFIG,
         deal: { id: 'd-1', stage_id: 'st-1', status: 'open' },
         stages: STAGES,
       }),
-    ).toBe('st-2');
+    ).toBe('st-human');
+  });
+
+  it('advances open deal from bot stage to human agent stage when a human steps in', () => {
+    expect(
+      resolveAdvanceStageOnReply({
+        config: ENABLED_CONFIG,
+        deal: { id: 'd-1', stage_id: 'st-bot', status: 'open' },
+        stages: STAGES,
+      }),
+    ).toBe('st-human');
   });
 
   it('never overwrites a deal already moved to a later stage', () => {
     expect(
       resolveAdvanceStageOnReply({
         config: ENABLED_CONFIG,
-        deal: { id: 'd-1', stage_id: 'st-3', status: 'open' },
+        deal: { id: 'd-1', stage_id: 'st-proposal', status: 'open' },
         stages: STAGES,
       }),
     ).toBeNull();
@@ -144,13 +203,13 @@ describe('resolveAdvanceStageOnReply', () => {
     expect(
       resolveAdvanceStageOnReply({
         config: ENABLED_CONFIG,
-        deal: { id: 'd-1', stage_id: 'st-1', status: 'lost' },
+        deal: { id: 'd-1', stage_id: 'st-bot', status: 'lost' },
         stages: STAGES,
       }),
     ).toBeNull();
   });
 
-  it('returns null when target stage is unset, deleted, or equals initial stage', () => {
+  it('returns null when target stage is unset, deleted, or already reached', () => {
     expect(
       resolveAdvanceStageOnReply({
         config: { ...ENABLED_CONFIG, auto_advance_on_reply_stage_id: null },
@@ -161,8 +220,8 @@ describe('resolveAdvanceStageOnReply', () => {
 
     expect(
       resolveAdvanceStageOnReply({
-        config: { ...ENABLED_CONFIG, auto_advance_on_reply_stage_id: 'st-1' },
-        deal: { id: 'd-1', stage_id: 'st-1', status: 'open' },
+        config: ENABLED_CONFIG,
+        deal: { id: 'd-1', stage_id: 'st-human', status: 'open' },
         stages: STAGES,
       }),
     ).toBeNull();

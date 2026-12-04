@@ -4,6 +4,7 @@ import {
   requireRole,
   toErrorResponse,
 } from '@/lib/auth/account'
+import { requireModule } from '@/adapto/entitlements/server'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
 import { loadEmbeddingsKey } from '@/lib/ai/config'
 import { ingestDocument, type IngestResult } from '@/lib/ai/knowledge'
@@ -20,6 +21,7 @@ const t = getT('Api')
 export async function GET() {
   try {
     const { supabase, accountId } = await getCurrentAccount()
+    await requireModule(accountId, 'ai_agents')
     const { data, error } = await supabase
       .from('ai_knowledge_documents')
       .select('id, title, updated_at')
@@ -47,6 +49,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const { supabase, accountId, userId } = await requireRole('admin')
+    await requireModule(accountId, 'ai_agents')
     const limit = checkRateLimit(`ai-kb:${userId}`, RATE_LIMITS.adminAction)
     if (!limit.success) return rateLimitResponse(limit)
 

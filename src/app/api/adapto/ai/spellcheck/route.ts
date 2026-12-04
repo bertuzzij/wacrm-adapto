@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireRole, toErrorResponse } from '@/lib/auth/account';
+import { requireModule } from '@/adapto/entitlements/server';
 import {
   checkRateLimit,
   rateLimitResponse,
@@ -33,6 +34,7 @@ const t = getT('Api');
 export async function POST(request: Request) {
   try {
     const { supabase, accountId, userId } = await requireRole('agent');
+    await requireModule(accountId, 'ai_agents');
 
     const userLimit = checkRateLimit(
       `ai-spellcheck:${userId}`,

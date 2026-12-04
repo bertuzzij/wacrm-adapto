@@ -22,13 +22,20 @@ import {
 import { Skeleton } from './skeleton'
 import { useFormatDuration } from './use-format-duration'
 import { WhatsAppHealthChip } from './whatsapp-health-chip'
+import { useEntitlements } from '@/adapto/entitlements/context'
+import type { ModuleKey } from '@/adapto/entitlements/modules'
 
-const NEW_ITEMS = [
+const NEW_ITEMS: ReadonlyArray<{
+  key: 'newContact' | 'newDeal' | 'newBroadcast' | 'newAutomation'
+  href: string
+  icon: typeof UserPlus
+  module?: ModuleKey
+}> = [
   { key: 'newContact', href: '/contacts', icon: UserPlus },
-  { key: 'newDeal', href: '/pipelines', icon: Briefcase },
-  { key: 'newBroadcast', href: '/broadcasts/new', icon: Radio },
-  { key: 'newAutomation', href: '/automations/new', icon: Zap },
-] as const
+  { key: 'newDeal', href: '/pipelines', icon: Briefcase, module: 'pipelines' },
+  { key: 'newBroadcast', href: '/broadcasts/new', icon: Radio, module: 'broadcasts' },
+  { key: 'newAutomation', href: '/automations/new', icon: Zap, module: 'automations' },
+]
 
 function partOfDay(date: Date): 'morning' | 'afternoon' | 'evening' {
   const h = date.getHours()
@@ -53,6 +60,8 @@ export function OverviewHeader({
   const t = useTranslations('Dashboard.overview.header')
   const router = useRouter()
   const formatDuration = useFormatDuration()
+  const { hasModule } = useEntitlements()
+  const visibleNewItems = NEW_ITEMS.filter((item) => !item.module || hasModule(item.module))
   const firstName = name?.trim().split(/\s+/)[0] || null
 
   let context: string | null = null
@@ -104,7 +113,7 @@ export function OverviewHeader({
             <ChevronDown className="opacity-70" aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
-            {NEW_ITEMS.map(({ key, href, icon: Icon }) => (
+            {visibleNewItems.map(({ key, href, icon: Icon }) => (
               <DropdownMenuItem key={key} onClick={() => router.push(href)}>
                 <Icon aria-hidden />
                 {t(key)}

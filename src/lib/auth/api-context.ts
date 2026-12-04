@@ -35,6 +35,7 @@ import { hashApiKey, looksLikeApiKey } from '@/lib/api-keys/keys';
 import { hasScope, type ApiScope } from '@/lib/api-keys/scopes';
 import { forbidden, rateLimited, unauthorized } from '@/lib/api/v1/respond';
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
+import { accountHasModule } from '@/adapto/entitlements/server';
 
 export interface ApiKeyContext {
   /** Discriminant — lets shared logic tell key auth from cookie auth. */
@@ -97,6 +98,10 @@ export async function requireApiKey(
   const limit = checkRateLimit(`apikey:${row.id}`, RATE_LIMITS.publicApi);
   if (!limit.success) {
     throw rateLimited(limit);
+  }
+
+  if (!(await accountHasModule(row.account_id, 'api'))) {
+    throw forbidden('Public API is not enabled on this institution plan');
   }
 
   if (scope && !hasScope(row.scopes, scope)) {

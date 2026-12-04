@@ -50,6 +50,7 @@ import {
 } from "./message-composer";
 import { TemplatePicker } from "./template-picker";
 import { AiThreadBanner } from "./ai-thread-banner";
+import { useEntitlements } from "@/adapto/entitlements/context";
 import { buildReplyPreview } from "./reply-quote";
 import {
   renderTemplateBody,
@@ -229,6 +230,9 @@ export function MessageThread({
   const tForward = useTranslations("Inbox.forward");
 
   const { user, accountId } = useAuth();
+  const { hasModule } = useEntitlements();
+  const aiEnabled = hasModule("ai_agents");
+  const templatesEnabled = hasModule("templates");
   // Ligado por omissão: até a leitura chegar, vale a regra que já existia.
   const enforceWindow = useMessagingWindowEnabled(accountId);
   const { getPresence, getRow, now } = usePresence();
@@ -1659,19 +1663,21 @@ export function MessageThread({
 
       {/* AI auto-reply banner — take over an active bot, or resume it
           after a handoff. Renders nothing unless the account has
-          auto-reply configured. */}
-      <AiThreadBanner
-        conversationId={conversation.id}
-        disabled={conversation.ai_autoreply_disabled ?? false}
-        handoffSummary={conversation.ai_handoff_summary}
-        assignedAgentId={assignedAgentId}
-        currentUserId={user?.id}
-        onChange={(patch) => {
-          if ("assigned_agent_id" in patch) {
-            onAssignChange(conversation.id, patch.assigned_agent_id ?? null);
-          }
-        }}
-      />
+          auto-reply configured and the ai_agents module enabled. */}
+      {aiEnabled ? (
+        <AiThreadBanner
+          conversationId={conversation.id}
+          disabled={conversation.ai_autoreply_disabled ?? false}
+          handoffSummary={conversation.ai_handoff_summary}
+          assignedAgentId={assignedAgentId}
+          currentUserId={user?.id}
+          onChange={(patch) => {
+            if ("assigned_agent_id" in patch) {
+              onAssignChange(conversation.id, patch.assigned_agent_id ?? null);
+            }
+          }}
+        />
+      ) : null}
 
       {/* Composer — ou barra de seleção quando o atendente está encaminhando mensagens. */}
       {selectionMode ? (
@@ -1709,11 +1715,13 @@ export function MessageThread({
         onForwarded={handleCancelSelection}
       />
 
-      <TemplatePicker
-        open={templateModalOpen}
-        onOpenChange={setTemplateModalOpen}
-        onSelect={handleSendTemplate}
-      />
+      {templatesEnabled ? (
+        <TemplatePicker
+          open={templateModalOpen}
+          onOpenChange={setTemplateModalOpen}
+          onSelect={handleSendTemplate}
+        />
+      ) : null}
 
       {/* Full-size viewer for the thread's images/videos. Renders nothing
           until a bubble opens it. */}

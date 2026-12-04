@@ -16,6 +16,7 @@ import {
 import { resolveContactSendTarget } from '@/lib/whatsapp/wa-identity'
 import { assertConversationInAccount } from '@/lib/whatsapp/conversation-scope'
 import { supabaseAdmin } from './admin-client'
+import { advanceDealOnBotReply } from '@/adapto/pipeline-intake/server'
 import { getT } from '@/lib/i18n/translate'
 
 const t = getT('LibErrors')
@@ -178,6 +179,12 @@ export async function engineSendText(
     .eq('id', args.conversationId)
     .eq('account_id', args.accountId)
 
+  await advanceDealOnBotReply(db, {
+    accountId: args.accountId,
+    contactId: args.contactId,
+    conversationId: args.conversationId,
+  })
+
   return { whatsapp_message_id: waMessageId }
 }
 
@@ -298,6 +305,12 @@ export async function engineSendMedia(
     })
     .eq('id', args.conversationId)
     .eq('account_id', args.accountId)
+
+  await advanceDealOnBotReply(db, {
+    accountId: args.accountId,
+    contactId: args.contactId,
+    conversationId: args.conversationId,
+  })
 
   return { whatsapp_message_id: waMessageId }
 }
@@ -495,6 +508,12 @@ async function sendInteractiveViaMeta(
     })
     .eq('id', input.conversationId)
     .eq('account_id', input.accountId)
+
+  await advanceDealOnBotReply(db, {
+    accountId: input.accountId,
+    contactId: input.contactId,
+    conversationId: input.conversationId,
+  })
 
   return { whatsapp_message_id: waMessageId }
 }

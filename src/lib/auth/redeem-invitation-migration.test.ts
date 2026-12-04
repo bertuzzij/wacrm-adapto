@@ -27,6 +27,14 @@ const tablesWithoutDomainData = new Set([
   "waha_call_cooldowns",
   "waha_lid_map",
   "adapto_system_errors",
+  // Plano/módulos da conta (com ON DELETE CASCADE): metadado de licença,
+  // não dado de negócio do usuário.
+  "adapto_account_entitlements",
+  // Catálogo e itens de produtos do pipeline (ON DELETE CASCADE): `deal_products`
+  // só existe vinculado a `deals` (que já é verificado em `redeem_invitation`),
+  // e `products` é catálogo auxiliar sem impedir migração de conta pessoal.
+  "products",
+  "deal_products",
 ]);
 
 function accountScopedTables(): Set<string> {

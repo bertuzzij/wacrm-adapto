@@ -33,11 +33,13 @@ import {
   writeSoundPref,
 } from '@/adapto/notifications/sound';
 import { SignIndividualCard } from './sign-individual-card';
+import { useAuth } from '@/hooks/use-auth';
 
 const serverSnapshot = () => true;
 
 export function NotificationsPanel() {
   const t = useTranslations('Settings.notifications');
+  const { canEditSettings } = useAuth();
 
   // `useSyncExternalStore` mantém duas abas em sincronia: desligar o som
   // numa aba desliga na outra, sem precisar recarregar.
@@ -104,8 +106,8 @@ export function NotificationsPanel() {
       </Card>
 
       {/* Assinatura em conversa individual — decisão da CONTA, porque muda
-          o texto que o cliente recebe. */}
-      <SignIndividualCard />
+          o texto que o cliente recebe. Visível apenas para admins/owners. */}
+      {canEditSettings ? <SignIndividualCard /> : null}
     </section>
   );
 }

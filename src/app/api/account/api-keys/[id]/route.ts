@@ -15,6 +15,7 @@
 import { NextResponse } from 'next/server';
 
 import { requireRole, toErrorResponse } from '@/lib/auth/account';
+import { requireModule } from '@/adapto/entitlements/server';
 import {
   checkRateLimit,
   rateLimitResponse,
@@ -30,6 +31,7 @@ export async function DELETE(
 ) {
   try {
     const ctx = await requireRole('admin');
+    await requireModule(ctx.accountId, 'api');
 
     const limit = checkRateLimit(
       `admin:apiKeyRevoke:${ctx.userId}`,

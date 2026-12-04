@@ -30,6 +30,7 @@ import { PipelineCard } from '@/components/dashboard/pipeline-card'
 import { ReplyQueueCard } from '@/components/dashboard/reply-queue-card'
 import { SetupChecklist } from '@/components/dashboard/setup-checklist'
 import { TeamCard } from '@/components/dashboard/team-card'
+import { useEntitlements } from '@/adapto/entitlements/context'
 
 const POLL_MS = 60_000
 const REALTIME_DEBOUNCE_MS = 2_000
@@ -48,6 +49,9 @@ function DashboardPageInner() {
   const searchParams = useSearchParams()
   const range = parseOverviewRange(searchParams.get('range'))
   const { defaultCurrency, profile } = useAuth()
+  const { hasModule } = useEntitlements()
+  const showPipelines = hasModule('pipelines')
+  const showBroadcasts = hasModule('broadcasts')
 
   const [overview, setOverview] = useState<DashboardOverview | null>(null)
   const [failed, setFailed] = useState(false)
@@ -163,12 +167,22 @@ function DashboardPageInner() {
             <ReplyQueueCard data={data} now={now} />
           </div>
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-            <PipelineCard data={data} currency={defaultCurrency} />
+          <div
+            className={
+              showPipelines && showBroadcasts
+                ? 'grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3'
+                : showPipelines || showBroadcasts
+                  ? 'grid grid-cols-1 gap-4 lg:grid-cols-2'
+                  : 'grid grid-cols-1 gap-4'
+            }
+          >
+            {showPipelines ? <PipelineCard data={data} currency={defaultCurrency} /> : null}
             <TeamCard data={data} now={now} />
-            <div className="lg:col-span-2 2xl:col-span-1">
-              <CampaignsCard data={data} />
-            </div>
+            {showBroadcasts ? (
+              <div className={showPipelines ? 'lg:col-span-2 2xl:col-span-1' : undefined}>
+                <CampaignsCard data={data} />
+              </div>
+            ) : null}
           </div>
 
           <ActivityFeed items={activity} loading={activityLoading} />

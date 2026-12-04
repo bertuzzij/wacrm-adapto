@@ -8,10 +8,18 @@ import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { setupSteps, type OverviewSetup } from '@/lib/dashboard/overview'
 import { cn } from '@/lib/utils'
+import { useAuth } from '@/hooks/use-auth'
+import { useEntitlements } from '@/adapto/entitlements/context'
 
 export function SetupChecklist({ setup }: { setup: OverviewSetup }) {
   const t = useTranslations('Dashboard.overview.setup')
-  const steps = setupSteps(setup)
+  const { canEditSettings } = useAuth()
+  const { hasModule } = useEntitlements()
+  const steps = setupSteps(setup).filter((s) => {
+    if (s.id === 'template' && (!hasModule('templates') || !canEditSettings)) return false
+    if ((s.id === 'whatsapp' || s.id === 'teammate') && !canEditSettings) return false
+    return true
+  })
   const done = steps.filter((s) => s.done).length
   const nextId = steps.find((s) => !s.done)?.id
 
@@ -31,7 +39,10 @@ export function SetupChecklist({ setup }: { setup: OverviewSetup }) {
             aria-valuenow={done}
             aria-label={t('progress', { done, total: steps.length })}
           >
-            <div className="h-full rounded-full bg-status-good" style={{ width: `${(done / steps.length) * 100}%` }} />
+            <div
+              className="h-full rounded-full bg-status-good"
+              style={{ width: `${steps.length === 0 ? 100 : (done / steps.length) * 100}%` }}
+            />
           </div>
           <ol className="divide-y divide-border">
             {steps.map((s) => (

@@ -18,6 +18,7 @@ import { NextResponse } from 'next/server';
 import { after } from 'next/server';
 
 import { requireRole, toErrorResponse } from '@/lib/auth/account';
+import { requireModule } from '@/adapto/entitlements/server';
 import {
   BroadcastError,
   deliverBroadcast,
@@ -55,6 +56,7 @@ export async function POST(
     // write, and viewers are read-only. Resuming is no different — it
     // puts real messages on real phones.
     const { supabase, accountId, userId } = await requireRole('agent');
+    await requireModule(accountId, 'broadcasts');
 
     const limit = checkRateLimit(
       `broadcast-resume:${userId}`,

@@ -33,10 +33,8 @@ import { getCachedWhatsappConfigRows } from '@/adapto/webhook-perf/cache'
 import { findExistingContactWithConversation } from '@/adapto/webhook-perf/fast-lookup'
 import { logWebhookPerf } from '@/adapto/webhook-perf/perf-log'
 import { recordSystemError } from '@/adapto/system-errors/server'
-import {
-  advanceDealOnAgentReply,
-  ensureInboundDeal,
-} from '@/adapto/pipeline-intake/server'
+import { ensureInboundDeal } from '@/adapto/pipeline-intake/server'
+import { getAccountEntitlements } from '@/adapto/entitlements/server'
 import type { ContentType } from '@/types'
 
 /**
@@ -1060,15 +1058,6 @@ async function processMessage(
   )
 
   if (senderType === 'agent' || backfill) {
-    if (senderType === 'agent' && !backfill) {
-      postInsertTasks.push(
-        advanceDealOnAgentReply(supabaseAdmin(), {
-          accountId,
-          contactId: contactRecord.id,
-          conversationId: conversation.id,
-        })
-      )
-    }
     await Promise.allSettled(postInsertTasks)
     logWebhookPerf({
       messageId: message.id,
@@ -1131,103 +1120,119 @@ async function processMessage(
     })
   )
 
-  // Pipeline auto-intake: ensures an open deal exists for inbound conversations
-  // when the account has an active auto-intake pipeline. Runs in parallel.
-  postInsertTasks.push(
-    ensureInboundDeal(supabaseAdmin(), {
-      accountId,
-      ownerUserId: configOwnerUserId,
-      contactId: contactRecord.id,
-      contactName: contactRecord.name,
-      contactWaUsername: contactRecord.wa_username,
-      contactPhone: contactRecord.phone,
-      conversationId: conversation.id,
-      conversationKind: identity.isGroup ? 'group' : 'direct',
-      isBackfill: backfill,
-    })
-  )
-
   // ============================================================
-  // Flow runner -> waiting automation -> trigger automations -> AI reply.
-  // Mantém a ordem exata de precedência (Flows > wait_for_reply > triggers > AI),
-  // rodando em paralelo com bump/reopen/broadcast/push/media-mirror acima.
+  // Pipeline intake -> Flow runner -> waiting automation -> triggers -> AI reply.
+  // Ensures the open deal exists in the initial stage before any bot replies
+  // so `advanceDealOnBotReply` can move it cleanly into the automated stage.
+  // Runs in parallel with bump/reopen/broadcast/push/media-mirror above.
   // ============================================================
   const botPipelineTask = (async () => {
+    const entitlements = await getAccountEntitlements(accountId)
+    const {
+      pipelines: pipelinesEnabled,
+      flows: flowsEnabled,
+      automations: automationsEnabled,
+      ai_agents: aiEnabled,
+    } = entitlements.modules
+
+    if (pipelinesEnabled) {
+      await ensureInboundDeal(supabaseAdmin(), {
+        accountId,
+        ownerUserId: configOwnerUserId,
+        contactId: contactRecord.id,
+        contactName: contactRecord.name,
+        contactWaUsername: contactRecord.wa_username,
+        contactPhone: contactRecord.phone,
+        conversationId: conversation.id,
+        conversationKind: identity.isGroup ? 'group' : 'direct',
+        isBackfill: backfill,
+      })
+    }
+
+    if (!flowsEnabled && !automationsEnabled && !aiEnabled) {
+      return
+    }
+
     const isFirstInboundMessage = await claimFirstInboundMessage(
       supabaseAdmin(),
       conversation,
       receivedAt
     )
 
-    const flowResult = await dispatchInboundToFlows({
-      accountId,
-      userId: configOwnerUserId,
-      contactId: contactRecord.id,
-      conversationId: conversation.id,
-      message:
-        interactiveReplyId
-          ? {
-              kind: 'interactive_reply',
-              reply_id: interactiveReplyId,
-              reply_title: contentText ?? '',
-              meta_message_id: message.id,
-            }
-          : {
-              kind: 'text',
-              text: contentText ?? message.text?.body ?? '',
-              meta_message_id: message.id,
-            },
-      isFirstInboundMessage,
-    })
+    const flowResult = flowsEnabled
+      ? await dispatchInboundToFlows({
+          accountId,
+          userId: configOwnerUserId,
+          contactId: contactRecord.id,
+          conversationId: conversation.id,
+          message:
+            interactiveReplyId
+              ? {
+                  kind: 'interactive_reply',
+                  reply_id: interactiveReplyId,
+                  reply_title: contentText ?? '',
+                  meta_message_id: message.id,
+                }
+              : {
+                  kind: 'text',
+                  text: contentText ?? message.text?.body ?? '',
+                  meta_message_id: message.id,
+                },
+          isFirstInboundMessage,
+        })
+      : { consumed: false }
     const flowConsumed = flowResult.consumed
 
     const inboundText = contentText ?? message.text?.body ?? ''
 
-    const automationConsumed = flowConsumed
-      ? false
-      : await resumeAwaitingReply({
-          accountId,
-          contactId: contactRecord.id,
-          context: {
-            message_text: inboundText,
-            conversation_id: conversation.id,
-            interactive_reply_id: interactiveReplyId ?? undefined,
-          },
-        })
+    const automationConsumed =
+      flowConsumed || !automationsEnabled
+        ? false
+        : await resumeAwaitingReply({
+            accountId,
+            contactId: contactRecord.id,
+            context: {
+              message_text: inboundText,
+              conversation_id: conversation.id,
+              interactive_reply_id: interactiveReplyId ?? undefined,
+            },
+          })
     const contentConsumed = flowConsumed || automationConsumed
 
-    const automationTriggers: (
-      | 'new_contact_created'
-      | 'first_inbound_message'
-      | 'new_message_received'
-      | 'keyword_match'
-      | 'interactive_reply'
-    )[] = []
-    if (!contentConsumed) {
-      automationTriggers.push('new_message_received', 'keyword_match')
-      if (interactiveReplyId) {
-        automationTriggers.push('interactive_reply')
+    if (automationsEnabled) {
+      const automationTriggers: (
+        | 'new_contact_created'
+        | 'first_inbound_message'
+        | 'new_message_received'
+        | 'keyword_match'
+        | 'interactive_reply'
+      )[] = []
+      if (!contentConsumed) {
+        automationTriggers.push('new_message_received', 'keyword_match')
+        if (interactiveReplyId) {
+          automationTriggers.push('interactive_reply')
+        }
       }
-    }
-    if (contactOutcome.wasCreated) automationTriggers.unshift('new_contact_created')
-    if (isFirstInboundMessage) automationTriggers.unshift('first_inbound_message')
+      if (contactOutcome.wasCreated) automationTriggers.unshift('new_contact_created')
+      if (isFirstInboundMessage) automationTriggers.unshift('first_inbound_message')
 
-    await Promise.all(
-      automationTriggers.map((triggerType) =>
-        runAutomationsForTrigger({
-          accountId,
-          triggerType,
-          contactId: contactRecord.id,
-          context: {
-            message_text: inboundText,
-            conversation_id: conversation.id,
-            interactive_reply_id: interactiveReplyId ?? undefined,
-          },
-        }).catch((err) => console.error('[automations] dispatch failed:', err))
+      await Promise.all(
+        automationTriggers.map((triggerType) =>
+          runAutomationsForTrigger({
+            accountId,
+            triggerType,
+            contactId: contactRecord.id,
+            context: {
+              message_text: inboundText,
+              conversation_id: conversation.id,
+              interactive_reply_id: interactiveReplyId ?? undefined,
+            },
+          }).catch((err) => console.error('[automations] dispatch failed:', err))
+        )
       )
-    )
+    }
 
-    if (!contentConsumed && !interactiveReplyId && inboundText.trim()) {
+    if (aiEnabled && !contentConsumed && !interactiveReplyId && inboundText.trim()) {
       await dispatchInboundToAiReply({
         accountId,
         conversationId: conversation.id,

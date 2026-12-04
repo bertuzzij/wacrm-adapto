@@ -112,7 +112,7 @@ export function DealCard({ deal, stage, onEdit, isOverlay }: DealCardProps) {
         </div>
       )}
 
-      <DealCardActivity deal={deal} />
+      <DealCardActivity deal={deal} onEdit={isOverlay ? undefined : onEdit} />
     </div>
   );
 }

@@ -71,6 +71,7 @@ import {
 import { ContactAvatar } from '@/adapto/contacts/contact-avatar';
 import { ContactNameFilterBar } from '@/adapto/contacts/name-filter-bar';
 import type { ContactNameFilter } from '@/adapto/contacts/name-filter';
+import { ExportContactsButton } from '@/adapto/contacts/export-contacts-button';
 
 const PAGE_SIZE = 25;
 
@@ -412,7 +413,7 @@ export default function ContactsPage() {
             {totalCount > 0 ? t('subtitle', { count: totalCount }) : t('subtitleZero')}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {canEditSettings && (
             <Button
               variant="outline"
@@ -423,6 +424,14 @@ export default function ContactsPage() {
               {t('customFieldsBtn')}
             </Button>
           )}
+          <ExportContactsButton
+            search={search}
+            selectedTagIds={selectedTagIds}
+            nameFilter={nameFilter}
+            tagsMap={tagsMap}
+            totalCount={totalCount}
+            disabled={loading}
+          />
           <GatedButton
             variant="outline"
             canAct={canEdit}

@@ -16,6 +16,8 @@ import { cn } from '@/lib/utils';
 import { SECTION_META, type SettingsSection } from './settings-sections';
 import { SettingsChip, StatusDot } from './settings-chip';
 import { ROLE_META } from './role-meta';
+import { useEntitlements } from '@/adapto/entitlements/context';
+import { canAccessSettingsSection } from '@/adapto/entitlements/modules';
 
 interface OverviewCounts {
   members: number | null;
@@ -36,8 +38,16 @@ export function SettingsOverview({
 }: {
   onSelect: (section: SettingsSection) => void;
 }) {
-  const { user, profile, accountId, accountRole, defaultCurrency, canManageMembers } =
-    useAuth();
+  const {
+    user,
+    profile,
+    accountId,
+    accountRole,
+    defaultCurrency,
+    canManageMembers,
+    canEditSettings,
+  } = useAuth();
+  const { hasModule } = useEntitlements();
   const { mode, theme } = useTheme();
   const t = useTranslations('Settings.overview');
   const tRoles = useTranslations('Settings.roles');
@@ -53,7 +63,7 @@ export function SettingsOverview({
   const [whatsappLoading, setWhatsappLoading] = useState(true);
 
   useEffect(() => {
-    if (!user || !accountId) return;
+    if (!user || !accountId || !canEditSettings) return;
     let cancelled = false;
     const supabase = createClient();
     const acctId = accountId;
@@ -138,7 +148,7 @@ export function SettingsOverview({
     return () => {
       cancelled = true;
     };
-  }, [user?.id, accountId, canManageMembers]);
+  }, [user?.id, accountId, canManageMembers, canEditSettings]);
 
   const displayName = profile?.full_name || profile?.email || t('yourAccount');
   const initial = (profile?.full_name || profile?.email || 'U').charAt(0).toUpperCase();
@@ -156,67 +166,93 @@ export function SettingsOverview({
     section: SettingsSection;
     loading: boolean;
     subtitle: ReactNode;
-  }[] = [
-    {
-      section: 'whatsapp',
-      loading: whatsappLoading,
-      subtitle: !whatsapp?.configured ? (
-        t('notSetup')
-      ) : whatsapp.connected ? (
-        <>
-          <StatusDot tone="ok" /> {t('connected')}
-        </>
-      ) : (
-        <>
-          <StatusDot tone="muted" /> {t('needsReconnecting')}
-        </>
-      ),
-    },
-    {
-      section: 'members',
-      loading: countsLoading,
-      subtitle:
-        counts?.members == null
-          ? t('viewTeamMembers')
-          : `${t('membersCount', { count: counts.members })}${
-              counts.pendingInvites
-                ? ` · ${t('pendingInvites', { count: counts.pendingInvites })}`
-                : ''
-            }`,
-    },
-    {
-      section: 'templates',
-      loading: countsLoading,
-      subtitle:
-        counts?.templates == null
-          ? t('manageTemplates')
-          : `${t('templatesCount', { count: counts.templates })}${
-              counts.templatesPending
-                ? ` · ${t('pendingReview', { count: counts.templatesPending })}`
-                : ''
-            }`,
-    },
-    {
-      section: 'deals',
-      loading: false,
-      subtitle: `${defaultCurrency} — ${currencyLabel}`,
-    },
-    {
-      section: 'fields',
-      loading: countsLoading,
-      subtitle:
-        counts?.tags == null && counts?.customFields == null
-          ? t('tagsAndFields')
-          : `${t('tagsCount', { count: counts?.tags ?? 0 })} · ${t('fieldsCount', {
-              count: counts?.customFields ?? 0,
-            })}`,
-    },
-    {
-      section: 'appearance',
-      loading: false,
-      subtitle: t('appearance', { mode: cap(mode), theme: themeName }),
-    },
-  ];
+  }[] = (canEditSettings
+    ? [
+        {
+          section: 'whatsapp' as const,
+          loading: whatsappLoading,
+          subtitle: !whatsapp?.configured ? (
+            t('notSetup')
+          ) : whatsapp.connected ? (
+            <>
+              <StatusDot tone="ok" /> {t('connected')}
+            </>
+          ) : (
+            <>
+              <StatusDot tone="muted" /> {t('needsReconnecting')}
+            </>
+          ),
+        },
+        {
+          section: 'members' as const,
+          loading: countsLoading,
+          subtitle:
+            counts?.members == null
+              ? t('viewTeamMembers')
+              : `${t('membersCount', { count: counts.members })}${
+                  counts.pendingInvites
+                    ? ` · ${t('pendingInvites', { count: counts.pendingInvites })}`
+                    : ''
+                }`,
+        },
+        {
+          section: 'templates' as const,
+          loading: countsLoading,
+          subtitle:
+            counts?.templates == null
+              ? t('manageTemplates')
+              : `${t('templatesCount', { count: counts.templates })}${
+                  counts.templatesPending
+                    ? ` · ${t('pendingReview', { count: counts.templatesPending })}`
+                    : ''
+                }`,
+        },
+        {
+          section: 'deals' as const,
+          loading: false,
+          subtitle: `${defaultCurrency} — ${currencyLabel}`,
+        },
+        {
+          section: 'fields' as const,
+          loading: countsLoading,
+          subtitle:
+            counts?.tags == null && counts?.customFields == null
+              ? t('tagsAndFields')
+              : `${t('tagsCount', { count: counts?.tags ?? 0 })} · ${t('fieldsCount', {
+                  count: counts?.customFields ?? 0,
+                })}`,
+        },
+        {
+          section: 'appearance' as const,
+          loading: false,
+          subtitle: t('appearance', { mode: cap(mode), theme: themeName }),
+        },
+      ]
+    : [
+        {
+          section: 'profile' as const,
+          loading: false,
+          subtitle: profile?.email || displayName,
+        },
+        {
+          section: 'security' as const,
+          loading: false,
+          subtitle: tSections('security'),
+        },
+        {
+          section: 'notifications' as const,
+          loading: false,
+          subtitle: tSections('notifications'),
+        },
+        {
+          section: 'appearance' as const,
+          loading: false,
+          subtitle: t('appearance', { mode: cap(mode), theme: themeName }),
+        },
+      ]
+  ).filter((tile) =>
+    canAccessSettingsSection(tile.section, { canEditSettings, hasModule }),
+  );
 
   return (
     <section className="animate-in fade-in-50 duration-200">

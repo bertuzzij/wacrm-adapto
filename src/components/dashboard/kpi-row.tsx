@@ -12,6 +12,7 @@ import {
 import { KpiTile, KpiTileSkeleton, TargetBar } from './kpi-tile'
 import { Sparkline } from './sparkline'
 import { useFormatDuration } from './use-format-duration'
+import { useEntitlements } from '@/adapto/entitlements/context'
 
 export function KpiRow({
   data,
@@ -23,11 +24,21 @@ export function KpiRow({
   const t = useTranslations('Dashboard.overview.kpi')
   const format = useFormatter()
   const formatDuration = useFormatDuration()
+  const { hasModule } = useEntitlements()
+  const showPipelines = hasModule('pipelines')
+  const showBroadcasts = hasModule('broadcasts')
+  const tileCount = 3 + (showPipelines ? 1 : 0) + (showBroadcasts ? 1 : 0)
+  const gridColsClass =
+    tileCount === 5
+      ? 'grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5'
+      : tileCount === 4
+        ? 'grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4'
+        : 'grid grid-cols-1 gap-3 sm:grid-cols-3'
 
   if (!data) {
     return (
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        {Array.from({ length: 5 }).map((_, i) => (
+      <div className={gridColsClass}>
+        {Array.from({ length: tileCount }).map((_, i) => (
           <KpiTileSkeleton key={i} />
         ))}
       </div>
@@ -41,7 +52,7 @@ export function KpiRow({
   const percent = (v: number) => format.number(v, { style: 'percent', maximumFractionDigits: 0 })
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+    <div className={gridColsClass}>
       <KpiTile
         title={t('newConversations')}
         info={t('newConversationsInfo')}
@@ -66,32 +77,36 @@ export function KpiRow({
         comparisonLabel={comparisonLabel}
         footer={<Sparkline values={seriesValues(volume.series, 'resolved')} />}
       />
-      <KpiTile
-        title={t('dealsWon')}
-        info={t('dealsWonInfo')}
-        value={format.number(kpis.dealsWon)}
-        unit={formatCurrency(kpis.dealsWonValue, currency)}
-        change={compare(kpis.dealsWon, kpis.dealsWonPrevious)}
-        comparisonLabel={comparisonLabel}
-        footer={<Sparkline values={seriesValues(volume.series, 'dealsWon')} />}
-      />
-      <KpiTile
-        title={t('readRate')}
-        info={t('readRateInfo')}
-        value={readRate == null ? t('none') : percent(readRate)}
-        change={compare(readRate, readRatePrevious)}
-        comparisonLabel={comparisonLabel}
-        footer={
-          <p className="pt-3 text-xs text-muted-foreground tabular-nums">
-            {kpis.broadcastDelivered
-              ? t('readOfDelivered', {
-                  read: format.number(kpis.broadcastRead),
-                  delivered: format.number(kpis.broadcastDelivered),
-                })
-              : t('noBroadcasts')}
-          </p>
-        }
-      />
+      {showPipelines ? (
+        <KpiTile
+          title={t('dealsWon')}
+          info={t('dealsWonInfo')}
+          value={format.number(kpis.dealsWon)}
+          unit={formatCurrency(kpis.dealsWonValue, currency)}
+          change={compare(kpis.dealsWon, kpis.dealsWonPrevious)}
+          comparisonLabel={comparisonLabel}
+          footer={<Sparkline values={seriesValues(volume.series, 'dealsWon')} />}
+        />
+      ) : null}
+      {showBroadcasts ? (
+        <KpiTile
+          title={t('readRate')}
+          info={t('readRateInfo')}
+          value={readRate == null ? t('none') : percent(readRate)}
+          change={compare(readRate, readRatePrevious)}
+          comparisonLabel={comparisonLabel}
+          footer={
+            <p className="pt-3 text-xs text-muted-foreground tabular-nums">
+              {kpis.broadcastDelivered
+                ? t('readOfDelivered', {
+                    read: format.number(kpis.broadcastRead),
+                    delivered: format.number(kpis.broadcastDelivered),
+                  })
+                : t('noBroadcasts')}
+            </p>
+          }
+        />
+      ) : null}
     </div>
   )
 }

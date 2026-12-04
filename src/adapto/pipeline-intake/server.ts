@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ConversationKind } from '@/types';
 import {
   buildAutoDealTitle,
+  resolveAdvanceStageOnBotReply,
   resolveAdvanceStageOnReply,
   resolveInitialStageId,
   shouldAutoCreateDeal,
@@ -9,8 +10,9 @@ import {
   type PipelineStageRef,
 } from './rules';
 
-// Serializes concurrent inbound messages for the same (account, contact)
-// within a single server instance so rapid bursts cannot insert duplicate deals.
+// Serializes concurrent inbound/bot/agent pipeline operations for the same
+// (account, contact) within a single server instance so rapid bursts cannot
+// insert duplicates or race stage transitions.
 const contactLocks = new Map<string, Promise<unknown>>();
 
 async function withContactLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
@@ -32,6 +34,9 @@ async function withContactLock<T>(key: string, fn: () => Promise<T>): Promise<T>
     }
   }
 }
+
+const PIPELINE_INTAKE_SELECT =
+  'id, auto_intake_enabled, auto_intake_stage_id, auto_advance_on_bot_reply_stage_id, auto_advance_on_reply_stage_id, auto_intake_ignore_groups';
 
 export interface EnsureInboundDealParams {
   accountId: string;
@@ -68,9 +73,7 @@ export async function ensureInboundDeal(
   try {
     const { data: pipeline, error: pipeErr } = await db
       .from('pipelines')
-      .select(
-        'id, auto_intake_enabled, auto_intake_stage_id, auto_advance_on_reply_stage_id, auto_intake_ignore_groups',
-      )
+      .select(PIPELINE_INTAKE_SELECT)
       .eq('account_id', params.accountId)
       .eq('auto_intake_enabled', true)
       .limit(1)
@@ -191,11 +194,17 @@ export async function ensureInboundDeal(
   }
 }
 
+export interface AdvanceDealOnBotReplyParams {
+  accountId: string;
+  contactId: string;
+  conversationId?: string | null;
+}
+
 export interface AdvanceDealOnReplyParams {
   accountId: string;
   contactId: string;
   conversationId?: string | null;
-  /** `auth.users.id` of the responding agent (optional — absent for phone/WhatsApp Web replies). */
+  /** Required `auth.users.id` of the responding human CRM agent. */
   agentUserId?: string | null;
 }
 
@@ -206,7 +215,117 @@ export type AdvanceDealOnReplyResult =
 
 /**
  * Advances open deal(s) still sitting in the initial auto-intake stage to the
- * configured reply stage when an agent responds (from Inbox or WhatsApp mobile).
+ * configured automated-service stage when a Flow, AI Auto-Reply, or Automation
+ * responds to the lead. Best-effort: never throws.
+ */
+export async function advanceDealOnBotReply(
+  db: SupabaseClient,
+  params: AdvanceDealOnBotReplyParams,
+): Promise<AdvanceDealOnReplyResult> {
+  if (!params.accountId || !params.contactId) {
+    return { action: 'skipped', reason: 'missing_ids' };
+  }
+
+  const lockKey = `${params.accountId}:${params.contactId}`;
+  try {
+    return await withContactLock(lockKey, async () => {
+      const { data: pipeline, error: pipeErr } = await db
+        .from('pipelines')
+        .select(PIPELINE_INTAKE_SELECT)
+        .eq('account_id', params.accountId)
+        .eq('auto_intake_enabled', true)
+        .limit(1)
+        .maybeSingle();
+
+      if (pipeErr) {
+        console.error('[pipeline-intake] failed to load pipeline for bot advance:', pipeErr.message);
+        return { action: 'error', error: pipeErr.message };
+      }
+
+      const config = (pipeline as PipelineIntakeConfig | null) ?? null;
+      if (!config?.auto_intake_enabled || !config.auto_advance_on_bot_reply_stage_id) {
+        return { action: 'skipped', reason: 'not_configured' };
+      }
+
+      const [stagesRes, dealsRes] = await Promise.all([
+        db
+          .from('pipeline_stages')
+          .select('id, position')
+          .eq('pipeline_id', config.id)
+          .order('position', { ascending: true }),
+        db
+          .from('deals')
+          .select('id, stage_id, status, conversation_id')
+          .eq('account_id', params.accountId)
+          .eq('contact_id', params.contactId)
+          .eq('pipeline_id', config.id)
+          .eq('status', 'open'),
+      ]);
+
+      if (stagesRes.error || dealsRes.error) {
+        const msg = stagesRes.error?.message ?? dealsRes.error?.message ?? 'query_failed';
+        console.error('[pipeline-intake] failed to query stages/deals for bot advance:', msg);
+        return { action: 'error', error: msg };
+      }
+
+      const stages = (stagesRes.data ?? []) as PipelineStageRef[];
+      const openDeals = (dealsRes.data ?? []) as Array<{
+        id: string;
+        stage_id: string;
+        status: string;
+        conversation_id?: string | null;
+      }>;
+
+      const nowIso = new Date().toISOString();
+      const advancedIds: string[] = [];
+      let resolvedTarget: string | null = null;
+
+      for (const deal of openDeals) {
+        const targetStageId = resolveAdvanceStageOnBotReply({ config, deal, stages });
+        if (!targetStageId) continue;
+        resolvedTarget = targetStageId;
+
+        const patch: Record<string, unknown> = {
+          stage_id: targetStageId,
+          updated_at: nowIso,
+        };
+        if (!deal.conversation_id && params.conversationId) {
+          patch.conversation_id = params.conversationId;
+        }
+
+        const { error: updErr } = await db
+          .from('deals')
+          .update(patch)
+          .eq('id', deal.id)
+          .eq('stage_id', deal.stage_id);
+
+        if (updErr) {
+          console.error('[pipeline-intake] failed to advance deal on bot reply:', updErr.message);
+        } else {
+          advancedIds.push(deal.id);
+        }
+      }
+
+      if (advancedIds.length === 0 || !resolvedTarget) {
+        return { action: 'skipped', reason: 'no_eligible_deals' };
+      }
+
+      return {
+        action: 'advanced',
+        dealIds: advancedIds,
+        targetStageId: resolvedTarget,
+      };
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error('[pipeline-intake] advanceDealOnBotReply threw:', message);
+    return { action: 'error', error: message };
+  }
+}
+
+/**
+ * Advances open deal(s) from the initial stage or automated-service stage to
+ * the human-agent stage strictly when an authenticated human CRM agent replies.
  * Best-effort: never throws.
  */
 export async function advanceDealOnAgentReply(
@@ -216,110 +335,113 @@ export async function advanceDealOnAgentReply(
   if (!params.accountId || !params.contactId) {
     return { action: 'skipped', reason: 'missing_ids' };
   }
+  const agentUserId = params.agentUserId?.trim();
+  if (!agentUserId) {
+    return { action: 'skipped', reason: 'no_human_agent' };
+  }
 
+  const lockKey = `${params.accountId}:${params.contactId}`;
   try {
-    const { data: pipeline, error: pipeErr } = await db
-      .from('pipelines')
-      .select(
-        'id, auto_intake_enabled, auto_intake_stage_id, auto_advance_on_reply_stage_id, auto_intake_ignore_groups',
-      )
-      .eq('account_id', params.accountId)
-      .eq('auto_intake_enabled', true)
-      .limit(1)
-      .maybeSingle();
-
-    if (pipeErr) {
-      console.error('[pipeline-intake] failed to load pipeline for advance:', pipeErr.message);
-      return { action: 'error', error: pipeErr.message };
-    }
-
-    const config = (pipeline as PipelineIntakeConfig | null) ?? null;
-    if (!config?.auto_intake_enabled || !config.auto_advance_on_reply_stage_id) {
-      return { action: 'skipped', reason: 'not_configured' };
-    }
-
-    const [stagesRes, dealsRes, profileRes] = await Promise.all([
-      db
-        .from('pipeline_stages')
-        .select('id, position')
-        .eq('pipeline_id', config.id)
-        .order('position', { ascending: true }),
-      db
-        .from('deals')
-        .select('id, stage_id, status, assigned_to, conversation_id')
+    return await withContactLock(lockKey, async () => {
+      const { data: pipeline, error: pipeErr } = await db
+        .from('pipelines')
+        .select(PIPELINE_INTAKE_SELECT)
         .eq('account_id', params.accountId)
-        .eq('contact_id', params.contactId)
-        .eq('pipeline_id', config.id)
-        .eq('status', 'open'),
-      params.agentUserId
-        ? db
-            .from('profiles')
-            .select('id')
-            .eq('account_id', params.accountId)
-            .eq('user_id', params.agentUserId)
-            .limit(1)
-            .maybeSingle()
-        : Promise.resolve({ data: null, error: null }),
-    ]);
+        .eq('auto_intake_enabled', true)
+        .limit(1)
+        .maybeSingle();
 
-    if (stagesRes.error || dealsRes.error) {
-      const msg = stagesRes.error?.message ?? dealsRes.error?.message ?? 'query_failed';
-      console.error('[pipeline-intake] failed to query stages/deals for advance:', msg);
-      return { action: 'error', error: msg };
-    }
+      if (pipeErr) {
+        console.error('[pipeline-intake] failed to load pipeline for advance:', pipeErr.message);
+        return { action: 'error', error: pipeErr.message };
+      }
 
-    const stages = (stagesRes.data ?? []) as PipelineStageRef[];
-    const openDeals = (dealsRes.data ?? []) as Array<{
-      id: string;
-      stage_id: string;
-      status: string;
-      assigned_to?: string | null;
-      conversation_id?: string | null;
-    }>;
+      const config = (pipeline as PipelineIntakeConfig | null) ?? null;
+      if (!config?.auto_intake_enabled || !config.auto_advance_on_reply_stage_id) {
+        return { action: 'skipped', reason: 'not_configured' };
+      }
 
-    const agentProfileId = (profileRes.data as { id?: string } | null)?.id ?? null;
-    const nowIso = new Date().toISOString();
-    const advancedIds: string[] = [];
-    let resolvedTarget: string | null = null;
+      const [stagesRes, dealsRes, profileRes] = await Promise.all([
+        db
+          .from('pipeline_stages')
+          .select('id, position')
+          .eq('pipeline_id', config.id)
+          .order('position', { ascending: true }),
+        db
+          .from('deals')
+          .select('id, stage_id, status, assigned_to, conversation_id')
+          .eq('account_id', params.accountId)
+          .eq('contact_id', params.contactId)
+          .eq('pipeline_id', config.id)
+          .eq('status', 'open'),
+        db
+          .from('profiles')
+          .select('id')
+          .eq('account_id', params.accountId)
+          .eq('user_id', agentUserId)
+          .limit(1)
+          .maybeSingle(),
+      ]);
 
-    for (const deal of openDeals) {
-      const targetStageId = resolveAdvanceStageOnReply({ config, deal, stages });
-      if (!targetStageId) continue;
-      resolvedTarget = targetStageId;
+      if (stagesRes.error || dealsRes.error) {
+        const msg = stagesRes.error?.message ?? dealsRes.error?.message ?? 'query_failed';
+        console.error('[pipeline-intake] failed to query stages/deals for advance:', msg);
+        return { action: 'error', error: msg };
+      }
 
-      const patch: Record<string, unknown> = {
-        stage_id: targetStageId,
-        updated_at: nowIso,
+      const stages = (stagesRes.data ?? []) as PipelineStageRef[];
+      const openDeals = (dealsRes.data ?? []) as Array<{
+        id: string;
+        stage_id: string;
+        status: string;
+        assigned_to?: string | null;
+        conversation_id?: string | null;
+      }>;
+
+      const agentProfileId = (profileRes.data as { id?: string } | null)?.id ?? null;
+      const nowIso = new Date().toISOString();
+      const advancedIds: string[] = [];
+      let resolvedTarget: string | null = null;
+
+      for (const deal of openDeals) {
+        const targetStageId = resolveAdvanceStageOnReply({ config, deal, stages });
+        if (!targetStageId) continue;
+        resolvedTarget = targetStageId;
+
+        const patch: Record<string, unknown> = {
+          stage_id: targetStageId,
+          updated_at: nowIso,
+        };
+        if (!deal.assigned_to && agentProfileId) {
+          patch.assigned_to = agentProfileId;
+        }
+        if (!deal.conversation_id && params.conversationId) {
+          patch.conversation_id = params.conversationId;
+        }
+
+        const { error: updErr } = await db
+          .from('deals')
+          .update(patch)
+          .eq('id', deal.id)
+          .eq('stage_id', deal.stage_id);
+
+        if (updErr) {
+          console.error('[pipeline-intake] failed to advance deal:', updErr.message);
+        } else {
+          advancedIds.push(deal.id);
+        }
+      }
+
+      if (advancedIds.length === 0 || !resolvedTarget) {
+        return { action: 'skipped', reason: 'no_eligible_deals' };
+      }
+
+      return {
+        action: 'advanced',
+        dealIds: advancedIds,
+        targetStageId: resolvedTarget,
       };
-      if (!deal.assigned_to && agentProfileId) {
-        patch.assigned_to = agentProfileId;
-      }
-      if (!deal.conversation_id && params.conversationId) {
-        patch.conversation_id = params.conversationId;
-      }
-
-      const { error: updErr } = await db
-        .from('deals')
-        .update(patch)
-        .eq('id', deal.id)
-        .eq('stage_id', deal.stage_id);
-
-      if (updErr) {
-        console.error('[pipeline-intake] failed to advance deal:', updErr.message);
-      } else {
-        advancedIds.push(deal.id);
-      }
-    }
-
-    if (advancedIds.length === 0 || !resolvedTarget) {
-      return { action: 'skipped', reason: 'no_eligible_deals' };
-    }
-
-    return {
-      action: 'advanced',
-      dealIds: advancedIds,
-      targetStageId: resolvedTarget,
-    };
+    });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error('[pipeline-intake] advanceDealOnAgentReply threw:', message);

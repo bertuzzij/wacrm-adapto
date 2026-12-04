@@ -14,6 +14,8 @@ import { UnreadCountProvider } from "@/adapto/inbox/unread-count-context";
 import { NewMessageAlert } from "@/adapto/notifications/new-message-alert";
 import { OneSignalIdentity } from "@/adapto/onesignal/identity";
 import { RealtimeBusProvider } from "@/adapto/realtime/realtime-bus";
+import { EntitlementsProvider } from "@/adapto/entitlements/context";
+import { ModuleRouteGuard } from "@/adapto/entitlements/module-route-guard";
 
 // Auth-gated dashboard shell. Extracted from the layout so the layout
 // itself can stay a server component and export metadata (noindex) —
@@ -90,7 +92,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
               {/* Above every page: writes are being rejected and here's why.
                   Renders nothing unless the account/role failed to resolve. */}
               <AccountAccessAlert />
-              {children}
+              <ModuleRouteGuard>{children}</ModuleRouteGuard>
             </main>
           </div>
         </div>
@@ -102,7 +104,9 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   return (
     <AuthProvider>
-      <DashboardShellInner>{children}</DashboardShellInner>
+      <EntitlementsProvider>
+        <DashboardShellInner>{children}</DashboardShellInner>
+      </EntitlementsProvider>
     </AuthProvider>
   );
 }

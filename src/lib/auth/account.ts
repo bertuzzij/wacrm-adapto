@@ -73,6 +73,17 @@ export function toErrorResponse(err: unknown): NextResponse {
   if (err instanceof UnauthorizedError || err instanceof ForbiddenError) {
     return NextResponse.json({ error: err.message }, { status: err.status });
   }
+  if (
+    err instanceof Error &&
+    'status' in err &&
+    (err as { status?: unknown }).status === 403
+  ) {
+    const code = (err as { code?: unknown }).code;
+    return NextResponse.json(
+      code ? { error: err.message, code } : { error: err.message },
+      { status: 403 }
+    );
+  }
   console.error("[toErrorResponse] uncategorized error:", err);
   return NextResponse.json({ error: t("internal") }, { status: 500 });
 }

@@ -9,6 +9,8 @@
 // ============================================================
 
 import { requireApiKey } from '@/lib/auth/api-context';
+import { accountHasModule } from '@/adapto/entitlements/server';
+import { forbidden } from '@/lib/api/v1/respond';
 import { ok, fail, toApiErrorResponse } from '@/lib/api/v1/respond';
 import { isUuid } from '@/lib/api/v1/pagination';
 
@@ -18,6 +20,9 @@ export async function GET(
 ) {
   try {
     const ctx = await requireApiKey(request, 'broadcasts:send');
+    if (!(await accountHasModule(ctx.accountId, 'broadcasts'))) {
+      throw forbidden('Broadcasts module is not enabled on this institution plan');
+    }
     const { id } = await params;
     if (!isUuid(id)) return fail('not_found', 'Broadcast not found', 404);
 

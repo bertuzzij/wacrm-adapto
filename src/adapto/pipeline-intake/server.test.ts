@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { advanceDealOnAgentReply, ensureInboundDeal } from './server';
+import {
+  advanceDealOnAgentReply,
+  advanceDealOnBotReply,
+  ensureInboundDeal,
+} from './server';
 
 interface FakeDbState {
   pipelines: Array<Record<string, unknown>>;
@@ -105,14 +109,16 @@ function baseState(): FakeDbState {
         account_id: 'acc-1',
         auto_intake_enabled: true,
         auto_intake_stage_id: 'st-new',
-        auto_advance_on_reply_stage_id: 'st-talking',
+        auto_advance_on_bot_reply_stage_id: 'st-bot',
+        auto_advance_on_reply_stage_id: 'st-human',
         auto_intake_ignore_groups: true,
       },
     ],
     pipeline_stages: [
       { id: 'st-new', pipeline_id: 'pipe-1', position: 0 },
-      { id: 'st-talking', pipeline_id: 'pipe-1', position: 1 },
-      { id: 'st-proposal', pipeline_id: 'pipe-1', position: 2 },
+      { id: 'st-bot', pipeline_id: 'pipe-1', position: 1 },
+      { id: 'st-human', pipeline_id: 'pipe-1', position: 2 },
+      { id: 'st-proposal', pipeline_id: 'pipe-1', position: 3 },
     ],
     deals: [],
     accounts: [{ id: 'acc-1', default_currency: 'BRL' }],
@@ -233,14 +239,93 @@ describe('ensureInboundDeal', () => {
   });
 });
 
-describe('advanceDealOnAgentReply', () => {
-  it('moves an open deal from initial stage to reply stage and assigns unassigned deal', async () => {
+describe('advanceDealOnBotReply', () => {
+  it('moves deal from initial stage to bot stage without assigning a human agent', async () => {
     const state = baseState();
     state.deals.push({
       id: 'deal-1',
       account_id: 'acc-1',
       pipeline_id: 'pipe-1',
       stage_id: 'st-new',
+      contact_id: 'contact-1',
+      conversation_id: null,
+      assigned_to: null,
+      status: 'open',
+    });
+    const db = createFakeDb(state);
+
+    const res = await advanceDealOnBotReply(db, {
+      accountId: 'acc-1',
+      contactId: 'contact-1',
+      conversationId: 'conv-1',
+    });
+
+    expect(res).toEqual({
+      action: 'advanced',
+      dealIds: ['deal-1'],
+      targetStageId: 'st-bot',
+    });
+    expect(state.deals[0]).toMatchObject({
+      stage_id: 'st-bot',
+      assigned_to: null,
+      conversation_id: 'conv-1',
+    });
+  });
+
+  it('never moves a deal back from human stage to bot stage', async () => {
+    const state = baseState();
+    state.deals.push({
+      id: 'deal-1',
+      account_id: 'acc-1',
+      pipeline_id: 'pipe-1',
+      stage_id: 'st-human',
+      contact_id: 'contact-1',
+      status: 'open',
+    });
+    const db = createFakeDb(state);
+
+    const res = await advanceDealOnBotReply(db, {
+      accountId: 'acc-1',
+      contactId: 'contact-1',
+      conversationId: 'conv-1',
+    });
+
+    expect(res).toEqual({ action: 'skipped', reason: 'no_eligible_deals' });
+    expect(state.deals[0].stage_id).toBe('st-human');
+  });
+});
+
+describe('advanceDealOnAgentReply', () => {
+  it('skips when no authenticated human agentUserId is provided (e.g. external API / phone echo)', async () => {
+    const state = baseState();
+    state.deals.push({
+      id: 'deal-1',
+      account_id: 'acc-1',
+      pipeline_id: 'pipe-1',
+      stage_id: 'st-new',
+      contact_id: 'contact-1',
+      status: 'open',
+    });
+    const db = createFakeDb(state);
+
+    const res = await advanceDealOnAgentReply(db, {
+      accountId: 'acc-1',
+      contactId: 'contact-1',
+      conversationId: 'conv-1',
+      agentUserId: null,
+    });
+
+    expect(res).toEqual({ action: 'skipped', reason: 'no_human_agent' });
+    expect(state.deals[0].stage_id).toBe('st-new');
+  });
+
+  it('moves an open deal from bot stage to human stage when an authenticated CRM agent replies', async () => {
+    const state = baseState();
+    state.deals.push({
+      id: 'deal-1',
+      account_id: 'acc-1',
+      pipeline_id: 'pipe-1',
+      stage_id: 'st-bot',
       contact_id: 'contact-1',
       conversation_id: null,
       assigned_to: null,
@@ -258,10 +343,10 @@ describe('advanceDealOnAgentReply', () => {
     expect(res).toEqual({
       action: 'advanced',
       dealIds: ['deal-1'],
-      targetStageId: 'st-talking',
+      targetStageId: 'st-human',
     });
     expect(state.deals[0]).toMatchObject({
-      stage_id: 'st-talking',
+      stage_id: 'st-human',
       assigned_to: 'prof-1',
       conversation_id: 'conv-1',
     });

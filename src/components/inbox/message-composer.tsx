@@ -64,6 +64,7 @@ import {
 import { FormatBar } from "@/adapto/whatsapp-formatting/format-bar";
 import { MessagePreview } from "@/adapto/whatsapp-formatting/message-preview";
 import { SpellcheckButton } from "@/adapto/inbox/spellcheck/spellcheck-button";
+import { useEntitlements } from "@/adapto/entitlements/context";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import {
@@ -186,6 +187,9 @@ export function MessageComposer({
 }: MessageComposerProps) {
   const t = useTranslations("Inbox.composer");
   const tGate = useTranslations("GatedButton");
+  const { hasModule } = useEntitlements();
+  const templatesEnabled = hasModule("templates");
+  const aiEnabled = hasModule("ai_agents");
 
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -1061,15 +1065,17 @@ export function MessageComposer({
           <p className="text-xs text-amber-400">
             {t("sessionExpiredHint")}
           </p>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 text-xs text-amber-400 hover:text-amber-300"
-            onClick={onOpenTemplates}
-          >
-            <LayoutTemplate className="mr-1 h-3 w-3" />
-            {t("templates")}
-          </Button>
+          {templatesEnabled ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 text-xs text-amber-400 hover:text-amber-300"
+              onClick={onOpenTemplates}
+            >
+              <LayoutTemplate className="mr-1 h-3 w-3" />
+              {t("templates")}
+            </Button>
+          ) : null}
         </div>
       )}
 
@@ -1252,42 +1258,48 @@ export function MessageComposer({
             />
           )}
 
-          <GatedButton
-            variant="ghost"
-            size="sm"
-            canAct={!readOnly}
-            gateReason={tGate("reasons.sendMessages")}
-            title={readOnly ? undefined : t("sendTemplate")}
-            className="h-9 w-9 shrink-0 p-0 text-muted-foreground hover:text-foreground"
-            onClick={onOpenTemplates}
-          >
-            <LayoutTemplate className="h-4 w-4" />
-          </GatedButton>
+          {templatesEnabled ? (
+            <GatedButton
+              variant="ghost"
+              size="sm"
+              canAct={!readOnly}
+              gateReason={tGate("reasons.sendMessages")}
+              title={readOnly ? undefined : t("sendTemplate")}
+              className="h-9 w-9 shrink-0 p-0 text-muted-foreground hover:text-foreground"
+              onClick={onOpenTemplates}
+            >
+              <LayoutTemplate className="h-4 w-4" />
+            </GatedButton>
+          ) : null}
 
-          <SpellcheckButton
-            text={text}
-            conversationId={conversationId}
-            readOnly={readOnly}
-            disabled={inputsDisabled || busy || drafting}
-            onApply={handleApplySpellcheck}
-          />
+          {aiEnabled ? (
+            <>
+              <SpellcheckButton
+                text={text}
+                conversationId={conversationId}
+                readOnly={readOnly}
+                disabled={inputsDisabled || busy || drafting}
+                onApply={handleApplySpellcheck}
+              />
 
-          <GatedButton
-            variant="ghost"
-            size="sm"
-            canAct={!readOnly}
-            gateReason={tGate("reasons.sendMessages")}
-            disabled={drafting}
-            title={readOnly ? undefined : t("draftWithAI")}
-            className="h-9 w-9 shrink-0 p-0 text-muted-foreground hover:text-primary"
-            onClick={handleDraft}
-          >
-            {drafting ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Sparkles className="h-4 w-4" />
-            )}
-          </GatedButton>
+              <GatedButton
+                variant="ghost"
+                size="sm"
+                canAct={!readOnly}
+                gateReason={tGate("reasons.sendMessages")}
+                disabled={drafting}
+                title={readOnly ? undefined : t("draftWithAI")}
+                className="h-9 w-9 shrink-0 p-0 text-muted-foreground hover:text-primary"
+                onClick={handleDraft}
+              >
+                {drafting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Sparkles className="h-4 w-4" />
+                )}
+              </GatedButton>
+            </>
+          ) : null}
           </div>
 
           <textarea

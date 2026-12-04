@@ -18,6 +18,7 @@ import { ratio, type DashboardOverview } from '@/lib/dashboard/overview'
 import { cn } from '@/lib/utils'
 import { Skeleton } from './skeleton'
 import { useFormatDuration } from './use-format-duration'
+import { useEntitlements } from '@/adapto/entitlements/context'
 
 type Tone = 'good' | 'warning' | 'critical' | 'muted'
 
@@ -52,6 +53,11 @@ export function CampaignsCard({ data }: { data: DashboardOverview | null }) {
   const t = useTranslations('Dashboard.overview.campaigns')
   const format = useFormatter()
   const formatDuration = useFormatDuration()
+  const { hasModule } = useEntitlements()
+  const showAutomations = hasModule('automations')
+  const showFlows = hasModule('flows')
+  const showAi = hasModule('ai_agents')
+  const showTemplates = hasModule('templates')
   const percent = (v: number | null) =>
     v == null ? t('none') : format.number(v, { style: 'percent', maximumFractionDigits: 1 })
 
@@ -106,32 +112,42 @@ export function CampaignsCard({ data }: { data: DashboardOverview | null }) {
             ) : (
               <p className="pb-3 text-sm text-muted-foreground">{t('noBroadcast')}</p>
             )}
-            <ul className="divide-y divide-border border-t border-border">
-              <HealthRow
-                label={t('automations', { count: c.automationRuns })}
-                status={c.automationRuns === 0 ? t('noRuns') : t('succeeded', { percent: percent(success) })}
-                tone={c.automationRuns === 0 ? 'muted' : c.automationFailed > 0 ? 'warning' : 'good'}
-              />
-              <HealthRow
-                label={c.topFailingFlow ? t('flowNamed', { name: c.topFailingFlow.name }) : t('flows')}
-                status={c.flowFailed > 0 ? t('flowFailed', { count: c.flowFailed }) : t('flowsOk')}
-                tone={c.flowFailed > 0 ? 'warning' : 'good'}
-              />
-              <HealthRow
-                label={t('aiReplies', { count: data.replies.ai.replies })}
-                status={
-                  data.replies.ai.medianMinutes == null
-                    ? t('none')
-                    : t('aiMedian', { time: formatDuration(data.replies.ai.medianMinutes) })
-                }
-                tone={data.replies.ai.replies > 0 ? 'good' : 'muted'}
-              />
-              <HealthRow
-                label={t('templates', { count: c.templatesApproved })}
-                status={c.templatesRejected > 0 ? t('templatesRejected', { count: c.templatesRejected }) : t('templatesOk')}
-                tone={c.templatesRejected > 0 ? 'critical' : 'good'}
-              />
-            </ul>
+            {(showAutomations || showFlows || showAi || showTemplates) ? (
+              <ul className="divide-y divide-border border-t border-border">
+                {showAutomations ? (
+                  <HealthRow
+                    label={t('automations', { count: c.automationRuns })}
+                    status={c.automationRuns === 0 ? t('noRuns') : t('succeeded', { percent: percent(success) })}
+                    tone={c.automationRuns === 0 ? 'muted' : c.automationFailed > 0 ? 'warning' : 'good'}
+                  />
+                ) : null}
+                {showFlows ? (
+                  <HealthRow
+                    label={c.topFailingFlow ? t('flowNamed', { name: c.topFailingFlow.name }) : t('flows')}
+                    status={c.flowFailed > 0 ? t('flowFailed', { count: c.flowFailed }) : t('flowsOk')}
+                    tone={c.flowFailed > 0 ? 'warning' : 'good'}
+                  />
+                ) : null}
+                {showAi ? (
+                  <HealthRow
+                    label={t('aiReplies', { count: data.replies.ai.replies })}
+                    status={
+                      data.replies.ai.medianMinutes == null
+                        ? t('none')
+                        : t('aiMedian', { time: formatDuration(data.replies.ai.medianMinutes) })
+                    }
+                    tone={data.replies.ai.replies > 0 ? 'good' : 'muted'}
+                  />
+                ) : null}
+                {showTemplates ? (
+                  <HealthRow
+                    label={t('templates', { count: c.templatesApproved })}
+                    status={c.templatesRejected > 0 ? t('templatesRejected', { count: c.templatesRejected }) : t('templatesOk')}
+                    tone={c.templatesRejected > 0 ? 'critical' : 'good'}
+                  />
+                ) : null}
+              </ul>
+            ) : null}
           </>
         )}
       </CardContent>

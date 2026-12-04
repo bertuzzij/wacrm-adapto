@@ -38,6 +38,7 @@ import {
   Tag,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { ImportTemplateButton } from '@/adapto/contacts/import-template-button';
 
 const DEFAULT_TAG_COLOR = '#3b82f6';
 const PREVIEW_LIMIT = 5;
@@ -447,6 +448,8 @@ export function ImportModal({
               }}
             />
           </DialogHeader>
+
+          <ImportTemplateButton />
 
           <div
             role="button"

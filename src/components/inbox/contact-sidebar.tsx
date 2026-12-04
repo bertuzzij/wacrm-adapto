@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { useEntitlements } from "@/adapto/entitlements/context";
 import { cn } from "@/lib/utils";
 import type { Contact, Deal, ContactNote, Tag } from "@/types";
 import {
@@ -37,6 +38,8 @@ export function ContactSidebar({ contact, onDeleteConversation, deleting }: Cont
   const tThread = useTranslations("Inbox.messageThread");
 
   const { accountId } = useAuth();
+  const { hasModule } = useEntitlements();
+  const pipelinesEnabled = hasModule("pipelines");
   const [copied, setCopied] = useState(false);
   const [deals, setDeals] = useState<Deal[]>([]);
   const [notes, setNotes] = useState<ContactNote[]>([]);
@@ -51,11 +54,15 @@ export function ContactSidebar({ contact, onDeleteConversation, deleting }: Cont
 
     // Fetch deals, notes, and tags in parallel
     const [dealsRes, notesRes, tagsRes] = await Promise.all([
-      supabase
-        .from("deals")
-        .select("*, stage:pipeline_stages(*)")
-        .eq("contact_id", contact.id)
-        .order("created_at", { ascending: false }),
+      pipelinesEnabled
+        ? supabase
+            .from("deals")
+            .select(
+              "*, stage:pipeline_stages(*), products:deal_products(id, product_id, product_name, quantity, unit_price)",
+            )
+            .eq("contact_id", contact.id)
+            .order("created_at", { ascending: false })
+        : Promise.resolve({ data: [] as Deal[] }),
       supabase
         .from("contact_notes")
         .select("*")
@@ -78,7 +85,7 @@ export function ContactSidebar({ contact, onDeleteConversation, deleting }: Cont
         }));
       setTags(mapped);
     }
-  }, [contact]);
+  }, [contact, pipelinesEnabled]);
 
   // Load on contact change. setContactData/setTags run inside async
   // Supabase callbacks, not synchronously in the effect body.
@@ -219,15 +226,19 @@ export function ContactSidebar({ contact, onDeleteConversation, deleting }: Cont
             </div>
           </div>
 
-          {/* Divider */}
-          <div className="my-4 border-t border-border" />
+          {pipelinesEnabled ? (
+            <>
+              {/* Divider */}
+              <div className="my-4 border-t border-border" />
 
-          {/* Active Deals */}
-          <InboxDealPanel
-            contact={contact}
-            deals={deals}
-            onDealsChanged={fetchContactData}
-          />
+              {/* Active Deals */}
+              <InboxDealPanel
+                contact={contact}
+                deals={deals}
+                onDealsChanged={fetchContactData}
+              />
+            </>
+          ) : null}
 
           {/* Divider */}
           <div className="my-4 border-t border-border" />

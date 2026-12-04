@@ -613,7 +613,9 @@
         "createFailed": "거래를 생성하지 못했습니다",
         "won": "성사",
         "lost": "실패",
-        "reopen": "다시 열기"
+        "reopen": "다시 열기",
+        "addProductPlaceholder": "+ 상품 연결...",
+        "productAdded": "거래에 상품이 연결되었습니다"
       }
     },
     "aiBanner": {
@@ -938,7 +940,8 @@
         "negotiation": "협상",
         "won": "성사"
       },
-      "autoIntakeActiveBadge": "자동 유입 활성"
+      "autoIntakeActiveBadge": "자동 유입 활성",
+      "productsButton": "상품"
     },
     "board": {
       "dropDealHere": "여기에 딜을 놓으세요",
@@ -1030,19 +1033,61 @@
       "wonThisMonthTooltip": "이번 달 1일 이후 성사로 표시된 딜입니다.",
       "lostThisMonth": "이번 달 실패",
       "lostThisMonthTooltip": "이번 달 1일 이후 실패로 표시된 딜입니다.",
-      "howCalculated": "{label} 계산 방법"
+      "howCalculated": "{label} 계산 방법",
+      "wonCountSub": "{count}건"
     },
     "autoIntake": {
       "title": "메시지 자동 유입",
       "description": "열린 거래가 없는 개별 대화가 도착하면 자동으로 거래 카드를 생성합니다.",
       "initialStageLabel": "새 메시지의 초기 단계",
-      "advanceOnReplyLabel": "상담원 응답 시 자동 이동",
+      "advanceOnReplyLabel": "CRM 상담원 응답 시 단계",
       "advanceDisabled": "자동 이동 안 함",
-      "advanceOnReplyHint": "상담원이 답장하면 초기 단계에 있는 거래가 이 단계로 자동 이동합니다.",
+      "advanceOnReplyHint": "인증된 상담원이 CRM에서 직접 답장할 때만 이동합니다(AI, 플로우, 자동화, 외부 API, 휴대폰 제외).",
       "ignoreGroupsLabel": "WhatsApp 그룹 무시",
       "singleActiveNote": "계정당 하나의 파이프라인만 자동 유입을 사용할 수 있습니다.",
       "openChat": "채팅 열기",
-      "unreadBadge": "읽지 않음 {count}건"
+      "unreadBadge": "읽지 않음 {count}건",
+      "advanceOnBotReplyLabel": "AI / 플로우 / 자동화 응답 시 단계",
+      "advanceOnBotReplyHint": "리드가 자동 응대 중일 때 초기 단계의 거래를 이 단계로 이동합니다."
+    },
+    "products": {
+      "catalogTitle": "상품 카탈로그",
+      "newProduct": "새 상품",
+      "editProduct": "상품 편집",
+      "nameLabel": "상품명",
+      "namePlaceholder": "예: 프로 플랜",
+      "priceLabel": "단가",
+      "descriptionLabel": "설명 (선택)",
+      "descriptionPlaceholder": "상품 또는 서비스 설명",
+      "addProduct": "상품 등록",
+      "saveProduct": "상품 저장",
+      "cancelEdit": "취소",
+      "searchPlaceholder": "상품 검색...",
+      "loading": "상품 불러오는 중...",
+      "emptyCatalog": "등록된 상품이 없습니다.",
+      "inactive": "비활성",
+      "activate": "활성화",
+      "deactivate": "비활성화",
+      "deleteProduct": "상품 삭제",
+      "nameRequired": "상품명을 입력하세요",
+      "priceInvalid": "올바른 가격을 입력하세요",
+      "created": "상품이 등록되었습니다",
+      "updated": "상품이 수정되었습니다",
+      "deleted": "상품이 삭제되었습니다",
+      "saveFailed": "상품을 저장하지 못했습니다",
+      "loadFailed": "상품을 불러오지 못했습니다",
+      "deleteFailed": "상품을 삭제하지 못했습니다",
+      "dealProductsTitle": "거래 상품",
+      "quickCreateLink": "+ 새 상품",
+      "quickCreateSave": "생성 및 연결",
+      "noCatalogProducts": "카탈로그에 상품이 없습니다",
+      "selectProduct": "상품 선택...",
+      "addLine": "추가",
+      "removeLine": "상품 제거",
+      "qtyLabel": "수량",
+      "productsTotal": "상품 합계",
+      "autoValueHint": "연결된 상품으로 자동 계산됩니다.",
+      "editCard": "편집"
     }
   },
   "Broadcasts": {
@@ -2652,7 +2697,9 @@
     "creating": "계정 만드는 중...",
     "submit": "계정 만들기",
     "haveAccount": "이미 계정이 있으신가요?",
-    "signIn": "로그인"
+    "signIn": "로그인",
+    "disabledTitle": "공개 회원가입이 비활성화되어 있습니다",
+    "disabledDesc": "이 인스턴스의 계정은 관리자가 관리합니다. 기관 관리자에게 계정 생성을 요청하세요."
   },
   "ForgotPasswordPage": {
     "checkEmailTitle": "이메일을 확인하세요",
@@ -3489,5 +3536,11 @@
       "waha_unreachable": "WAHA 연결",
       "webhook_processing": "웹훅"
     }
+  },
+  "Entitlements": {
+    "lockedTitle": "{module} 모듈이 비활성화되어 있습니다",
+    "lockedDescription": "현재 기관은 {currentPlan} 플랜을 사용 중입니다. 이 모듈은 {minPlan} 플랜 이상에서 제공됩니다.",
+    "lockedContactAdmin": "이 모듈을 활성화하려면 플랫폼 관리자에게 문의하세요.",
+    "backToDashboard": "대시보드로 돌아가기"
   }
 }

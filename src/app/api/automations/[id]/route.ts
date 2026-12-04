@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/account'
+import { requireModule } from '@/adapto/entitlements/server'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import {
   loadStepsTree,
@@ -42,6 +43,7 @@ export async function GET(
   let accountId: string
   try {
     const ctx = await getCurrentAccount()
+    await requireModule(ctx.accountId, 'automations')
     accountId = ctx.accountId
   } catch (err) {
     return toErrorResponse(err)
@@ -74,6 +76,7 @@ export async function PATCH(
   let accountId: string
   try {
     const ctx = await requireRole('agent')
+    await requireModule(ctx.accountId, 'automations')
     accountId = ctx.accountId
   } catch (err) {
     return toErrorResponse(err)
@@ -162,6 +165,7 @@ export async function DELETE(
   let accountId: string
   try {
     const ctx = await requireRole('agent')
+    await requireModule(ctx.accountId, 'automations')
     accountId = ctx.accountId
   } catch (err) {
     return toErrorResponse(err)

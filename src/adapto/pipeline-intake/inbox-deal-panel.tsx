@@ -7,14 +7,26 @@ import { useAuth } from "@/hooks/use-auth";
 import { useCan } from "@/hooks/use-can";
 import { formatCurrency } from "@/lib/currency";
 import { buildAutoDealTitle, resolveInitialStageId } from "./rules";
-import type { Contact, Deal, DealStatus, Pipeline, PipelineStage } from "@/types";
+import { computeLineTotal } from "@/adapto/pipeline-products/rules";
+import type {
+  Contact,
+  Deal,
+  DealProduct,
+  DealStatus,
+  Pipeline,
+  PipelineStage,
+  Product,
+} from "@/types";
 import {
   Check,
   DollarSign,
   ExternalLink,
   Loader2,
+  Minus,
+  Package,
   Plus,
   RotateCcw,
+  Trash2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -33,6 +45,7 @@ export function InboxDealPanel({
 }: InboxDealPanelProps) {
   const tSidebar = useTranslations("Inbox.sidebar");
   const tPanel = useTranslations("Inbox.sidebar.dealPanel");
+  const tProducts = useTranslations("Pipelines.products");
   const { accountId, defaultCurrency } = useAuth();
   const canEditDeals = useCan("send-messages");
 
@@ -40,6 +53,7 @@ export function InboxDealPanel({
   const [stagesByPipeline, setStagesByPipeline] = useState<
     Record<string, PipelineStage[]>
   >({});
+  const [catalog, setCatalog] = useState<Product[]>([]);
   const [busyDealId, setBusyDealId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [localStages, setLocalStages] = useState<Record<string, string>>({});
@@ -50,13 +64,23 @@ export function InboxDealPanel({
     const supabase = createClient();
 
     (async () => {
-      const { data: pipeRows } = await supabase
-        .from("pipelines")
-        .select("*")
-        .order("created_at", { ascending: true });
-      if (cancelled || !pipeRows) return;
+      const [pipeRes, catalogRes] = await Promise.all([
+        supabase
+          .from("pipelines")
+          .select("*")
+          .order("created_at", { ascending: true }),
+        supabase
+          .from("products")
+          .select("*")
+          .eq("account_id", accountId)
+          .eq("active", true)
+          .order("name", { ascending: true }),
+      ]);
+      if (cancelled) return;
 
-      const pipes = pipeRows as Pipeline[];
+      setCatalog((catalogRes.data ?? []) as Product[]);
+
+      const pipes = (pipeRes.data ?? []) as Pipeline[];
       setPipelines(pipes);
 
       if (pipes.length === 0) {
@@ -135,6 +159,66 @@ export function InboxDealPanel({
     }
 
     toast.success(tPanel("statusUpdated"));
+    onDealsChanged();
+  }
+
+  async function handleAddProductToDeal(deal: Deal, productId: string) {
+    if (!canEditDeals || !accountId || !productId) return;
+    const product = catalog.find((p) => p.id === productId);
+    if (!product) return;
+
+    setBusyDealId(deal.id);
+    const supabase = createClient();
+    const existing = (deal.products ?? []).find(
+      (line) => line.product_id === product.id,
+    );
+
+    const { error } = existing
+      ? await supabase
+          .from("deal_products")
+          .update({ quantity: Number(existing.quantity || 1) + 1 })
+          .eq("id", existing.id)
+      : await supabase.from("deal_products").insert({
+          account_id: accountId,
+          deal_id: deal.id,
+          product_id: product.id,
+          product_name: product.name,
+          quantity: 1,
+          unit_price: Number(product.unit_price || 0),
+        });
+
+    setBusyDealId(null);
+    if (error) {
+      toast.error(tProducts("saveFailed"));
+      return;
+    }
+    toast.success(tPanel("productAdded"));
+    onDealsChanged();
+  }
+
+  async function handleUpdateProductQty(
+    deal: Deal,
+    line: DealProduct,
+    delta: number,
+  ) {
+    if (!canEditDeals) return;
+    const nextQty = Number(line.quantity || 1) + delta;
+    setBusyDealId(deal.id);
+    const supabase = createClient();
+
+    const { error } =
+      nextQty <= 0
+        ? await supabase.from("deal_products").delete().eq("id", line.id)
+        : await supabase
+            .from("deal_products")
+            .update({ quantity: nextQty })
+            .eq("id", line.id);
+
+    setBusyDealId(null);
+    if (error) {
+      toast.error(tProducts("saveFailed"));
+      return;
+    }
     onDealsChanged();
   }
 
@@ -240,6 +324,8 @@ export function InboxDealPanel({
               stages.find((s) => s.id === currentStageId) ?? deal.stage;
             const isBusy = busyDealId === deal.id;
             const status = deal.status ?? "open";
+            const currency = deal.currency ?? defaultCurrency;
+            const dealProducts = deal.products ?? [];
 
             return (
               <div
@@ -250,8 +336,8 @@ export function InboxDealPanel({
                   <p className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
                     {deal.title}
                   </p>
-                  <span className="shrink-0 text-xs font-semibold text-primary">
-                    {formatCurrency(deal.value, deal.currency ?? defaultCurrency)}
+                  <span className="shrink-0 text-xs font-semibold text-primary tabular-nums">
+                    {formatCurrency(deal.value, currency)}
                   </span>
                 </div>
 
@@ -290,6 +376,80 @@ export function InboxDealPanel({
                       {currentStage.name}
                     </span>
                   )
+                )}
+
+                {/* Linked products */}
+                {(dealProducts.length > 0 || (canEditDeals && catalog.length > 0)) && (
+                  <div className="space-y-1.5 border-t border-border/50 pt-2">
+                    {dealProducts.map((line) => (
+                      <div
+                        key={line.id}
+                        className="flex items-center justify-between gap-1.5 text-[11px]"
+                      >
+                        <span className="flex min-w-0 flex-1 items-center gap-1 truncate text-foreground">
+                          <Package className="h-3 w-3 shrink-0 text-primary" />
+                          <span className="truncate">{line.product_name}</span>
+                        </span>
+                        {canEditDeals ? (
+                          <div className="flex shrink-0 items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleUpdateProductQty(deal, line, -1)}
+                              className="rounded border border-border bg-background p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-50"
+                              aria-label={tProducts("removeLine")}
+                            >
+                              {Number(line.quantity) <= 1 ? (
+                                <Trash2 className="h-2.5 w-2.5 text-red-400" />
+                              ) : (
+                                <Minus className="h-2.5 w-2.5" />
+                              )}
+                            </button>
+                            <span className="min-w-4 text-center text-[10px] font-medium tabular-nums">
+                              {Number(line.quantity)}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleUpdateProductQty(deal, line, 1)}
+                              className="rounded border border-border bg-background p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-50"
+                              aria-label={tProducts("addLine")}
+                            >
+                              <Plus className="h-2.5 w-2.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="shrink-0 text-muted-foreground tabular-nums">
+                            {Number(line.quantity)}x ·{" "}
+                            {formatCurrency(
+                              computeLineTotal(line.quantity, line.unit_price),
+                              currency,
+                            )}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+
+                    {canEditDeals && catalog.length > 0 && (
+                      <select
+                        value=""
+                        disabled={isBusy}
+                        onChange={(e) => {
+                          if (e.target.value) {
+                            handleAddProductToDeal(deal, e.target.value);
+                          }
+                        }}
+                        className="h-7 w-full rounded-md border border-dashed border-border bg-background/70 px-2 text-[11px] text-muted-foreground outline-none focus:border-primary disabled:opacity-50"
+                      >
+                        <option value="">{tPanel("addProductPlaceholder")}</option>
+                        {catalog.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            + {p.name} ({formatCurrency(Number(p.unit_price || 0), currency)})
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
                 )}
 
                 {canEditDeals && (

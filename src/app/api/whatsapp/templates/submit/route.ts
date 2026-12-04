@@ -6,6 +6,7 @@ import {
   requireRole,
   toErrorResponse,
 } from '@/lib/auth/account'
+import { ModuleDisabledError, requireModule } from '@/adapto/entitlements/server'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import { submitMessageTemplate } from '@/lib/whatsapp/meta-api'
 import {
@@ -126,6 +127,7 @@ export async function POST(request: Request) {
     // approval — an external side effect RLS can't roll back — before the
     // local upsert was refused.
     const { supabase, accountId, userId } = await requireRole('admin')
+    await requireModule(accountId, 'templates')
 
     const limit = checkRateLimit(`whatsapp-admin:${userId}`, RATE_LIMITS.whatsappAdmin)
     if (!limit.success) return rateLimitResponse(limit)
@@ -299,7 +301,8 @@ export async function POST(request: Request) {
     // user chasing the wrong problem.
     if (
       error instanceof UnauthorizedError ||
-      error instanceof ForbiddenError
+      error instanceof ForbiddenError ||
+      error instanceof ModuleDisabledError
     ) {
       return toErrorResponse(error)
     }

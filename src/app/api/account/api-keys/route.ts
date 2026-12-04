@@ -24,6 +24,7 @@ import {
   requireRole,
   toErrorResponse,
 } from '@/lib/auth/account';
+import { requireModule } from '@/adapto/entitlements/server';
 import { generateApiKey } from '@/lib/api-keys/keys';
 import { normalizeScopes } from '@/lib/api-keys/scopes';
 import {
@@ -50,6 +51,7 @@ export async function GET() {
     // Any member can view the roster (RLS allows it); we just need a
     // resolved account context.
     const ctx = await getCurrentAccount();
+    await requireModule(ctx.accountId, 'api');
 
     const { data, error } = await ctx.supabase
       .from('api_keys')
@@ -74,6 +76,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const ctx = await requireRole('admin');
+    await requireModule(ctx.accountId, 'api');
 
     const limit = checkRateLimit(
       `admin:apiKeyCreate:${ctx.userId}`,

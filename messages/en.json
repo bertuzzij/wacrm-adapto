@@ -613,7 +613,9 @@
         "createFailed": "Failed to create deal",
         "won": "Won",
         "lost": "Lost",
-        "reopen": "Reopen"
+        "reopen": "Reopen",
+        "addProductPlaceholder": "+ Link product...",
+        "productAdded": "Product linked to deal"
       }
     },
     "aiBanner": {
@@ -938,7 +940,8 @@
         "negotiation": "Negotiation",
         "won": "Won"
       },
-      "autoIntakeActiveBadge": "Auto-intake active"
+      "autoIntakeActiveBadge": "Auto-intake active",
+      "productsButton": "Products"
     },
     "board": {
       "dropDealHere": "Drop a deal here",
@@ -1030,19 +1033,61 @@
       "wonThisMonthTooltip": "Deals marked as Won since the first day of the current month.",
       "lostThisMonth": "Lost This Month",
       "lostThisMonthTooltip": "Deals marked as Lost since the first day of the current month.",
-      "howCalculated": "How {label} is calculated"
+      "howCalculated": "How {label} is calculated",
+      "wonCountSub": "{count} deal(s)"
     },
     "autoIntake": {
       "title": "Automatic message intake",
       "description": "Automatically creates an open deal when an incoming direct chat has no active deal.",
       "initialStageLabel": "Initial stage for new messages",
-      "advanceOnReplyLabel": "Auto-move on agent reply",
+      "advanceOnReplyLabel": "Stage when a human CRM agent replies",
       "advanceDisabled": "Do not move automatically",
-      "advanceOnReplyHint": "When an agent replies, deals still sitting in the initial stage advance to this stage.",
+      "advanceOnReplyHint": "Triggers strictly when an authenticated agent replies in the CRM (ignores AI, Flows, Automations, external API, and phone).",
       "ignoreGroupsLabel": "Ignore WhatsApp groups",
       "singleActiveNote": "Only one pipeline per account can auto-capture messages. Enabling here turns off any previous one.",
       "openChat": "Open chat",
-      "unreadBadge": "{count} unread"
+      "unreadBadge": "{count} unread",
+      "advanceOnBotReplyLabel": "Stage when AI, Flow, or Automation replies",
+      "advanceOnBotReplyHint": "Moves deals from the initial stage here while the lead is handled automatically."
+    },
+    "products": {
+      "catalogTitle": "Products Catalog",
+      "newProduct": "New product",
+      "editProduct": "Edit product",
+      "nameLabel": "Product name",
+      "namePlaceholder": "e.g. Pro Plan",
+      "priceLabel": "Unit price",
+      "descriptionLabel": "Description (optional)",
+      "descriptionPlaceholder": "Product or service details",
+      "addProduct": "Add product",
+      "saveProduct": "Save product",
+      "cancelEdit": "Cancel",
+      "searchPlaceholder": "Search products...",
+      "loading": "Loading products...",
+      "emptyCatalog": "No products registered yet.",
+      "inactive": "Inactive",
+      "activate": "Activate",
+      "deactivate": "Deactivate",
+      "deleteProduct": "Delete product",
+      "nameRequired": "Product name is required",
+      "priceInvalid": "Enter a valid price",
+      "created": "Product created",
+      "updated": "Product updated",
+      "deleted": "Product deleted",
+      "saveFailed": "Failed to save product",
+      "loadFailed": "Failed to load products",
+      "deleteFailed": "Failed to delete product",
+      "dealProductsTitle": "Deal products",
+      "quickCreateLink": "+ New product",
+      "quickCreateSave": "Create & link",
+      "noCatalogProducts": "No catalog products yet",
+      "selectProduct": "Select a product...",
+      "addLine": "Add",
+      "removeLine": "Remove product",
+      "qtyLabel": "Qty",
+      "productsTotal": "Products total",
+      "autoValueHint": "Automatically calculated from linked products.",
+      "editCard": "Edit"
     }
   },
   "Broadcasts": {
@@ -2652,7 +2697,9 @@
     "creating": "Creating account...",
     "submit": "Create account",
     "haveAccount": "Already have an account?",
-    "signIn": "Sign in"
+    "signIn": "Sign in",
+    "disabledTitle": "Public sign-up is disabled",
+    "disabledDesc": "Access to this instance is managed by your administrator. Ask your organization admin to create your account."
   },
   "ForgotPasswordPage": {
     "checkEmailTitle": "Check your email",
@@ -3489,5 +3536,11 @@
       "waha_unreachable": "WAHA connection",
       "webhook_processing": "Webhook"
     }
+  },
+  "Entitlements": {
+    "lockedTitle": "{module} module is not enabled",
+    "lockedDescription": "Your organization is on the {currentPlan} plan. This module is included in the {minPlan} plan or higher.",
+    "lockedContactAdmin": "Contact the platform administrator to enable this module.",
+    "backToDashboard": "Back to Dashboard"
   }
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
+import { requireModule } from '@/adapto/entitlements/server'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
 import { validateFlowForActivation } from '@/lib/flows/validate'
 import { MAX_FLOW_TIMEOUT_HOURS } from '@/lib/flows/types'
@@ -99,7 +100,8 @@ export async function PUT(
   // it, but this route mutates via the service-role client which bypasses
   // RLS, so the role must be enforced here (a viewer passes ownership).
   try {
-    await requireRole('agent')
+    const ctx = await requireRole('agent')
+    if (ctx?.accountId) await requireModule(ctx.accountId, 'flows')
   } catch (err) {
     return toErrorResponse(err)
   }
@@ -243,7 +245,8 @@ export async function DELETE(
   // Writes require at least `agent` — see the PUT handler note. The
   // service-role client below bypasses the agent-gated flows_delete RLS.
   try {
-    await requireRole('agent')
+    const ctx = await requireRole('agent')
+    if (ctx?.accountId) await requireModule(ctx.accountId, 'flows')
   } catch (err) {
     return toErrorResponse(err)
   }

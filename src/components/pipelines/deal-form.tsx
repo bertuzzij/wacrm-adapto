@@ -38,6 +38,13 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
+import {
+  DealProductsEditor,
+  dealProductDraftsFrom,
+  syncDealProducts,
+  type DealProductDraft,
+} from "@/adapto/pipeline-products/deal-products-editor";
+import { computeDealProductsTotal } from "@/adapto/pipeline-products/rules";
 
 interface DealFormProps {
   open: boolean;
@@ -59,6 +66,7 @@ export function DealForm({
   onSaved,
 }: DealFormProps) {
   const t = useTranslations("Pipelines.form");
+  const tProducts = useTranslations("Pipelines.products");
   const supabase = createClient();
   const { accountId, defaultCurrency } = useAuth();
 
@@ -70,6 +78,8 @@ export function DealForm({
   const [assignedTo, setAssignedTo] = useState("");
   const [expectedCloseDate, setExpectedCloseDate] = useState("");
   const [notes, setNotes] = useState("");
+  const [productItems, setProductItems] = useState<DealProductDraft[]>([]);
+  const [initialProductIds, setInitialProductIds] = useState<string[]>([]);
 
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [contactSearch, setContactSearch] = useState("");
@@ -104,6 +114,9 @@ export function DealForm({
       setAssignedTo(deal.assigned_to ?? "");
       setExpectedCloseDate(deal.expected_close_date ?? "");
       setNotes(deal.notes ?? "");
+      const drafts = dealProductDraftsFrom(deal.products);
+      setProductItems(drafts);
+      setInitialProductIds(drafts.map((d) => d.id!).filter(Boolean));
     } else {
       setTitle("");
       setValue("");
@@ -113,6 +126,8 @@ export function DealForm({
       setAssignedTo("");
       setExpectedCloseDate("");
       setNotes("");
+      setProductItems([]);
+      setInitialProductIds([]);
     }
   }, [open, deal, defaultStageId, stages, defaultCurrency]);
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -189,9 +204,14 @@ export function DealForm({
     }
     setSaving(true);
 
+    const computedValue =
+      productItems.length > 0
+        ? computeDealProductsTotal(productItems)
+        : parseFloat(value) || 0;
+
     const payload = {
       title: title.trim(),
-      value: parseFloat(value) || 0,
+      value: computedValue,
       currency,
       contact_id: contactId,
       pipeline_id: pipelineId,
@@ -200,6 +220,8 @@ export function DealForm({
       notes: notes.trim() || null,
       expected_close_date: expectedCloseDate || null,
     };
+
+    let savedDealId: string | null = deal?.id ?? null;
 
     if (deal) {
       const { error } = await supabase
@@ -226,11 +248,28 @@ export function DealForm({
         setSaving(false);
         return;
       }
-      const { error } = await supabase
+      const { data: createdDeal, error } = await supabase
         .from("deals")
-        .insert({ ...payload, user_id: user.id, account_id: accountId, status: "open" });
-      if (error) {
+        .insert({ ...payload, user_id: user.id, account_id: accountId, status: "open" })
+        .select("id")
+        .single();
+      if (error || !createdDeal) {
         toast.error(t("toastFailedCreate"));
+        setSaving(false);
+        return;
+      }
+      savedDealId = (createdDeal as { id: string }).id;
+    }
+
+    if (savedDealId && accountId && (productItems.length > 0 || initialProductIds.length > 0)) {
+      const syncRes = await syncDealProducts(supabase, {
+        accountId,
+        dealId: savedDealId,
+        initialIds: initialProductIds,
+        items: productItems,
+      });
+      if (syncRes.error) {
+        toast.error(tProducts("saveFailed"));
         setSaving(false);
         return;
       }
@@ -337,6 +376,13 @@ export function DealForm({
               )}
             </div>
 
+            <DealProductsEditor
+              open={open}
+              currency={currency}
+              items={productItems}
+              onChange={setProductItems}
+            />
+
             <div className="grid grid-cols-[1fr_110px] gap-3">
               <div className="grid gap-2">
                 <Label className="text-muted-foreground">{t("value")}</Label>
@@ -344,12 +390,22 @@ export function DealForm({
                   <DollarSign className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     type="number"
-                    value={value}
+                    value={
+                      productItems.length > 0
+                        ? String(computeDealProductsTotal(productItems))
+                        : value
+                    }
+                    disabled={productItems.length > 0}
                     onChange={(e) => setValue(e.target.value)}
                     placeholder="0"
-                    className="border-border bg-muted pl-7 text-foreground"
+                    className="border-border bg-muted pl-7 text-foreground disabled:opacity-75"
                   />
                 </div>
+                {productItems.length > 0 && (
+                  <p className="text-[11px] text-muted-foreground">
+                    {tProducts("autoValueHint")}
+                  </p>
+                )}
               </div>
               <div className="grid gap-2">
                 <Label className="text-muted-foreground">{t("currency")}</Label>

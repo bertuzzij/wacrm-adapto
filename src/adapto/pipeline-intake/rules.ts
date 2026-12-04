@@ -4,6 +4,7 @@ export interface PipelineIntakeConfig {
   id: string;
   auto_intake_enabled?: boolean | null;
   auto_intake_stage_id?: string | null;
+  auto_advance_on_bot_reply_stage_id?: string | null;
   auto_advance_on_reply_stage_id?: string | null;
   auto_intake_ignore_groups?: boolean | null;
 }
@@ -67,12 +68,39 @@ export function shouldAutoCreateDeal(args: {
 }
 
 /**
- * Returns the target stage ID when an agent's reply should automatically
- * advance a deal, or `null` if the deal should stay untouched.
+ * Returns the target stage ID when a Flow / AI Auto-Reply / Automation sends
+ * a reply to the lead, or `null` if the deal should stay untouched.
  *
- * Safety rule: only advances deals that are `open` AND still sitting in the
- * configured initial stage, so manual progress further down the funnel
- * (e.g. Proposal Sent / Negotiation) is never overwritten.
+ * Safety rule: only advances `open` deals still sitting in the initial stage,
+ * so a bot reply NEVER pulls a deal back from the human agent stage or any
+ * manually progressed stage.
+ */
+export function resolveAdvanceStageOnBotReply(args: {
+  config: PipelineIntakeConfig | null | undefined;
+  deal: DealStageCandidate;
+  stages: readonly PipelineStageRef[];
+}): string | null {
+  const { config, deal, stages } = args;
+  if (!config?.auto_intake_enabled) return null;
+  const targetStageId = config.auto_advance_on_bot_reply_stage_id;
+  if (!targetStageId) return null;
+  if (deal.status && deal.status !== 'open') return null;
+  if (!stages.some((s) => s.id === targetStageId)) return null;
+
+  const initialStageId = resolveInitialStageId(config, stages);
+  if (!initialStageId || initialStageId === targetStageId) return null;
+  if (deal.stage_id !== initialStageId) return null;
+
+  return targetStageId;
+}
+
+/**
+ * Returns the target stage ID when an authenticated human CRM agent replies
+ * to the lead, or `null` if the deal should stay untouched.
+ *
+ * Safety rule: advances `open` deals currently in the initial stage OR in the
+ * automated (Flow / AI / Automation) stage, so stepping in takes ownership
+ * cleanly without ever overwriting later funnel stages (e.g. Proposal Sent).
  */
 export function resolveAdvanceStageOnReply(args: {
   config: PipelineIntakeConfig | null | undefined;
@@ -85,10 +113,20 @@ export function resolveAdvanceStageOnReply(args: {
   if (!targetStageId) return null;
   if (deal.status && deal.status !== 'open') return null;
   if (!stages.some((s) => s.id === targetStageId)) return null;
+  if (deal.stage_id === targetStageId) return null;
 
   const initialStageId = resolveInitialStageId(config, stages);
-  if (!initialStageId || initialStageId === targetStageId) return null;
-  if (deal.stage_id !== initialStageId) return null;
+  if (!initialStageId) return null;
+
+  const eligibleSourceStages = new Set<string>([initialStageId]);
+  if (
+    config.auto_advance_on_bot_reply_stage_id &&
+    stages.some((s) => s.id === config.auto_advance_on_bot_reply_stage_id)
+  ) {
+    eligibleSourceStages.add(config.auto_advance_on_bot_reply_stage_id);
+  }
+
+  if (!eligibleSourceStages.has(deal.stage_id)) return null;
 
   return targetStageId;
 }

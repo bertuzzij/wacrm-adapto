@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { getCurrentAccount, toErrorResponse } from '@/lib/auth/account'
+import { requireModule } from '@/adapto/entitlements/server'
 import { getT } from '@/lib/i18n/translate'
 
 const t = getT('Api')
@@ -24,6 +26,13 @@ export async function GET(
   context: { params: Promise<{ id: string }> },
 ) {
   const { id } = await context.params
+
+  try {
+    const ctx = await getCurrentAccount()
+    await requireModule(ctx.accountId, 'flows')
+  } catch (err) {
+    return toErrorResponse(err)
+  }
 
   const supabase = await createClient()
   const {

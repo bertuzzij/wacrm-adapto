@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { getCurrentAccount, toErrorResponse } from '@/lib/auth/account'
+import { requireModule } from '@/adapto/entitlements/server'
 import { listFlowTemplates } from '@/lib/flows/templates'
 import { getT } from '@/lib/i18n/translate'
 
@@ -16,6 +18,13 @@ const t = getT('Api')
  * Available to any signed-in user. Flows is in soft-GA.
  */
 export async function GET() {
+  try {
+    const ctx = await getCurrentAccount()
+    await requireModule(ctx.accountId, 'flows')
+  } catch (err) {
+    return toErrorResponse(err)
+  }
+
   const supabase = await createClient()
   const {
     data: { user },

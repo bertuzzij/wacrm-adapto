@@ -20,6 +20,7 @@ import {
 import { useAuth } from "@/hooks/use-auth";
 import { formatCurrency } from "@/lib/currency";
 import { useTranslations } from "next-intl";
+import { computeWonRevenueThisMonth } from "@/adapto/pipeline-products/rules";
 
 interface PipelineAnalyticsProps {
   stages: PipelineStage[];
@@ -76,9 +77,9 @@ export function PipelineAnalytics({ stages, deals }: PipelineAnalyticsProps) {
       const ts = d.updated_at ?? d.created_at;
       return ts ? new Date(ts) >= monthStart : false;
     };
-    const wonThisMonth = deals.filter(
-      (d) => d.status === "won" && thisMonth(d),
-    ).length;
+    const wonStats = computeWonRevenueThisMonth(deals, now);
+    const wonThisMonth = wonStats.count;
+    const wonRevenueThisMonth = wonStats.totalValue;
     const lostThisMonth = deals.filter(
       (d) => d.status === "lost" && thisMonth(d),
     ).length;
@@ -89,6 +90,7 @@ export function PipelineAnalytics({ stages, deals }: PipelineAnalyticsProps) {
       avgValue,
       weightedValue,
       wonThisMonth,
+      wonRevenueThisMonth,
       lostThisMonth,
     };
   }, [deals, sortedStages]);
@@ -127,7 +129,8 @@ export function PipelineAnalytics({ stages, deals }: PipelineAnalyticsProps) {
         <Metric
           icon={<Trophy className="h-4 w-4 text-primary" />}
           label={t("wonThisMonth")}
-          value={String(stats.wonThisMonth)}
+          value={formatCurrency(stats.wonRevenueThisMonth, defaultCurrency)}
+          subValue={t("wonCountSub", { count: stats.wonThisMonth })}
           tooltip={t("wonThisMonthTooltip")}
           t={t}
         />
@@ -147,12 +150,14 @@ function Metric({
   icon,
   label,
   value,
+  subValue,
   tooltip,
   t,
 }: {
   icon: React.ReactNode;
   label: string;
   value: string;
+  subValue?: string;
   tooltip: string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   t: any;
@@ -179,7 +184,12 @@ function Metric({
           </TooltipContent>
         </Tooltip>
       </div>
-      <p className="mt-1 text-base font-semibold text-foreground">{value}</p>
+      <div className="mt-1 flex items-baseline gap-2">
+        <p className="text-base font-semibold text-foreground">{value}</p>
+        {subValue && (
+          <span className="text-[11px] text-muted-foreground">{subValue}</span>
+        )}
+      </div>
     </div>
   );
 }

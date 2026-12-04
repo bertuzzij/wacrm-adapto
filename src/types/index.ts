@@ -429,7 +429,9 @@ export interface Pipeline {
   auto_intake_enabled?: boolean;
   /** Target stage for auto-created deals; falls back to the first stage by position. */
   auto_intake_stage_id?: string | null;
-  /** When set, an agent reply moves deals still sitting in the initial stage here. */
+  /** When set, a Flow / AI / Automation reply moves deals in the initial stage here. (Migration 082) */
+  auto_advance_on_bot_reply_stage_id?: string | null;
+  /** When set, an authenticated human CRM agent reply moves deals from initial/bot stage here. */
   auto_advance_on_reply_stage_id?: string | null;
   /** Defaults to true: WhatsApp group chats do not auto-create deals. */
   auto_intake_ignore_groups?: boolean;
@@ -453,6 +455,29 @@ export interface DealConversationSummary {
   last_message_at?: string | null;
   unread_count?: number;
   status?: ConversationStatus;
+}
+
+export interface Product {
+  id: string;
+  account_id: string;
+  user_id?: string | null;
+  name: string;
+  description?: string | null;
+  unit_price: number;
+  active: boolean;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface DealProduct {
+  id: string;
+  account_id?: string;
+  deal_id?: string;
+  product_id?: string | null;
+  product_name: string;
+  quantity: number;
+  unit_price: number;
+  created_at?: string;
 }
 
 export interface Deal {
@@ -480,6 +505,8 @@ export interface Deal {
   assignee?: Profile;
   /** Hydrated by queries that embed `conversation:conversations(...)` for active Kanban cards. */
   conversation?: DealConversationSummary | null;
+  /** Hydrated by queries that embed `products:deal_products(...)` for product-composed deal values. */
+  products?: DealProduct[];
 }
 
 export type BroadcastStatus = 'draft' | 'scheduled' | 'sending' | 'sent' | 'failed';

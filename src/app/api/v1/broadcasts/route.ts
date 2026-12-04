@@ -25,6 +25,8 @@
 import { after } from 'next/server';
 
 import { requireApiKey } from '@/lib/auth/api-context';
+import { accountHasModule } from '@/adapto/entitlements/server';
+import { forbidden } from '@/lib/api/v1/respond';
 
 // The `after()` fan-out below sends to every recipient sequentially and
 // runs within this route's max duration (the same constraint the
@@ -46,6 +48,9 @@ import {
 export async function POST(request: Request) {
   try {
     const ctx = await requireApiKey(request, 'broadcasts:send');
+    if (!(await accountHasModule(ctx.accountId, 'broadcasts'))) {
+      throw forbidden('Broadcasts module is not enabled on this institution plan');
+    }
 
     const body = (await request.json().catch(() => null)) as Record<
       string,
