@@ -64,6 +64,7 @@ import {
 import { FormatBar } from "@/adapto/whatsapp-formatting/format-bar";
 import { MessagePreview } from "@/adapto/whatsapp-formatting/message-preview";
 import { SpellcheckButton } from "@/adapto/inbox/spellcheck/spellcheck-button";
+import { InboxScheduleButton } from "@/adapto/agenda/components/inbox-schedule-button";
 import { useEntitlements } from "@/adapto/entitlements/context";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -1115,6 +1116,7 @@ export function MessageComposer({
 
       {imageDrafts.length > 0 || uploadingImagesCount > 0 ? (
         <MultiImageDraftPreview
+          conversationId={conversationId}
           drafts={imageDrafts}
           activeIndex={activeImageIndex}
           uploadingCount={uploadingImagesCount}
@@ -1126,16 +1128,26 @@ export function MessageComposer({
           onRemoveItem={removeImageDraft}
           onDiscardAll={discardImageDrafts}
           onAddMore={() => imageInputRef.current?.click()}
+          onScheduledSingle={() => {
+            imageDraftsRef.current = [];
+            setImageDrafts([]);
+            setActiveImageIndex(0);
+          }}
           onSend={sendImageDrafts}
           onPaste={handlePaste}
         />
       ) : draft ? (
         <MediaDraftPreview
+          conversationId={conversationId}
           draft={draft}
           busy={busy}
           readOnly={readOnly}
           onCaptionChange={setCaption}
           onDiscard={discardDraft}
+          onScheduled={() => {
+            draftRef.current = null;
+            setDraft(null);
+          }}
           onSend={sendDraft}
           t={t}
         />
@@ -1328,6 +1340,26 @@ export function MessageComposer({
             )}
           />
 
+          {!editingMessage ? (
+            <InboxScheduleButton
+              conversationId={conversationId}
+              readOnly={readOnly}
+              disabled={busy || sending}
+              draft={
+                text.trim()
+                  ? { messageType: "text", contentText: text }
+                  : null
+              }
+              onScheduled={() => {
+                setText("");
+                if (textareaRef.current) {
+                  textareaRef.current.style.height = "auto";
+                }
+              }}
+              className="order-1 h-9 w-9 shrink-0 p-0 text-muted-foreground hover:text-primary sm:order-3"
+            />
+          ) : null}
+
           <GatedButton
             size="sm"
             canAct={!readOnly}
@@ -1409,19 +1441,23 @@ export function MessageComposer({
  * caption input on every keystroke and drop focus.
  */
 function MediaDraftPreview({
+  conversationId,
   draft,
   busy,
   readOnly,
   onCaptionChange,
   onDiscard,
+  onScheduled,
   onSend,
   t,
 }: {
+  conversationId: string;
   draft: MediaDraft;
   busy: boolean;
   readOnly: boolean;
   onCaptionChange: (caption: string) => void;
   onDiscard: () => void;
+  onScheduled: () => void;
   onSend: () => void;
   t: ReturnType<typeof useTranslations>;
 }) {
@@ -1477,16 +1513,30 @@ function MediaDraftPreview({
             className="flex-1 rounded-xl border border-border bg-muted px-4 py-2.5 text-sm text-foreground placeholder-muted-foreground outline-none transition-colors focus:border-primary/50"
           />
         )}
+        <InboxScheduleButton
+          conversationId={conversationId}
+          readOnly={readOnly}
+          disabled={busy}
+          draft={{
+            messageType: draft.kind,
+            contentText: draft.caption,
+            mediaUrl: draft.mediaUrl,
+            mediaPath: draft.path,
+            filename: draft.filename,
+          }}
+          onScheduled={onScheduled}
+          className={cn(
+            "h-9 w-9 shrink-0 p-0 text-muted-foreground hover:text-primary",
+            draft.kind === "audio" && "ml-auto",
+          )}
+        />
         <GatedButton
           size="sm"
           canAct={!readOnly}
           gateReason={tGate("reasons.sendMessages")}
           disabled={busy}
           onClick={onSend}
-          className={cn(
-            "h-9 w-9 shrink-0 bg-primary p-0 hover:bg-primary/90 disabled:opacity-40",
-            draft.kind === "audio" && "ml-auto",
-          )}
+          className="h-9 w-9 shrink-0 bg-primary p-0 hover:bg-primary/90 disabled:opacity-40"
         >
           <Send className="h-4 w-4" />
         </GatedButton>

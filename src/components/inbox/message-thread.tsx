@@ -43,6 +43,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { MessageBubble } from "./message-bubble";
 import { MessageActions } from "./message-actions";
 import { MediaLightbox } from "./media-lightbox";
+import { ConversationScheduledBanner } from "@/adapto/agenda/components/conversation-scheduled-banner";
 import { collectMediaGallery } from "@/lib/media/gallery";
 import {
   MessageComposer,
@@ -1678,6 +1679,9 @@ export function MessageThread({
           }}
         />
       ) : null}
+
+      {/* Mensagens agendadas pendentes para esta conversa */}
+      <ConversationScheduledBanner conversationId={conversation.id} />
 
       {/* Composer — ou barra de seleção quando o atendente está encaminhando mensagens. */}
       {selectionMode ? (

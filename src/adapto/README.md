@@ -47,6 +47,10 @@ estiver, ou o código deveria estar aqui, ou a lista está desatualizada.
 | `src/app/api/whatsapp/webhook/route.ts`, `src/lib/whatsapp/send-message.ts`, `src/lib/flows/meta-send.ts`, `src/lib/automations/meta-send.ts` | chama `ensureInboundDeal` em mensagens recebidas, `advanceDealOnBotReply` em respostas de IA/Flows/Automações e `advanceDealOnAgentReply` apenas quando agente humano autenticado responde no CRM | alimenta e avança o pipeline separando atendimento automático vs humano sem duplicar cards |
 | `src/app/(dashboard)/pipelines/page.tsx`, `src/components/pipelines/pipeline-settings.tsx`, `src/components/pipelines/deal-card.tsx`, `src/components/pipelines/deal-form.tsx`, `src/components/inbox/contact-sidebar.tsx` | configura entrada/avanço no modal do pipeline, cards ativos com Realtime + prévia/não lidas/Abrir chat (`/inbox?c=...`) e seletor rápido de etapa na Inbox | delega UI e lógica para `src/adapto/pipeline-intake/` |
 | `src/app/(dashboard)/contacts/page.tsx`, `src/components/contacts/import-modal.tsx` | adiciona `<ExportContactsButton />` no cabeçalho de Contatos e `<ImportTemplateButton />` no modal de importação | exportação CSV de contatos (respeitando filtros) e download de modelo CSV prontos em `src/adapto/contacts/` |
+| `src/components/layout/sidebar.tsx`, `src/components/layout/header.tsx`, `src/middleware.ts` | registra rota core `/agenda` (`Sidebar.agenda` / `Header.agenda` + `protectedPaths`) | expõe e protege a Agenda unificada na navegação principal |
+| `src/types/index.ts`, `src/app/(dashboard)/notifications/page.tsx` | amplia `NotificationType` (`agenda_reminder`, `scheduled_message_failed`), ícones e navegação para `/agenda` | exibe e direciona lembretes da Agenda e falhas de envio agendado |
+| `src/app/api/whatsapp/webhook/route.ts` | chama `cancelScheduledMessagesOnInboundReply()` em mensagens recebidas (não backfill) | cancela automaticamente mensagens agendadas com `cancel_on_reply=true` quando o cliente responde antes |
+| `src/components/inbox/message-composer.tsx`, `src/components/inbox/message-thread.tsx`, `src/components/inbox/contact-sidebar.tsx` | `<InboxScheduleButton />`, `<ConversationScheduledBanner />` e `<ContactAgendaPanel />` | agendar texto/mídia direto da Inbox, gerenciar pendências na conversa e ver/criar compromissos no painel do contato |
 | `Dockerfile` | `ARG`/`ENV` trocados de `NEXT_PUBLIC_VAPID_PUBLIC_KEY` para `NEXT_PUBLIC_ONESIGNAL_APP_ID` | `NEXT_PUBLIC_*` é inlinado em build time |
 | `docker-compose.yml` | mesmo build arg, idem | idem |
 | `.env.local.example` | bloco VAPID substituído pelo bloco OneSignal | documenta as variáveis novas sem valores reais |
@@ -85,6 +89,7 @@ e a chave `Inbox.sessionTimer.noWindow`.
 | `super-admin/` | autenticação isolada por cookie HMAC (`SUPER_ADMIN_*`), política de bloqueio de `/signup` e console `/super-admin` |
 | `pipeline-intake/` | entrada automática de mensagens recebidas no pipeline (sem duplicar e ignorando grupos), avanço ao responder, Realtime no Kanban, cards ativos e seletor rápido de etapa na Inbox |
 | `pipeline-products/` | catálogo de produtos da conta, itens vinculados ao negócio (`deal_products`) com recálculo automático de `deals.value` via trigger SQL, chips nos cards, botão Editar e faturamento em "Ganhos neste mês" |
+| `agenda/` | agenda unificada (`/agenda`: compromissos + mensagens agendadas), envio programado de texto/mídia com recorrência e cancelamento ao responder, lembretes internos/Push e WhatsApp para clientes, disparador automático via `src/instrumentation.ts` + `/api/adapto/agenda/cron` |
 
 ## Servidor e cliente
 

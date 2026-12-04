@@ -34,6 +34,7 @@ import { findExistingContactWithConversation } from '@/adapto/webhook-perf/fast-
 import { logWebhookPerf } from '@/adapto/webhook-perf/perf-log'
 import { recordSystemError } from '@/adapto/system-errors/server'
 import { ensureInboundDeal } from '@/adapto/pipeline-intake/server'
+import { cancelScheduledMessagesOnInboundReply } from '@/adapto/agenda/server/dispatcher'
 import { getAccountEntitlements } from '@/adapto/entitlements/server'
 import type { ContentType } from '@/types'
 
@@ -1127,6 +1128,13 @@ async function processMessage(
   // Runs in parallel with bump/reopen/broadcast/push/media-mirror above.
   // ============================================================
   const botPipelineTask = (async () => {
+    await cancelScheduledMessagesOnInboundReply(supabaseAdmin(), {
+      accountId,
+      contactId: contactRecord.id,
+      conversationId: conversation.id,
+      isBackfill: backfill,
+    })
+
     const entitlements = await getAccountEntitlements(accountId)
     const {
       pipelines: pipelinesEnabled,

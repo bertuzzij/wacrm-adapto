@@ -35,6 +35,12 @@ const tablesWithoutDomainData = new Set([
   // e `products` é catálogo auxiliar sem impedir migração de conta pessoal.
   "products",
   "deal_products",
+  // Agenda e mensagens agendadas do módulo Adapto (ON DELETE CASCADE):
+  // `adapto_scheduled_messages` exige `contact_id` (já verificado via `contacts`),
+  // e eventos de agenda de uma conta pessoal vazia não devem bloquear o aceite
+  // de convite para uma conta compartilhada.
+  "adapto_agenda_events",
+  "adapto_scheduled_messages",
 ]);
 
 function accountScopedTables(): Set<string> {

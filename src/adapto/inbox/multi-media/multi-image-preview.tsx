@@ -6,8 +6,10 @@ import { useTranslations } from "next-intl";
 import { GatedButton } from "@/components/ui/gated-button";
 import { cn } from "@/lib/utils";
 import { MAX_MULTI_IMAGE_DRAFTS, type ImageDraftItem } from "./rules";
+import { InboxScheduleButton } from "@/adapto/agenda/components/inbox-schedule-button";
 
 interface MultiImageDraftPreviewProps {
+  conversationId?: string;
   drafts: readonly ImageDraftItem[];
   activeIndex: number;
   uploadingCount: number;
@@ -19,6 +21,7 @@ interface MultiImageDraftPreviewProps {
   onRemoveItem: (index: number) => void;
   onDiscardAll: () => void;
   onAddMore: () => void;
+  onScheduledSingle?: () => void;
   onSend: () => void;
   onPaste?: (event: ClipboardEvent<HTMLInputElement>) => void;
 }
@@ -30,6 +33,7 @@ interface MultiImageDraftPreviewProps {
  * - campo de legenda independente por imagem + envio em lote.
  */
 export function MultiImageDraftPreview({
+  conversationId,
   drafts,
   activeIndex,
   uploadingCount,
@@ -41,6 +45,7 @@ export function MultiImageDraftPreview({
   onRemoveItem,
   onDiscardAll,
   onAddMore,
+  onScheduledSingle,
   onSend,
   onPaste,
 }: MultiImageDraftPreviewProps) {
@@ -188,6 +193,22 @@ export function MultiImageDraftPreview({
           placeholder={t("addCaption")}
           className="flex-1 rounded-xl border border-border bg-muted px-4 py-2.5 text-sm text-foreground placeholder-muted-foreground outline-none transition-colors focus:border-primary/50 disabled:opacity-50"
         />
+        {conversationId && drafts.length === 1 && active ? (
+          <InboxScheduleButton
+            conversationId={conversationId}
+            readOnly={readOnly}
+            disabled={busy || uploadingCount > 0}
+            draft={{
+              messageType: "image",
+              contentText: active.caption,
+              mediaUrl: active.mediaUrl,
+              mediaPath: active.path,
+              filename: active.filename,
+            }}
+            onScheduled={onScheduledSingle}
+            className="h-9 w-9 shrink-0 p-0 text-muted-foreground hover:text-primary"
+          />
+        ) : null}
         <GatedButton
           size="sm"
           canAct={!readOnly}

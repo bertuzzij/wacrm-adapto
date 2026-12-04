@@ -24,6 +24,7 @@ import { format } from "date-fns";
 import { useTranslations } from "next-intl";
 import { contactHandle } from "@/lib/whatsapp/wa-identity";
 import { InboxDealPanel } from "@/adapto/pipeline-intake/inbox-deal-panel";
+import { ContactAgendaPanel } from "@/adapto/agenda/components/contact-agenda-panel";
 
 interface ContactSidebarProps {
   contact: Contact | null;
@@ -239,6 +240,12 @@ export function ContactSidebar({ contact, onDeleteConversation, deleting }: Cont
               />
             </>
           ) : null}
+
+          {/* Divider */}
+          <div className="my-4 border-t border-border" />
+
+          {/* Agenda do contato */}
+          <ContactAgendaPanel contact={contact} />
 
           {/* Divider */}
           <div className="my-4 border-t border-border" />
