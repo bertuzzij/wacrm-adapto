@@ -377,7 +377,19 @@
       "kindGroups": "Grupos",
       "pin": "Fijar arriba",
       "unpin": "Desfijar",
-      "pinFailed": "No se pudo fijar la conversación"
+      "pinFailed": "No se pudo fijar la conversación",
+      "clearSearch": "Limpiar búsqueda",
+      "statusFilterLabel": "Estado",
+      "statusFilterTooltip": "Filtrar conversaciones por estado",
+      "kindFilterLabel": "Tipo de conversación",
+      "kindAllTooltip": "Mostrar chats individuales y grupos",
+      "kindDirectTooltip": "Mostrar solo conversaciones individuales",
+      "kindGroupsTooltip": "Mostrar solo grupos",
+      "filters": "Filtros",
+      "filtersTooltip": "Filtrar por etiquetas y empresa",
+      "tagsTooltip": "Filtrar por etiquetas del contacto",
+      "removeTagFilter": "Quitar filtro {name}",
+      "removeCompanyFilter": "Quitar filtro de empresa"
     },
     "messageThread": {
       "backToConversations": "Volver a las conversaciones",

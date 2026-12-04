@@ -19,18 +19,44 @@ import {
   statusLabelKey,
 } from "@/adapto/inbox/conversation-status";
 import type { Conversation, Tag } from "@/types";
-import { Search, ChevronDown, X, Pin } from "lucide-react";
+import {
+  Search,
+  X,
+  Pin,
+  ListFilter,
+  SlidersHorizontal,
+  Tag as TagIcon,
+  Building2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface ConversationListProps {
@@ -54,6 +80,7 @@ interface ConversationListProps {
 // nada porque é o estado normal, e o ponto verde em toda conversa fazia
 // uma conversa já lida parecer não lida.
 const STATUS_COLORS = STATUS_DOT_COLORS;
+const ALL_COMPANIES_VALUE = "__all__";
 
 
 export function ConversationList({
@@ -303,219 +330,342 @@ export function ConversationList({
   );
 
   const activeFilter = FILTER_OPTIONS.find((o) => o.value === filter);
+  const hasAnyContactFilterOption = tags.length > 0 || companies.length > 0;
+  const activeContactFilterCount =
+    selectedTagIds.length + (selectedCompany ? 1 : 0);
+  const onlyTagsAvailable = tags.length > 0 && companies.length === 0;
 
   return (
     // w-full on mobile so the list occupies the whole viewport when it's
     // the single pane showing; fixed 320px on desktop where it shares the
     // row with the thread + contact sidebar.
     <div className="flex h-full w-full flex-col border-r border-border bg-card lg:w-80">
-      {/* Search + Filter */}
-      <div className="space-y-2 border-b border-border p-3">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={handleSearchChange}
-            placeholder={t("searchPlaceholder")}
-            className="border-border bg-muted pl-9 text-sm text-foreground placeholder-muted-foreground focus:border-primary/50"
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1">
-          <DropdownMenu>
-            <DropdownMenuTrigger className="inline-flex items-center justify-center h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground rounded-md hover:bg-muted">
-                {activeFilter?.label ?? t("filterAll")}
-                <ChevronDown className="h-3 w-3" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="start"
-              className="border-border bg-popover"
-            >
-              {FILTER_OPTIONS.map((opt) => (
-                <DropdownMenuItem
-                  key={opt.value}
-                  onClick={() => setFilter(opt.value)}
-                  className={cn(
-                    "text-sm",
-                    filter === opt.value
-                      ? "text-primary"
-                      : "text-popover-foreground"
-                  )}
-                >
-                  {opt.label}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          {/* Seletor de tipo de conversa — mesmo padrão de tags e empresa:
-              um filtro próprio na barra, não uma opção dentro do seletor de
-              status. Status e tipo são eixos diferentes, e misturá-los num
-              dropdown só obrigava a escolher entre "não lidas" e "grupos". */}
-          <DropdownMenu>
-            <DropdownMenuTrigger
+      {/* Search + Filters */}
+      <TooltipProvider delay={300}>
+        <div className="space-y-2 border-b border-border p-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={handleSearchChange}
+              placeholder={t("searchPlaceholder")}
               className={cn(
-                "inline-flex items-center justify-center h-7 gap-1 px-2 text-xs rounded-md hover:bg-muted",
-                kindFilter !== "all"
-                  ? "text-primary"
-                  : "text-muted-foreground hover:text-foreground"
+                "border-border bg-muted pl-9 text-sm text-foreground placeholder-muted-foreground focus:border-primary/50",
+                search && "pr-8"
               )}
-            >
-              {kindFilter === "groups"
-                ? t("kindGroups")
-                : kindFilter === "direct"
-                  ? t("kindDirect")
-                  : t("kindAll")}
-              <ChevronDown className="h-3 w-3" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="border-border bg-popover">
-              {([
-                { value: "all", label: t("kindAll") },
-                { value: "direct", label: t("kindDirect") },
-                { value: "groups", label: t("kindGroups") },
-              ] as const).map((opt) => (
-                <DropdownMenuItem
-                  key={opt.value}
-                  onClick={() => setKindFilter(opt.value)}
-                  className={cn(
-                    "text-sm",
-                    kindFilter === opt.value
-                      ? "text-primary"
-                      : "text-popover-foreground"
-                  )}
-                >
-                  {opt.label}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          {tags.length > 0 && (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                className={cn(
-                  "inline-flex items-center justify-center h-7 gap-1 px-2 text-xs rounded-md hover:bg-muted",
-                  selectedTagIds.length > 0
-                    ? "text-primary"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {t("tags")}
-                {selectedTagIds.length > 0 && (
-                  <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
-                    {selectedTagIds.length}
-                  </span>
-                )}
-                <ChevronDown className="h-3 w-3" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="start"
-                className="max-h-64 w-56 border-border bg-popover"
-              >
-                {tags.map((t) => (
-                  <DropdownMenuCheckboxItem
-                    key={t.id}
-                    checked={selectedTagIds.includes(t.id)}
-                    onCheckedChange={() => toggleTag(t.id)}
-                    className="text-sm text-popover-foreground"
-                  >
-                    <span className="flex items-center gap-2">
-                      <span
-                        className="h-2 w-2 shrink-0 rounded-full"
-                        style={{ backgroundColor: t.color }}
-                      />
-                      <span className="truncate">{t.name}</span>
-                    </span>
-                  </DropdownMenuCheckboxItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-
-          {companies.length > 0 && (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                className={cn(
-                  "inline-flex max-w-40 items-center justify-center h-7 gap-1 px-2 text-xs rounded-md hover:bg-muted",
-                  selectedCompany
-                    ? "text-primary"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <span className="truncate">{selectedCompany ?? t("company")}</span>
-                <ChevronDown className="h-3 w-3 shrink-0" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="start"
-                className="max-h-64 w-56 border-border bg-popover"
-              >
-                <DropdownMenuItem
-                  onClick={() => setSelectedCompany(null)}
-                  className={cn(
-                    "text-sm",
-                    selectedCompany === null
-                      ? "text-primary"
-                      : "text-popover-foreground"
-                  )}
-                >
-                  {t("allCompanies")}
-                </DropdownMenuItem>
-                {companies.map((co) => (
-                  <DropdownMenuItem
-                    key={co}
-                    onClick={() => setSelectedCompany(co)}
-                    className={cn(
-                      "text-sm",
-                      selectedCompany === co
-                        ? "text-primary"
-                        : "text-popover-foreground"
-                    )}
-                  >
-                    <span className="truncate">{co}</span>
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-        </div>
-
-        {hasContactFilters && (
-          <div className="flex flex-wrap items-center gap-1">
-            {selectedTagIds.map((id) => {
-              const tag = tagsById.get(id);
-              return (
-                <button
-                  key={id}
-                  onClick={() => toggleTag(id)}
-                  className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] text-foreground hover:bg-muted/70"
-                >
-                  <span
-                    className="h-1.5 w-1.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: tag?.color ?? "var(--muted-foreground)" }}
-                  />
-                  <span className="max-w-24 truncate">{tag?.name ?? t("tags")}</span>
-                  <X className="h-3 w-3" />
-                </button>
-              );
-            })}
-            {selectedCompany && (
+            />
+            {search && (
               <button
-                onClick={() => setSelectedCompany(null)}
-                className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] text-foreground hover:bg-muted/70"
+                type="button"
+                onClick={() => setSearch("")}
+                aria-label={t("clearSearch")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground transition-colors hover:text-foreground"
               >
-                <span className="max-w-24 truncate">{selectedCompany}</span>
-                <X className="h-3 w-3" />
+                <X className="h-3.5 w-3.5" />
               </button>
             )}
-            <button
-              onClick={clearContactFilters}
-              className="px-1 text-[11px] text-muted-foreground hover:text-foreground"
-            >
-              {t("clearAll")}
-            </button>
           </div>
-        )}
-      </div>
+
+          {/* Tipo de conversa em abas segmentadas (Todos | Conversas | Grupos) */}
+          <Tabs
+            value={kindFilter}
+            onValueChange={(value) => {
+              if (value === "all" || value === "direct" || value === "groups") {
+                setKindFilter(value);
+              }
+            }}
+          >
+            <TabsList
+              aria-label={t("kindFilterLabel")}
+              className="grid h-8 w-full grid-cols-3"
+            >
+              <Tooltip>
+                <TooltipTrigger
+                  render={<TabsTrigger value="all" className="text-xs" />}
+                >
+                  {t("kindAll")}
+                </TooltipTrigger>
+                <TooltipContent>{t("kindAllTooltip")}</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger
+                  render={<TabsTrigger value="direct" className="text-xs" />}
+                >
+                  {t("kindDirect")}
+                </TooltipTrigger>
+                <TooltipContent>{t("kindDirectTooltip")}</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger
+                  render={<TabsTrigger value="groups" className="text-xs" />}
+                >
+                  {t("kindGroups")}
+                </TooltipTrigger>
+                <TooltipContent>{t("kindGroupsTooltip")}</TooltipContent>
+              </Tooltip>
+            </TabsList>
+          </Tabs>
+
+          {/* Status (Select) + Filtros de contato: Tags / Empresa (Popover) */}
+          <div className="flex items-center gap-1.5">
+            <Select
+              value={filter}
+              onValueChange={(value) => {
+                if (value) setFilter(value as InboxFilter);
+              }}
+            >
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <SelectTrigger
+                      size="sm"
+                      aria-label={t("statusFilterLabel")}
+                      className={cn(
+                        "min-w-0 flex-1 text-xs",
+                        filter !== "all" && "border-primary/40 text-foreground"
+                      )}
+                    />
+                  }
+                >
+                  <span className="flex min-w-0 items-center gap-1.5 truncate">
+                    <ListFilter
+                      className={cn(
+                        "size-3.5 shrink-0",
+                        filter !== "all"
+                          ? "text-primary"
+                          : "text-muted-foreground"
+                      )}
+                    />
+                    <span className="shrink-0 text-muted-foreground">
+                      {t("statusFilterLabel")}:
+                    </span>
+                    <SelectValue className="truncate font-medium">
+                      {activeFilter?.label ?? t("filterAll")}
+                    </SelectValue>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>{t("statusFilterTooltip")}</TooltipContent>
+              </Tooltip>
+              <SelectContent align="start" alignItemWithTrigger={false}>
+                <SelectGroup>
+                  <SelectLabel>{t("statusFilterLabel")}</SelectLabel>
+                  {FILTER_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+
+            {hasAnyContactFilterOption && (
+              <Popover>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <PopoverTrigger
+                        render={
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            aria-label={
+                              onlyTagsAvailable ? t("tags") : t("filters")
+                            }
+                            className={cn(
+                              "shrink-0 px-2 text-xs",
+                              activeContactFilterCount > 0 &&
+                                "border-primary/40 text-foreground"
+                            )}
+                          />
+                        }
+                      />
+                    }
+                  >
+                    {onlyTagsAvailable ? (
+                      <TagIcon
+                        className={cn(
+                          "size-3.5",
+                          activeContactFilterCount > 0
+                            ? "text-primary"
+                            : "text-muted-foreground"
+                        )}
+                      />
+                    ) : (
+                      <SlidersHorizontal
+                        className={cn(
+                          "size-3.5",
+                          activeContactFilterCount > 0
+                            ? "text-primary"
+                            : "text-muted-foreground"
+                        )}
+                      />
+                    )}
+                    <span>{onlyTagsAvailable ? t("tags") : t("filters")}</span>
+                    {activeContactFilterCount > 0 && (
+                      <Badge className="h-4 min-w-4 px-1 text-[10px] font-semibold">
+                        {activeContactFilterCount}
+                      </Badge>
+                    )}
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {onlyTagsAvailable ? t("tagsTooltip") : t("filtersTooltip")}
+                  </TooltipContent>
+                </Tooltip>
+
+                <PopoverContent align="end" className="w-64 gap-0 p-0">
+                  <div className="flex items-center justify-between border-b border-border px-3 py-2">
+                    <span className="text-xs font-medium text-popover-foreground">
+                      {onlyTagsAvailable ? t("tags") : t("filters")}
+                    </span>
+                    {hasContactFilters && (
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        onClick={clearContactFilters}
+                        className="h-5 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
+                      >
+                        {t("clearAll")}
+                      </Button>
+                    )}
+                  </div>
+
+                  {tags.length > 0 && (
+                    <div className="p-2">
+                      {!onlyTagsAvailable && (
+                        <div className="mb-1.5 flex items-center gap-1.5 px-1 text-[11px] font-medium text-muted-foreground">
+                          <TagIcon className="size-3" />
+                          <span>{t("tags")}</span>
+                        </div>
+                      )}
+                      <div className="max-h-48 space-y-0.5 overflow-y-auto">
+                        {tags.map((tag) => (
+                          <label
+                            key={tag.id}
+                            className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm text-popover-foreground hover:bg-muted/60"
+                          >
+                            <Checkbox
+                              checked={selectedTagIds.includes(tag.id)}
+                              onCheckedChange={() => toggleTag(tag.id)}
+                              aria-label={tag.name}
+                            />
+                            <span
+                              className="size-2 shrink-0 rounded-full"
+                              style={{ backgroundColor: tag.color }}
+                            />
+                            <span className="truncate">{tag.name}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {tags.length > 0 && companies.length > 0 && <Separator />}
+
+                  {companies.length > 0 && (
+                    <div className="space-y-1.5 p-2.5">
+                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                        <Building2 className="size-3" />
+                        <span>{t("company")}</span>
+                      </div>
+                      <Select
+                        value={selectedCompany ?? ALL_COMPANIES_VALUE}
+                        onValueChange={(value) =>
+                          setSelectedCompany(
+                            !value || value === ALL_COMPANIES_VALUE
+                              ? null
+                              : value
+                          )
+                        }
+                      >
+                        <SelectTrigger
+                          size="sm"
+                          aria-label={t("company")}
+                          className="w-full text-xs"
+                        >
+                          <SelectValue className="truncate">
+                            {selectedCompany ?? t("allCompanies")}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent
+                          align="start"
+                          alignItemWithTrigger={false}
+                        >
+                          <SelectItem value={ALL_COMPANIES_VALUE}>
+                            {t("allCompanies")}
+                          </SelectItem>
+                          {companies.map((co) => (
+                            <SelectItem key={co} value={co}>
+                              {co}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                </PopoverContent>
+              </Popover>
+            )}
+          </div>
+
+          {hasContactFilters && (
+            <div className="flex flex-wrap items-center gap-1">
+              {selectedTagIds.map((id) => {
+                const tag = tagsById.get(id);
+                const tagName = tag?.name ?? t("tags");
+                return (
+                  <Badge
+                    key={id}
+                    variant="secondary"
+                    className="gap-1 pr-1 text-[11px] font-normal"
+                  >
+                    <span
+                      className="size-1.5 shrink-0 rounded-full"
+                      style={{
+                        backgroundColor:
+                          tag?.color ?? "var(--muted-foreground)",
+                      }}
+                    />
+                    <span className="max-w-24 truncate">{tagName}</span>
+                    <button
+                      type="button"
+                      onClick={() => toggleTag(id)}
+                      aria-label={t("removeTagFilter", { name: tagName })}
+                      className="rounded-full p-0.5 text-muted-foreground hover:bg-muted-foreground/20 hover:text-foreground"
+                    >
+                      <X className="size-2.5" />
+                    </button>
+                  </Badge>
+                );
+              })}
+              {selectedCompany && (
+                <Badge
+                  variant="secondary"
+                  className="gap-1 pr-1 text-[11px] font-normal"
+                >
+                  <Building2 className="size-2.5 shrink-0 text-muted-foreground" />
+                  <span className="max-w-24 truncate">{selectedCompany}</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCompany(null)}
+                    aria-label={t("removeCompanyFilter")}
+                    className="rounded-full p-0.5 text-muted-foreground hover:bg-muted-foreground/20 hover:text-foreground"
+                  >
+                    <X className="size-2.5" />
+                  </button>
+                </Badge>
+              )}
+              <Button
+                variant="ghost"
+                size="xs"
+                onClick={clearContactFilters}
+                className="h-5 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
+              >
+                {t("clearAll")}
+              </Button>
+            </div>
+          )}
+        </div>
+      </TooltipProvider>
 
       {/* Conversation Items.
           `min-h-0` is load-bearing: a flex child defaults to

@@ -377,7 +377,19 @@
       "kindGroups": "Groups",
       "pin": "Pin to top",
       "unpin": "Unpin",
-      "pinFailed": "Could not pin the conversation"
+      "pinFailed": "Could not pin the conversation",
+      "clearSearch": "Clear search",
+      "statusFilterLabel": "Status",
+      "statusFilterTooltip": "Filter conversations by status",
+      "kindFilterLabel": "Conversation type",
+      "kindAllTooltip": "Show direct chats and groups",
+      "kindDirectTooltip": "Show direct chats only",
+      "kindGroupsTooltip": "Show groups only",
+      "filters": "Filters",
+      "filtersTooltip": "Filter by tags and company",
+      "tagsTooltip": "Filter by contact tags",
+      "removeTagFilter": "Remove {name} filter",
+      "removeCompanyFilter": "Remove company filter"
     },
     "messageThread": {
       "backToConversations": "Back to conversations",

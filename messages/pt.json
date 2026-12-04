@@ -377,7 +377,19 @@
       "kindGroups": "Grupos",
       "pin": "Fixar no topo",
       "unpin": "Desafixar",
-      "pinFailed": "Não foi possível fixar a conversa"
+      "pinFailed": "Não foi possível fixar a conversa",
+      "clearSearch": "Limpar busca",
+      "statusFilterLabel": "Status",
+      "statusFilterTooltip": "Filtrar conversas por status ou atendimento",
+      "kindFilterLabel": "Tipo de conversa",
+      "kindAllTooltip": "Mostrar conversas individuais e grupos",
+      "kindDirectTooltip": "Mostrar apenas conversas individuais",
+      "kindGroupsTooltip": "Mostrar apenas grupos",
+      "filters": "Filtros",
+      "filtersTooltip": "Filtrar por tags e empresa",
+      "tagsTooltip": "Filtrar por tags do contato",
+      "removeTagFilter": "Remover filtro {name}",
+      "removeCompanyFilter": "Remover filtro de empresa"
     },
     "messageThread": {
       "backToConversations": "Voltar às conversas",

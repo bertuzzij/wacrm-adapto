@@ -377,7 +377,19 @@
       "kindGroups": "그룹",
       "pin": "상단에 고정",
       "unpin": "고정 해제",
-      "pinFailed": "대화를 고정하지 못했습니다"
+      "pinFailed": "대화를 고정하지 못했습니다",
+      "clearSearch": "검색 지우기",
+      "statusFilterLabel": "상태",
+      "statusFilterTooltip": "상태별 대화 필터",
+      "kindFilterLabel": "대화 유형",
+      "kindAllTooltip": "개인 대화 및 그룹 모두 보기",
+      "kindDirectTooltip": "개인 대화만 보기",
+      "kindGroupsTooltip": "그룹만 보기",
+      "filters": "필터",
+      "filtersTooltip": "태그 및 회사별 필터",
+      "tagsTooltip": "연락처 태그별 필터",
+      "removeTagFilter": "{name} 필터 제거",
+      "removeCompanyFilter": "회사 필터 제거"
     },
     "messageThread": {
       "backToConversations": "대화 목록으로 돌아가기",
