@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   computeDealProductsTotal,
   computeLineTotal,
+  computePendingWinDeals,
   computeWonRevenueThisMonth,
   formatProductChipsSummary,
 } from './rules';
@@ -69,6 +70,27 @@ describe('computeWonRevenueThisMonth', () => {
     expect(computeWonRevenueThisMonth(deals, ref)).toEqual({
       count: 2,
       totalValue: 2000.5,
+    });
+  });
+});
+
+describe('computePendingWinDeals', () => {
+  it('counts and sums only open deals with products or positive value', () => {
+    const deals = [
+      {
+        status: 'open' as const,
+        value: 50,
+        products: [{ id: '1', product_name: 'Teste', quantity: 1, unit_price: 50 }],
+      },
+      { status: 'open' as const, value: 120, products: [] },
+      { status: 'open' as const, value: 0, products: [] },
+      { status: 'won' as const, value: 50, products: [] },
+      { status: 'lost' as const, value: 80, products: [] },
+    ];
+
+    expect(computePendingWinDeals(deals)).toEqual({
+      count: 2,
+      totalValue: 170,
     });
   });
 });

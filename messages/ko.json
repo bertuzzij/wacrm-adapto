@@ -1034,7 +1034,9 @@
       "lostThisMonth": "이번 달 실패",
       "lostThisMonthTooltip": "이번 달 1일 이후 실패로 표시된 딜입니다.",
       "howCalculated": "{label} 계산 방법",
-      "wonCountSub": "{count}건"
+      "wonCountSub": "{count}건",
+      "pendingWin": "성사 대기",
+      "pendingWinTooltip": "상품이 연결되었거나 금액이 입력된 진행 중 거래 중 아직 성사 처리되지 않은 건입니다."
     },
     "autoIntake": {
       "title": "메시지 자동 유입",

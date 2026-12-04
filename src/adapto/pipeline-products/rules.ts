@@ -78,3 +78,28 @@ export function computeWonRevenueThisMonth(
     totalValue: Math.round(total * 100) / 100,
   };
 }
+
+/**
+ * Computes count and total value of open deals that already have linked
+ * products or a positive value, awaiting conversion ("Aguardando ganho").
+ */
+export function computePendingWinDeals(
+  deals: readonly Pick<Deal, 'status' | 'value' | 'products'>[],
+): { count: number; totalValue: number } {
+  let count = 0;
+  let total = 0;
+
+  for (const deal of deals) {
+    if (deal.status === 'won' || deal.status === 'lost') continue;
+    const val = Number(deal.value || 0);
+    const hasProducts = (deal.products?.length ?? 0) > 0;
+    if (!hasProducts && val <= 0) continue;
+    count += 1;
+    total += val;
+  }
+
+  return {
+    count,
+    totalValue: Math.round(total * 100) / 100,
+  };
+}

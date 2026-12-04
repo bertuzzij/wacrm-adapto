@@ -1034,7 +1034,9 @@
       "lostThisMonth": "Lost This Month",
       "lostThisMonthTooltip": "Deals marked as Lost since the first day of the current month.",
       "howCalculated": "How {label} is calculated",
-      "wonCountSub": "{count} deal(s)"
+      "wonCountSub": "{count} deal(s)",
+      "pendingWin": "Awaiting win",
+      "pendingWinTooltip": "Open deals with linked products or a positive value that are not yet marked Won."
     },
     "autoIntake": {
       "title": "Automatic message intake",

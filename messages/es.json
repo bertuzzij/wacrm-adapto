@@ -1034,7 +1034,9 @@
       "lostThisMonth": "Perdidos este mes",
       "lostThisMonthTooltip": "Negocios marcados como perdidos desde el primer día del mes actual.",
       "howCalculated": "Cómo se calcula {label}",
-      "wonCountSub": "{count} negocio(s)"
+      "wonCountSub": "{count} negocio(s)",
+      "pendingWin": "Pendiente de cierre",
+      "pendingWinTooltip": "Negocios abiertos con productos vinculados o valor informado que aún no fueron marcados como Ganados."
     },
     "autoIntake": {
       "title": "Entrada automática de mensajes",

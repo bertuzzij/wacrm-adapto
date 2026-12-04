@@ -10,6 +10,7 @@ import {
   Trophy,
   XCircle,
   Info,
+  Clock,
 } from "lucide-react";
 import {
   Tooltip,
@@ -20,7 +21,10 @@ import {
 import { useAuth } from "@/hooks/use-auth";
 import { formatCurrency } from "@/lib/currency";
 import { useTranslations } from "next-intl";
-import { computeWonRevenueThisMonth } from "@/adapto/pipeline-products/rules";
+import {
+  computePendingWinDeals,
+  computeWonRevenueThisMonth,
+} from "@/adapto/pipeline-products/rules";
 
 interface PipelineAnalyticsProps {
   stages: PipelineStage[];
@@ -78,6 +82,7 @@ export function PipelineAnalytics({ stages, deals }: PipelineAnalyticsProps) {
       return ts ? new Date(ts) >= monthStart : false;
     };
     const wonStats = computeWonRevenueThisMonth(deals, now);
+    const pendingWinStats = computePendingWinDeals(deals);
     const wonThisMonth = wonStats.count;
     const wonRevenueThisMonth = wonStats.totalValue;
     const lostThisMonth = deals.filter(
@@ -89,6 +94,8 @@ export function PipelineAnalytics({ stages, deals }: PipelineAnalyticsProps) {
       totalValue,
       avgValue,
       weightedValue,
+      pendingWinCount: pendingWinStats.count,
+      pendingWinValue: pendingWinStats.totalValue,
       wonThisMonth,
       wonRevenueThisMonth,
       lostThisMonth,
@@ -97,7 +104,7 @@ export function PipelineAnalytics({ stages, deals }: PipelineAnalyticsProps) {
 
   return (
     <TooltipProvider>
-      <div className="grid grid-cols-2 gap-3 rounded-xl border border-border bg-card/60 p-4 sm:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-border bg-card/60 p-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
         <Metric
           icon={<BarChart3 className="h-4 w-4 text-muted-foreground" />}
           label={t("totalDeals")}
@@ -124,6 +131,14 @@ export function PipelineAnalytics({ stages, deals }: PipelineAnalyticsProps) {
           label={t("weightedValue")}
           value={formatCurrency(stats.weightedValue, defaultCurrency)}
           tooltip={t("weightedValueTooltip")}
+          t={t}
+        />
+        <Metric
+          icon={<Clock className="h-4 w-4 text-amber-400" />}
+          label={t("pendingWin")}
+          value={formatCurrency(stats.pendingWinValue, defaultCurrency)}
+          subValue={t("wonCountSub", { count: stats.pendingWinCount })}
+          tooltip={t("pendingWinTooltip")}
           t={t}
         />
         <Metric
