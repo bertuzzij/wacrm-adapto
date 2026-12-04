@@ -32,6 +32,11 @@ import { isWahaMediaId, isWahaMode } from '@/lib/whatsapp/waha'
 import { getCachedWhatsappConfigRows } from '@/adapto/webhook-perf/cache'
 import { findExistingContactWithConversation } from '@/adapto/webhook-perf/fast-lookup'
 import { logWebhookPerf } from '@/adapto/webhook-perf/perf-log'
+import { recordSystemError } from '@/adapto/system-errors/server'
+import {
+  advanceDealOnAgentReply,
+  ensureInboundDeal,
+} from '@/adapto/pipeline-intake/server'
 import type { ContentType } from '@/types'
 
 /**
@@ -302,10 +307,30 @@ export async function POST(request: Request) {
     Number.isFinite(rawWahaReceivedAt) && rawWahaReceivedAt > 0
       ? rawWahaReceivedAt
       : null
+  const syncReprocess = request.headers.get('x-adapto-sync-reprocess') === '1'
+  const backfill = request.headers.get('x-adapto-backfill') === '1'
+
+  if (syncReprocess) {
+    try {
+      await processWebhook(body, { wahaReceivedAtMs, syncReprocess: true, backfill })
+      return NextResponse.json({ status: 'processed' }, { status: 200 })
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Erro ao processar webhook.'
+      console.error('[webhook] sync reprocess failed:', msg)
+      return NextResponse.json(
+        {
+          status: 'processing_failed',
+          errorCode: 'webhook_processing_failed',
+          errorMessage: msg,
+        },
+        { status: 500 },
+      )
+    }
+  }
 
   after(async () => {
     try {
-      await processWebhook(body, wahaReceivedAtMs)
+      await processWebhook(body, { wahaReceivedAtMs, syncReprocess: false, backfill })
     } catch (error) {
       console.error('Error processing webhook:', error)
     }
@@ -341,10 +366,17 @@ function metaTimestampToIso(timestamp: string): string | null {
   return Number.isFinite(seconds) ? new Date(seconds * 1000).toISOString() : null
 }
 
+interface ProcessWebhookOptions {
+  wahaReceivedAtMs?: number | null
+  syncReprocess?: boolean
+  backfill?: boolean
+}
+
 async function processWebhook(
   body: { entry?: WhatsAppWebhookEntry[] },
-  wahaReceivedAtMs: number | null = null,
+  opts: ProcessWebhookOptions = {},
 ) {
+  const { wahaReceivedAtMs = null, syncReprocess = false, backfill = false } = opts
   if (!body.entry) return
 
   for (const entry of body.entry) {
@@ -446,7 +478,7 @@ async function processWebhook(
           // read before migration 039 lands would have it undefined,
           // and losing attachments is the failure mode worth avoiding.
           config.mirror_inbound_media !== false,
-          wahaReceivedAtMs,
+          { wahaReceivedAtMs, syncReprocess, backfill },
         )
       }
     }
@@ -634,8 +666,9 @@ async function processMessage(
   // Per-account opt-out for the inbound-media mirror (migration 039).
   // See parseMessageContent for what it turns off.
   mirrorMedia: boolean,
-  wahaReceivedAtMs: number | null = null,
+  opts: ProcessWebhookOptions = {},
 ) {
+  const { wahaReceivedAtMs = null, syncReprocess = false, backfill = false } = opts
   const webhookStartedAtMs = Date.now()
   const backgroundTasks: Promise<unknown>[] = []
 
@@ -900,6 +933,29 @@ async function processMessage(
   if (msgError) {
     console.error('Error inserting message:', msgError)
     if (backgroundTasks.length > 0) await Promise.allSettled(backgroundTasks)
+    if (syncReprocess) {
+      throw new Error(`Falha ao gravar mensagem no banco: ${msgError.message}`)
+    }
+    if (isWahaMode()) {
+      await recordSystemError(supabaseAdmin(), {
+        accountId,
+        source: 'whatsapp_webhook',
+        category: 'webhook_processing',
+        severity: 'error',
+        eventType: message.type,
+        senderRef: identity.phone || identity.waUserId || null,
+        senderName: identity.name ?? null,
+        messagePreview: contentText ?? `[${message.type}]`,
+        errorCode: 'message_insert_failed',
+        errorMessage: `Falha ao gravar mensagem recebida no banco: ${msgError.message}`,
+        diagnostics: {
+          messageId: message.id,
+          conversationId: conversation.id,
+          pgCode: (msgError as { code?: string }).code ?? null,
+        },
+        rawPayload: { message, contact },
+      })
+    }
     return
   }
 
@@ -1003,7 +1059,16 @@ async function processMessage(
     })()
   )
 
-  if (senderType === 'agent') {
+  if (senderType === 'agent' || backfill) {
+    if (senderType === 'agent' && !backfill) {
+      postInsertTasks.push(
+        advanceDealOnAgentReply(supabaseAdmin(), {
+          accountId,
+          contactId: contactRecord.id,
+          conversationId: conversation.id,
+        })
+      )
+    }
     await Promise.allSettled(postInsertTasks)
     logWebhookPerf({
       messageId: message.id,
@@ -1063,6 +1128,22 @@ async function processMessage(
       whatsapp_message_id: message.id,
       content_type: contentType,
       text: contentText,
+    })
+  )
+
+  // Pipeline auto-intake: ensures an open deal exists for inbound conversations
+  // when the account has an active auto-intake pipeline. Runs in parallel.
+  postInsertTasks.push(
+    ensureInboundDeal(supabaseAdmin(), {
+      accountId,
+      ownerUserId: configOwnerUserId,
+      contactId: contactRecord.id,
+      contactName: contactRecord.name,
+      contactWaUsername: contactRecord.wa_username,
+      contactPhone: contactRecord.phone,
+      conversationId: conversation.id,
+      conversationKind: identity.isGroup ? 'group' : 'direct',
+      isBackfill: backfill,
     })
   )
 

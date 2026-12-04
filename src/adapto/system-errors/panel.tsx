@@ -29,6 +29,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { retryNeedsConfirm } from '@/adapto/inbox/retry';
 import type {
   OutboundFailedMessageItem,
   SystemErrorRow,
@@ -60,6 +61,7 @@ export function SystemErrorsPanel() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [retryingOutboundId, setRetryingOutboundId] = useState<string | null>(null);
   const [retryingAll, setRetryingAll] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [inspectItem, setInspectItem] = useState<SystemErrorRow | null>(null);
@@ -160,6 +162,36 @@ export function SystemErrorsPanel() {
       toast.error(t('retryError'));
     } finally {
       setRetryingAll(false);
+    }
+  };
+
+  const handleRetryOutbound = async (item: OutboundFailedMessageItem) => {
+    if (
+      retryNeedsConfirm({ created_at: item.at }) &&
+      !window.confirm(t('outboundRetryConfirm'))
+    ) {
+      return;
+    }
+
+    setRetryingOutboundId(item.id);
+    try {
+      const res = await fetch(`/api/adapto/messages/${item.id}/retry`, {
+        method: 'POST',
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !json.ok) {
+        toast.error(json.error || t('outboundRetryFailed'));
+        return;
+      }
+      toast.success(t('outboundRetrySuccess'));
+      await load(true);
+    } catch {
+      toast.error(t('outboundRetryFailed'));
+    } finally {
+      setRetryingOutboundId(null);
     }
   };
 
@@ -550,37 +582,70 @@ export function SystemErrorsPanel() {
             <Card>
               <CardContent className="divide-y divide-border p-0">
                 {data.outboundFailed.map((m) => (
-                  <Link
+                  <div
                     key={m.id}
-                    href={`/inbox?c=${m.conversationId}`}
-                    className="block px-4 py-3 transition-colors hover:bg-muted/50"
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/30"
                   >
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="truncate text-sm font-medium text-foreground">
-                        {m.contactName || m.contactPhone || t('unknownContact')}
-                      </span>
-                      <time
-                        className="shrink-0 text-xs text-muted-foreground tabular-nums"
-                        dateTime={m.at}
-                      >
-                        {format.dateTime(new Date(m.at), {
-                          day: '2-digit',
-                          month: '2-digit',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </time>
-                    </div>
-                    <p className="mt-0.5 text-xs text-destructive">
-                      {m.errorTitle || t('unknownReason')}
-                      {m.errorCode ? ` (${m.errorCode})` : ''}
-                    </p>
-                    {m.preview ? (
-                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                        {m.preview}
+                    <Link
+                      href={`/inbox?c=${m.conversationId}`}
+                      className="min-w-0 flex-1"
+                    >
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="truncate text-sm font-medium text-foreground">
+                          {m.contactName || m.contactPhone || t('unknownContact')}
+                        </span>
+                        <time
+                          className="shrink-0 text-xs text-muted-foreground tabular-nums"
+                          dateTime={m.at}
+                        >
+                          {format.dateTime(new Date(m.at), {
+                            day: '2-digit',
+                            month: '2-digit',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </time>
+                      </div>
+                      <p className="mt-0.5 text-xs text-destructive">
+                        {m.errorTitle || t('unknownReason')}
+                        {m.errorCode ? ` (${m.errorCode})` : ''}
                       </p>
-                    ) : null}
-                  </Link>
+                      {m.preview ? (
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                          {m.preview}
+                        </p>
+                      ) : null}
+                    </Link>
+
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {m.canRetry ? (
+                        <Button
+                          size="sm"
+                          onClick={() => void handleRetryOutbound(m)}
+                          disabled={retryingOutboundId === m.id}
+                        >
+                          {retryingOutboundId === m.id ? (
+                            <Loader2
+                              className="mr-1.5 h-3.5 w-3.5 animate-spin"
+                              aria-hidden
+                            />
+                          ) : (
+                            <RotateCcw
+                              className="mr-1.5 h-3.5 w-3.5"
+                              aria-hidden
+                            />
+                          )}
+                          {t('outboundRetry')}
+                        </Button>
+                      ) : null}
+                      <Link
+                        href={`/inbox?c=${m.conversationId}`}
+                        className="inline-flex h-8 items-center rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                      >
+                        {t('openConversation')}
+                      </Link>
+                    </div>
+                  </div>
                 ))}
               </CardContent>
             </Card>

@@ -24,6 +24,12 @@ import {
   sortByPosition,
 } from "@/lib/pipelines/stage-sync";
 import {
+  PipelineIntakeSettings,
+  clearOtherAutoIntakePipelines,
+  pipelineIntakeDraftFrom,
+  type PipelineIntakeDraft,
+} from "@/adapto/pipeline-intake/pipeline-intake-settings";
+import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -79,6 +85,9 @@ export function PipelineSettings({
 
   const [name, setName] = useState(pipeline.name);
   const [localStages, setLocalStages] = useState<PipelineStage[]>(stages);
+  const [intakeDraft, setIntakeDraft] = useState<PipelineIntakeDraft>(() =>
+    pipelineIntakeDraftFrom(pipeline),
+  );
   const [newStageName, setNewStageName] = useState("");
   const [newStageColor, setNewStageColor] = useState(STAGE_COLORS[0]);
   const [saving, setSaving] = useState(false);
@@ -101,6 +110,7 @@ export function PipelineSettings({
     wasOpen.current = true;
     setName(pipeline.name);
     setLocalStages(sortByPosition(stages));
+    setIntakeDraft(pipelineIntakeDraftFrom(pipeline));
     setShowDeleteConfirm(false);
   }, [open, pipeline, stages]);
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -137,10 +147,29 @@ export function PipelineSettings({
     // latency-scaled linearly with stage count.
     const stageRows = buildStageUpdateRows(localStages, existingIds);
 
+    if (intakeDraft.auto_intake_enabled) {
+      const clearRes = await clearOtherAutoIntakePipelines(
+        supabase,
+        pipeline.id,
+        pipeline.account_id,
+      );
+      if (clearRes.error) {
+        setSaving(false);
+        toast.error(t("toastFailedSave"));
+        return;
+      }
+    }
+
     const [renameRes, stagesRes] = await Promise.all([
       supabase
         .from("pipelines")
-        .update({ name: name.trim() })
+        .update({
+          name: name.trim(),
+          auto_intake_enabled: intakeDraft.auto_intake_enabled,
+          auto_intake_stage_id: intakeDraft.auto_intake_stage_id,
+          auto_advance_on_reply_stage_id: intakeDraft.auto_advance_on_reply_stage_id,
+          auto_intake_ignore_groups: intakeDraft.auto_intake_ignore_groups,
+        })
         .eq("id", pipeline.id),
       supabase.from("pipeline_stages").upsert(stageRows, { onConflict: "id" }),
     ]);
@@ -345,6 +374,12 @@ export function PipelineSettings({
                   </Button>
                 </div>
               </div>
+
+              <PipelineIntakeSettings
+                draft={intakeDraft}
+                onChange={setIntakeDraft}
+                stages={localStages}
+              />
 
               <Button
                 variant="outline"

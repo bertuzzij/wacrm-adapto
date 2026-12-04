@@ -812,3 +812,76 @@ export async function wahaListChats(
   return Array.isArray(data) ? data : []
 }
 
+export interface WahaChatMessage {
+  id?: string
+  timestamp?: number
+  from?: string
+  to?: string
+  fromMe?: boolean
+  body?: string
+  hasMedia?: boolean
+  media?: {
+    url?: string | null
+    mimetype?: string | null
+    filename?: string | null
+  } | null
+  replyTo?: { id?: string } | null
+  location?: {
+    latitude?: number
+    longitude?: number
+    name?: string
+    address?: string
+  } | null
+  _data?: Record<string, unknown>
+  [key: string]: unknown
+}
+
+/**
+ * Busca as mensagens mais recentes de um chat diretamente no WAHA.
+ *
+ * Usado pela ação "Reprocessar do WhatsApp" para recuperar mensagens que
+ * chegaram no celular mas nunca bateram no webhook (queda do túnel,
+ * reinício de container ou oscilação do WAHA).
+ */
+export async function wahaListChatMessages(
+  chatId: string,
+  limit = 30,
+  opts: { timeoutMs?: number } = {},
+): Promise<WahaChatMessage[]> {
+  const safeLimit = Math.min(Math.max(Math.trunc(limit) || 30, 1), 50)
+  const timeoutMs = opts.timeoutMs ?? 15_000
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+
+  try {
+    const response = await fetch(
+      `${wahaBaseUrl()}/api/${encodeURIComponent(wahaSession())}/chats/${encodeURIComponent(chatId)}/messages?limit=${safeLimit}&downloadMedia=true`,
+      {
+        method: 'GET',
+        headers: wahaHeaders(false),
+        signal: controller.signal,
+        cache: 'no-store',
+      },
+    )
+
+    if (!response.ok) {
+      let detail = ''
+      try {
+        detail = (await response.text()).slice(0, 300)
+      } catch {
+        // ignore
+      }
+      throw new WahaApiError(
+        `WAHA error ${response.status}${detail ? `: ${detail}` : ''}`,
+        response.status,
+      )
+    }
+
+    const text = await response.text()
+    const data = text ? JSON.parse(text) : []
+    return Array.isArray(data) ? (data as WahaChatMessage[]) : []
+  } finally {
+    clearTimeout(timer)
+  }
+}
+

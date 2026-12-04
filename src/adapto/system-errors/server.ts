@@ -7,6 +7,7 @@
 // ============================================================
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { canRetry } from '@/adapto/inbox/retry';
 
 export type SystemErrorStatus = 'open' | 'resolved' | 'dismissed';
 export type SystemErrorSeverity = 'error' | 'warning';
@@ -225,6 +226,8 @@ export interface OutboundFailedMessageItem {
   conversationId: string;
   contactName: string | null;
   contactPhone: string | null;
+  contentType: string;
+  canRetry: boolean;
   preview: string | null;
   errorCode: string | null;
   errorTitle: string | null;
@@ -309,7 +312,7 @@ export async function listOutboundFailedMessages(
   const { data, error } = await db
     .from('messages')
     .select(
-      'id, conversation_id, content_text, content_type, failure_code, failure_title, created_at, conversations!inner(account_id, contacts(name, phone))',
+      'id, conversation_id, content_text, content_type, media_url, template_name, failure_code, failure_title, created_at, conversations!inner(account_id, contacts(name, phone))',
     )
     .eq('conversations.account_id', accountId)
     .eq('status', 'failed')
@@ -328,11 +331,25 @@ export async function listOutboundFailedMessages(
         : conv.contacts
       : null;
 
+    const contentType = String(row.content_type ?? 'text');
+    const retryable =
+      canRetry({
+        status: 'failed',
+        content_type: contentType as never,
+        content_text: (row.content_text as string | null) ?? undefined,
+        media_url: (row.media_url as string | null) ?? undefined,
+      }) ||
+      (contentType === 'template' &&
+        typeof row.template_name === 'string' &&
+        row.template_name.trim().length > 0);
+
     return {
       id: row.id as string,
       conversationId: row.conversation_id as string,
       contactName: (contact?.name as string | null) ?? null,
       contactPhone: (contact?.phone as string | null) ?? null,
+      contentType,
+      canRetry: retryable,
       preview:
         (row.content_text as string | null)?.slice(0, 140) ||
         (row.content_type ? `[${row.content_type}]` : null),

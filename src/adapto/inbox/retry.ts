@@ -1,46 +1,66 @@
 // ============================================================
-// Reenvio de uma mensagem que falhou.
+// Reenvio de uma mensagem que falhou (texto ou mídia).
 //
-// O problema real: uma mensagem que não sai fica só no estado local do
-// React, com status 'failed'. Ao recarregar a página ela DESAPARECE — o
-// atendente perde o texto que escreveu e não tem como tentar de novo.
-//
-// A correção não é guardar a mensagem falhada no banco: ela nunca chegou ao
-// WhatsApp, e gravá-la criaria uma linha que não corresponde a nada do outro
-// lado (e quebraria contadores de conversa). O que se guarda é o suficiente
-// para reenviar: o texto e, quando houver, a mensagem citada.
+// O problema real: uma mensagem que não sai fica com status 'failed'.
+// Para texto, basta guardar o texto e a citação. Para mídia (imagem,
+// vídeo, áudio, documento), o arquivo já foi enviado ao bucket `chat-media`,
+// então basta preservar `media_url` + legenda para reenviar sem obrigar o
+// atendente a anexar o arquivo de novo.
 //
 // Este módulo é puro para poder testar a decisão sem rede:
 //
 //   - mensagem que falhou pode ser reenviada; qualquer outro status não;
-//   - o reenvio usa a MESMA idempotência do envio normal (o índice único de
-//     conversation_id + message_id no servidor), então clicar duas vezes
-//     não manda duas mensagens ao cliente;
-//   - o texto vazio não é reenviável — não há o que mandar.
+//   - texto vazio não é reenviável;
+//   - mídia só é reenviável quando `media_url` aponta para um arquivo válido
+//     no Storage (não vazio e não proxy de entrada `/api/whatsapp/media/...`).
 // ============================================================
 
 import type { Message } from '@/types';
 
+export type RetryableMediaKind = 'image' | 'video' | 'audio' | 'document';
+export type RetryableKind = 'text' | RetryableMediaKind;
+
+const RETRYABLE_MEDIA_KINDS = new Set<string>(['image', 'video', 'audio', 'document']);
+
 /** O mínimo para reenviar, guardado quando o envio falha. */
 export interface FailedDraft {
-  /** `message.id` da bolha otimista que falhou. */
+  /** `message.id` da bolha que falhou (pode ser temporária ou persistida no banco). */
   tempId: string;
-  /** Texto original, exatamente como foi digitado. */
+  /** Tipo do conteúdo a reenviar. */
+  kind: RetryableKind;
+  /** Texto original ou legenda/nome do arquivo. */
   text: string;
+  /** URL pública no Storage quando `kind` é mídia. */
+  mediaUrl?: string;
   /** Mensagem citada, quando era uma resposta. */
   replyToId?: string;
 }
 
+function isUsableOutboundMediaUrl(url: string | null | undefined): boolean {
+  if (typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('/api/whatsapp/media/')) return false;
+  return true;
+}
+
 /** Uma mensagem nesta bolha pode ser reenviada? */
-export function canRetry(message: Pick<Message, 'status' | 'content_type' | 'content_text'>): boolean {
+export function canRetry(
+  message: Pick<Message, 'status' | 'content_type' | 'content_text'> & {
+    media_url?: string | null;
+  },
+): boolean {
   if (message.status !== 'failed') return false;
 
-  // Mídia e template não são reenviáveis por aqui: o arquivo já foi enviado
-  // ao Storage e o caminho de reenvio exigiria reconstruir aquele payload.
-  // Reenviar o texto de uma bolha de mídia mandaria uma mensagem vazia.
-  if (message.content_type !== 'text') return false;
+  if (message.content_type === 'text') {
+    return typeof message.content_text === 'string' && message.content_text.trim().length > 0;
+  }
 
-  return typeof message.content_text === 'string' && message.content_text.trim().length > 0;
+  if (RETRYABLE_MEDIA_KINDS.has(message.content_type)) {
+    return isUsableOutboundMediaUrl(message.media_url);
+  }
+
+  return false;
 }
 
 /**
@@ -51,9 +71,21 @@ export function canRetry(message: Pick<Message, 'status' | 'content_type' | 'con
  */
 export function failedDraftFrom(message: Message): FailedDraft | null {
   if (!canRetry(message)) return null;
+
+  if (message.content_type === 'text') {
+    return {
+      tempId: message.id,
+      kind: 'text',
+      text: message.content_text ?? '',
+      replyToId: message.reply_to_message_id ?? undefined,
+    };
+  }
+
   return {
     tempId: message.id,
+    kind: message.content_type as RetryableMediaKind,
     text: message.content_text ?? '',
+    mediaUrl: message.media_url?.trim() || undefined,
     replyToId: message.reply_to_message_id ?? undefined,
   };
 }

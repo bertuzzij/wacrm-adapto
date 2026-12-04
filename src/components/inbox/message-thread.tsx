@@ -25,6 +25,7 @@ import {
   Clock,
   ArrowLeft,
   RefreshCw,
+  RotateCcw,
   PanelRightOpen,
   PanelRightClose,
 } from "lucide-react";
@@ -45,10 +46,8 @@ import { MediaLightbox } from "./media-lightbox";
 import { collectMediaGallery } from "@/lib/media/gallery";
 import {
   MessageComposer,
-  CHAT_MEDIA_BUCKET,
   type SendMediaPayload,
 } from "./message-composer";
-import { deleteAccountMedia } from "@/lib/storage/upload-media";
 import { TemplatePicker } from "./template-picker";
 import { AiThreadBanner } from "./ai-thread-banner";
 import { buildReplyPreview } from "./reply-quote";
@@ -279,6 +278,7 @@ export function MessageThread({
   // parent's resyncToken); the 700ms spin is just feedback so the click
   // doesn't feel like a no-op. Cleared via the timer ref on unmount.
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isResyncing, setIsResyncing] = useState(false);
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     return () => {
@@ -296,6 +296,43 @@ export function MessageThread({
       refreshTimerRef.current = null;
     }, 700);
   }, [isRefreshing, onRefresh]);
+  // Busca as últimas mensagens da conversa direto no WAHA e reprocessa apenas
+  // as ausentes no CRM (útil quando uma mensagem chegou no celular mas não
+  // apareceu no CRM por queda do túnel ou erro transitório).
+  const handleResyncFromWhatsApp = useCallback(async () => {
+    if (isResyncing || !conversation) return;
+    setIsResyncing(true);
+    try {
+      const res = await fetch(`/api/adapto/conversations/${conversation.id}/resync`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ limit: 30 }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        recovered?: number;
+        failed?: number;
+        error?: string;
+      };
+      if (!res.ok) {
+        toast.error(json.error || t("resyncFailed"));
+        return;
+      }
+      const recovered = json.recovered ?? 0;
+      const failed = json.failed ?? 0;
+      if (recovered > 0) {
+        toast.success(t("resyncRecovered", { count: recovered }));
+        onRefresh?.();
+      } else if (failed > 0) {
+        toast.error(t("resyncPartialFailed", { count: failed }));
+      } else {
+        toast.success(t("resyncUpToDate"));
+      }
+    } catch {
+      toast.error(t("resyncFailed"));
+    } finally {
+      setIsResyncing(false);
+    }
+  }, [conversation, isResyncing, onRefresh, t]);
   const [replyTo, setReplyTo] = useState<ReplyDraft | null>(null);
   const [editingMessage, setEditingMessage] = useState<{
     id: string;
@@ -718,29 +755,6 @@ export function MessageThread({
     [conversation, onNewMessage, onUpdateMessage, t]
   );
 
-  // Reenvio de mensagem que falhou.
-  //
-  // Sem isto, a bolha com erro vive só no estado do React: recarregar a
-  // página apaga o texto e o atendente perde o que escreveu, sem como tentar
-  // de novo.
-  //
-  // Depois de um minuto pede confirmação: a mensagem pode ter chegado e
-  // apenas não ter tido o status atualizado — reenviar duplicaria do lado do
-  // cliente, e não há como apagar.
-  const handleRetry = useCallback(
-    (message: Message) => {
-      const draft = failedDraftFrom(message);
-      if (!draft) return;
-
-      if (retryNeedsConfirm(message) && !window.confirm(t("retryConfirm"))) {
-        return;
-      }
-
-      void handleSend(draft.text, draft.replyToId);
-    },
-    [handleSend, t]
-  );
-
   const handleSendMedia = useCallback(
     async (payload: SendMediaPayload) => {
       if (!conversation) return;
@@ -826,12 +840,68 @@ export function MessageThread({
       const reason = lastReason ?? t("networkError");
       console.error("Failed to send media:", reason);
       toast.error(t("sendFailed", { reason }));
+      // Mantém o arquivo no Storage para que o botão "Reenviar" na bolha
+      // falhada consiga tentar novamente sem o atendente anexar de novo.
       onUpdateMessage(tempId, { status: "failed" });
-      // The upload never reached the recipient — GC the orphaned
-      // object rather than leaving it in the public bucket forever.
-      void deleteAccountMedia(CHAT_MEDIA_BUCKET, payload.path).catch(() => {});
     },
     [conversation, onNewMessage, onUpdateMessage, t],
+  );
+
+  // Reenvio de mensagem que falhou (texto ou mídia).
+  //
+  // - Mensagem persistida no banco (`!isTempMessage(id)`): chama
+  //   `POST /api/adapto/messages/[id]/retry`, que reenvia e remove a bolha
+  //   falhada antiga.
+  // - Mensagem otimista local (`isTempMessage(id)`): reenvia texto ou mídia
+  //   reutilizando a URL já subida no Storage.
+  const handleRetry = useCallback(
+    async (message: Message) => {
+      const draft = failedDraftFrom(message);
+      if (!draft) return;
+
+      if (retryNeedsConfirm(message) && !window.confirm(t("retryConfirm"))) {
+        return;
+      }
+
+      if (!isTempMessage(message)) {
+        onUpdateMessage(message.id, { status: "sending" });
+        try {
+          const res = await fetch(`/api/adapto/messages/${message.id}/retry`, {
+            method: "POST",
+          });
+          const data = (await res.json().catch(() => ({}))) as {
+            ok?: boolean;
+            error?: string;
+          };
+          if (!res.ok || !data.ok) {
+            onUpdateMessage(message.id, { status: "failed" });
+            toast.error(t("sendFailed", { reason: data.error || `HTTP ${res.status}` }));
+            return;
+          }
+          onRefresh?.();
+        } catch (err) {
+          onUpdateMessage(message.id, { status: "failed" });
+          const reason = err instanceof Error ? err.message : t("networkError");
+          toast.error(t("sendFailed", { reason }));
+        }
+        return;
+      }
+
+      if (draft.kind !== "text" && draft.mediaUrl) {
+        void handleSendMedia({
+          kind: draft.kind,
+          mediaUrl: draft.mediaUrl,
+          path: "",
+          caption: draft.text || undefined,
+          filename: draft.kind === "document" ? draft.text || undefined : undefined,
+          replyToId: draft.replyToId,
+        });
+        return;
+      }
+
+      void handleSend(draft.text, draft.replyToId);
+    },
+    [handleSend, handleSendMedia, onRefresh, onUpdateMessage, t]
   );
 
   // Envio sequencial de múltiplas imagens com pequeno espaçamento entre
@@ -1306,6 +1376,22 @@ export function MessageThread({
               )}
             </button>
           )}
+
+          {/* Reprocessar mensagens ausentes direto do WhatsApp (WAHA). */}
+          <button
+            type="button"
+            onClick={() => void handleResyncFromWhatsApp()}
+            disabled={isResyncing}
+            aria-label={t("resyncFromWhatsApp")}
+            title={t("resyncFromWhatsApp")}
+            className={cn(
+              "inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60",
+            )}
+          >
+            <RotateCcw
+              className={cn("h-3.5 w-3.5", isResyncing && "animate-spin")}
+            />
+          </button>
 
           {/* Manual refresh — forces a refetch of the messages + the
               conversation list (the parent bumps its resyncToken). Useful

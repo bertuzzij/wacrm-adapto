@@ -417,7 +417,12 @@
       "documentFallback": "Document",
       "you": "You",
       "retryConfirm": "Resend this message? If it already reached the customer, they will get it twice.",
-      "scrollToBottom": "Scroll to bottom"
+      "scrollToBottom": "Scroll to bottom",
+      "resyncFromWhatsApp": "Reprocess messages from WhatsApp",
+      "resyncRecovered": "Synced: {count} message(s) recovered from WhatsApp.",
+      "resyncUpToDate": "Conversation up to date — no missing messages.",
+      "resyncPartialFailed": "Could not reprocess {count} message(s). Check the Error Center.",
+      "resyncFailed": "Could not reprocess messages from WhatsApp."
     },
     "sessionTimer": {
       "expired": "Expired",
@@ -581,7 +586,23 @@
       "noDeals": "No deals",
       "addNotePlaceholder": "Add a note...",
       "deleteConversation": "Delete conversation",
-      "deleteConversationHint": "Permanently removes the messages"
+      "deleteConversationHint": "Permanently removes the messages",
+      "dealPanel": {
+        "addToPipeline": "Add contact to pipeline",
+        "addShort": "Add",
+        "openPipelines": "Open pipelines",
+        "stageSelectLabel": "Deal stage",
+        "stageUpdated": "Stage updated",
+        "stageUpdateFailed": "Failed to update stage",
+        "statusUpdated": "Deal status updated",
+        "statusUpdateFailed": "Failed to update status",
+        "noStageAvailable": "Pipeline has no configured stages",
+        "created": "Deal added to pipeline",
+        "createFailed": "Failed to create deal",
+        "won": "Won",
+        "lost": "Lost",
+        "reopen": "Reopen"
+      }
     },
     "aiBanner": {
       "pausedTitle": "AI assistant is paused here",
@@ -897,7 +918,8 @@
         "proposalSent": "Proposal Sent",
         "negotiation": "Negotiation",
         "won": "Won"
-      }
+      },
+      "autoIntakeActiveBadge": "Auto-intake active"
     },
     "board": {
       "dropDealHere": "Drop a deal here",
@@ -990,6 +1012,18 @@
       "lostThisMonth": "Lost This Month",
       "lostThisMonthTooltip": "Deals marked as Lost since the first day of the current month.",
       "howCalculated": "How {label} is calculated"
+    },
+    "autoIntake": {
+      "title": "Automatic message intake",
+      "description": "Automatically creates an open deal when an incoming direct chat has no active deal.",
+      "initialStageLabel": "Initial stage for new messages",
+      "advanceOnReplyLabel": "Auto-move on agent reply",
+      "advanceDisabled": "Do not move automatically",
+      "advanceOnReplyHint": "When an agent replies, deals still sitting in the initial stage advance to this stage.",
+      "ignoreGroupsLabel": "Ignore WhatsApp groups",
+      "singleActiveNote": "Only one pipeline per account can auto-capture messages. Enabling here turns off any previous one.",
+      "openChat": "Open chat",
+      "unreadBadge": "{count} unread"
     }
   },
   "Broadcasts": {
@@ -3397,6 +3431,11 @@
     "emptyTitle": "No errors found",
     "emptyDesc": "Everything looks good for the selected filters.",
     "outboundEmptyTitle": "No failed outbound messages",
+    "outboundRetry": "Resend",
+    "outboundRetryConfirm": "Resend this message? If it already reached the customer, they will receive it again.",
+    "outboundRetrySuccess": "Message resent successfully!",
+    "outboundRetryFailed": "Could not resend the message.",
+    "openConversation": "Open conversation",
     "senderLabel": "Sender",
     "codeLabel": "Code",
     "retriesCount": "{count, plural, one {# retry} other {# retries}}",

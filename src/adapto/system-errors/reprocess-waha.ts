@@ -27,6 +27,7 @@ export async function reprocessWahaEvent(
         'Content-Type': 'application/json',
         'x-webhook-token': token,
         'x-adapto-reprocess-error-id': errorId,
+        'x-adapto-sync-reprocess': '1',
       },
       body: JSON.stringify(rawPayload),
     });

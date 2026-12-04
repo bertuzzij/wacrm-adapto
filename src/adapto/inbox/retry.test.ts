@@ -27,14 +27,27 @@ describe('canRetry', () => {
     expect(canRetry({ ...failed, status: 'sending' })).toBe(false);
   });
 
-  it('recusa mídia: o reenvio mandaria texto vazio', () => {
-    // O arquivo já está no Storage; reconstruir o payload de mídia é outro
-    // caminho, e mandar só o texto criaria uma mensagem sem o anexo.
+  it('recusa mídia sem media_url válido (evita enviar texto vazio ou proxy expirado)', () => {
     expect(canRetry({ ...failed, content_type: 'image' })).toBe(false);
-    expect(canRetry({ ...failed, content_type: 'document' })).toBe(false);
+    expect(canRetry({ ...failed, content_type: 'document', media_url: '' })).toBe(false);
+    expect(
+      canRetry({
+        ...failed,
+        content_type: 'image',
+        media_url: '/api/whatsapp/media/waha_123',
+      }),
+    ).toBe(false);
   });
 
-  it('recusa template', () => {
+  it('permite reenviar mídia quando possui URL pública no Storage', () => {
+    const storageUrl = 'https://cdn.example.com/storage/v1/object/public/chat-media/foto.jpg';
+    expect(canRetry({ ...failed, content_type: 'image', media_url: storageUrl })).toBe(true);
+    expect(canRetry({ ...failed, content_type: 'audio', media_url: storageUrl })).toBe(true);
+    expect(canRetry({ ...failed, content_type: 'video', media_url: storageUrl })).toBe(true);
+    expect(canRetry({ ...failed, content_type: 'document', media_url: storageUrl })).toBe(true);
+  });
+
+  it('recusa template na bolha otimista', () => {
     expect(canRetry({ ...failed, content_type: 'template' })).toBe(false);
   });
 
@@ -46,7 +59,7 @@ describe('canRetry', () => {
 });
 
 describe('failedDraftFrom', () => {
-  it('monta o rascunho com texto e citação', () => {
+  it('monta o rascunho de texto com citação', () => {
     const draft = failedDraftFrom({
       ...failed,
       reply_to_message_id: 'orig-1',
@@ -54,8 +67,28 @@ describe('failedDraftFrom', () => {
 
     expect(draft).toEqual({
       tempId: 'abc',
+      kind: 'text',
       text: 'Bom dia',
       replyToId: 'orig-1',
+    });
+  });
+
+  it('monta o rascunho de mídia preservando mediaUrl e legenda', () => {
+    const storageUrl = 'https://cdn.example.com/chat-media/doc.pdf';
+    const draft = failedDraftFrom({
+      ...failed,
+      content_type: 'document',
+      content_text: 'contrato.pdf',
+      media_url: storageUrl,
+      reply_to_message_id: 'orig-2',
+    } as never);
+
+    expect(draft).toEqual({
+      tempId: 'abc',
+      kind: 'document',
+      text: 'contrato.pdf',
+      mediaUrl: storageUrl,
+      replyToId: 'orig-2',
     });
   });
 
@@ -69,15 +102,11 @@ describe('retryNeedsConfirm', () => {
   const t0 = new Date(base.created_at).getTime();
 
   it('não pede confirmação dentro da janela', () => {
-    // Caso comum: falhou agora (timeout, rede). Uma confirmação a cada
-    // tentativa só atrapalharia.
     expect(retryNeedsConfirm(base, t0 + 5_000)).toBe(false);
     expect(retryNeedsConfirm(base, t0 + RETRY_CONFIRM_AFTER_MS - 1)).toBe(false);
   });
 
   it('pede confirmação depois da janela', () => {
-    // Pode ter chegado e o status ficado dessincronizado; mandar de novo
-    // duplicaria do lado do cliente, sem desfazer.
     expect(retryNeedsConfirm(base, t0 + RETRY_CONFIRM_AFTER_MS + 1)).toBe(true);
     expect(retryNeedsConfirm(base, t0 + 3_600_000)).toBe(true);
   });

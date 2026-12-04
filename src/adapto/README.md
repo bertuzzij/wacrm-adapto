@@ -28,7 +28,7 @@ estiver, ou o código deveria estar aqui, ou a lista está desatualizada.
 | --- | --- | --- |
 | `src/components/settings/settings-sections.ts` | `'waha'` e `'messaging-window'` na lista + entradas em `SECTION_META` + imports de ícone | registra as abas no rail |
 | `src/app/(dashboard)/settings/page.tsx` | dois `import` + duas entradas no mapa `panel` | monta os painéis |
-| `src/components/inbox/message-thread.tsx` | o `useMemo` da janela de 24h passou a delegar para `src/adapto/messaging-window/config.ts` e adiciona `handleSendMediaBatch` para envio sequencial de múltiplas imagens | a regra da Meta precisa ser opcional no modo WAHA; envio em lote preserva a ordem |
+| `src/components/inbox/message-thread.tsx` | o `useMemo` da janela de 24h delega para `src/adapto/messaging-window/config.ts`, adiciona `handleSendMediaBatch`, botão "Reprocessar do WhatsApp" (`/api/adapto/conversations/[id]/resync`) e reenvio de mídia/mensagens persistidas com falha (`/api/adapto/messages/[id]/retry`) | janela opcional no WAHA, lote ordenado, recuperação de mensagens perdidas e reenvio completo |
 | `src/components/inbox/message-composer.tsx` | `multiple` no input de imagem + delegação do preview multi-imagem para `src/adapto/inbox/multi-media/` + `<SpellcheckButton />` e `spellCheck={true}` | anexos múltiplos de imagem no estilo WhatsApp + corretor ortográfico/gramatical com IA |
 | `src/components/inbox/message-actions.tsx` | delega o gatilho/menu de ações para `src/adapto/inbox/message-menu/` | botão de ação visível no mobile e menu acessível com rótulos em desktop/mobile |
 | `src/components/inbox/conversation-list.tsx` | o chip "Janela fechando" some quando a janela está desligada | filtro que nunca enche parece defeito |
@@ -37,6 +37,8 @@ estiver, ou o código deveria estar aqui, ou a lista está desatualizada.
 | `src/components/inbox/message-media.tsx` | estabiliza `src` inicial em `<audio>` / `<video>` montados | impede reinício da reprodução quando o espelhamento assíncrono troca `media_url` em background |
 | `src/app/api/whatsapp/config/route.ts` | `invalidateWhatsappConfigCache()` em POST e DELETE | invalida o cache de 60s da config WhatsApp usada no caminho quente do webhook |
 | `src/components/layout/sidebar.tsx` | item `/errors` (admin/owner) + badge `useOpenErrorCount` | expõe a Central de Erros no painel com alerta de falhas em aberto |
+| `src/app/api/whatsapp/webhook/route.ts`, `src/lib/whatsapp/send-message.ts` | chama `ensureInboundDeal` em mensagens recebidas e `advanceDealOnAgentReply` em respostas do atendente | alimenta e avança o pipeline automaticamente sem duplicar cards |
+| `src/app/(dashboard)/pipelines/page.tsx`, `src/components/pipelines/pipeline-settings.tsx`, `src/components/pipelines/deal-card.tsx`, `src/components/pipelines/deal-form.tsx`, `src/components/inbox/contact-sidebar.tsx` | configura entrada/avanço no modal do pipeline, cards ativos com Realtime + prévia/não lidas/Abrir chat (`/inbox?c=...`) e seletor rápido de etapa na Inbox | delega UI e lógica para `src/adapto/pipeline-intake/` |
 | `Dockerfile` | `ARG`/`ENV` trocados de `NEXT_PUBLIC_VAPID_PUBLIC_KEY` para `NEXT_PUBLIC_ONESIGNAL_APP_ID` | `NEXT_PUBLIC_*` é inlinado em build time |
 | `docker-compose.yml` | mesmo build arg, idem | idem |
 | `.env.local.example` | bloco VAPID substituído pelo bloco OneSignal | documenta as variáveis novas sem valores reais |
@@ -71,6 +73,7 @@ e a chave `Inbox.sessionTimer.noWindow`.
 | `notifications/` | painel de Configurações → Notificações, som, alerta na aba |
 | `webhook-perf/` | deduplicação TTL de eventos WAHA, cache de `whatsapp_config`, rastreamento de prompt interativo, lookup combinado contato+conversa e telemetria `[waha-perf]` |
 | `realtime/` | barramento único de Supabase Realtime por aba (`RealtimeBusProvider`) com filtro `account_id` e cache de nome de contato |
+| `pipeline-intake/` | entrada automática de mensagens recebidas no pipeline (sem duplicar e ignorando grupos), avanço ao responder, Realtime no Kanban, cards ativos e seletor rápido de etapa na Inbox |
 
 ## Servidor e cliente
 

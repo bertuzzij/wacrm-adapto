@@ -665,9 +665,11 @@ export async function POST(request: Request) {
   // Deduplicação imediata de entregas simultâneas `message` + `message.any`
   // antes de qualquer consulta ao Supabase ou chamada ao WAHA.
   const isReprocess = Boolean(request.headers.get('x-adapto-reprocess-error-id'))
+  const isBackfill = request.headers.get('x-adapto-backfill') === '1'
   let dedupKey: string | null = null
   if (
     !isReprocess &&
+    !isBackfill &&
     (event.event === 'message' || event.event === 'message.any') &&
     event.payload?.id
   ) {
@@ -790,7 +792,48 @@ export async function POST(request: Request) {
     return NextResponse.json({ status: 'edited', id: target.id }, { status: 200 })
   }
 
-  const outcome = await toMetaBody(event, accountId)
+  const syncReprocess = request.headers.get('x-adapto-sync-reprocess') === '1'
+  const backfill = request.headers.get('x-adapto-backfill') === '1'
+
+  let outcome: ToMetaOutcome
+  try {
+    outcome = await toMetaBody(event, accountId)
+  } catch (err) {
+    if (dedupKey) releaseWahaMessageDedup(dedupKey)
+    const errorMessage =
+      err instanceof Error ? err.message : 'Erro inesperado ao traduzir evento WAHA.'
+    if (isReprocess || syncReprocess) {
+      return NextResponse.json(
+        {
+          status: 'reprocess_failed',
+          errorCode: 'waha_bridge_exception',
+          errorMessage,
+        },
+        { status: 500 },
+      )
+    }
+    if (accountId) {
+      await recordSystemError(supabaseAdmin(), {
+        accountId,
+        source: 'waha_webhook',
+        category: 'webhook_processing',
+        severity: 'error',
+        eventType: event.event ?? null,
+        senderRef: event.payload?.from ?? null,
+        senderName:
+          event.payload?._data?.Info?.PushName ??
+          event.payload?._data?.notifyName ??
+          event.payload?._data?.pushName ??
+          null,
+        messagePreview: buildMessagePreview(event.payload),
+        errorCode: 'waha_bridge_exception',
+        errorMessage,
+        rawPayload: event,
+      })
+    }
+    return NextResponse.json({ status: 'error_logged', errorCode: 'waha_bridge_exception' }, { status: 200 })
+  }
+
   if (!outcome) return NextResponse.json({ status: 'ignored' }, { status: 200 })
 
   if (outcome.kind === 'failure') {
@@ -845,14 +888,18 @@ export async function POST(request: Request) {
   const signature =
     'sha256=' + crypto.createHmac('sha256', secret).update(raw).digest('hex')
 
+  const forwardHeaders: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'x-hub-signature-256': signature,
+    'x-waha-received-at': String(wahaReceivedAtMs),
+  }
+  if (syncReprocess) forwardHeaders['x-adapto-sync-reprocess'] = '1'
+  if (backfill) forwardHeaders['x-adapto-backfill'] = '1'
+
   return metaWebhookPost(
     new Request(new URL('/api/whatsapp/webhook', request.url), {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-hub-signature-256': signature,
-        'x-waha-received-at': String(wahaReceivedAtMs),
-      },
+      headers: forwardHeaders,
       body: raw,
     }),
   )

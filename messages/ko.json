@@ -417,7 +417,12 @@
       "documentFallback": "문서",
       "you": "나",
       "retryConfirm": "이 메시지를 다시 보낼까요? 이미 도착했다면 고객이 두 번 받게 됩니다.",
-      "scrollToBottom": "맨 아래로 이동"
+      "scrollToBottom": "맨 아래로 이동",
+      "resyncFromWhatsApp": "WhatsApp에서 메시지 재처리",
+      "resyncRecovered": "동기화 완료: WhatsApp에서 {count}개 메시지를 복구했습니다.",
+      "resyncUpToDate": "대화가 최신 상태입니다 — 누락된 메시지가 없습니다.",
+      "resyncPartialFailed": "{count}개 메시지를 재처리하지 못했습니다. 오류 센터를 확인하세요.",
+      "resyncFailed": "WhatsApp에서 메시지를 재처리하지 못했습니다."
     },
     "sessionTimer": {
       "expired": "만료됨",
@@ -581,7 +586,23 @@
       "noDeals": "딜 없음",
       "addNotePlaceholder": "메모 추가...",
       "deleteConversation": "대화 삭제",
-      "deleteConversationHint": "메시지가 영구적으로 삭제됩니다"
+      "deleteConversationHint": "메시지가 영구적으로 삭제됩니다",
+      "dealPanel": {
+        "addToPipeline": "파이프라인에 추가",
+        "addShort": "추가",
+        "openPipelines": "파이프라인 열기",
+        "stageSelectLabel": "거래 단계",
+        "stageUpdated": "단계가 업데이트되었습니다",
+        "stageUpdateFailed": "단계를 업데이트하지 못했습니다",
+        "statusUpdated": "거래 상태가 업데이트되었습니다",
+        "statusUpdateFailed": "상태를 업데이트하지 못했습니다",
+        "noStageAvailable": "파이프라인에 설정된 단계가 없습니다",
+        "created": "파이프라인에 거래가 추가되었습니다",
+        "createFailed": "거래를 생성하지 못했습니다",
+        "won": "성사",
+        "lost": "실패",
+        "reopen": "다시 열기"
+      }
     },
     "aiBanner": {
       "pausedTitle": "이 대화에서 AI 어시스턴트가 일시 중지됨",
@@ -897,7 +918,8 @@
         "proposalSent": "제안서 발송",
         "negotiation": "협상",
         "won": "성사"
-      }
+      },
+      "autoIntakeActiveBadge": "자동 유입 활성"
     },
     "board": {
       "dropDealHere": "여기에 딜을 놓으세요",
@@ -990,6 +1012,18 @@
       "lostThisMonth": "이번 달 실패",
       "lostThisMonthTooltip": "이번 달 1일 이후 실패로 표시된 딜입니다.",
       "howCalculated": "{label} 계산 방법"
+    },
+    "autoIntake": {
+      "title": "메시지 자동 유입",
+      "description": "열린 거래가 없는 개별 대화가 도착하면 자동으로 거래 카드를 생성합니다.",
+      "initialStageLabel": "새 메시지의 초기 단계",
+      "advanceOnReplyLabel": "상담원 응답 시 자동 이동",
+      "advanceDisabled": "자동 이동 안 함",
+      "advanceOnReplyHint": "상담원이 답장하면 초기 단계에 있는 거래가 이 단계로 자동 이동합니다.",
+      "ignoreGroupsLabel": "WhatsApp 그룹 무시",
+      "singleActiveNote": "계정당 하나의 파이프라인만 자동 유입을 사용할 수 있습니다.",
+      "openChat": "채팅 열기",
+      "unreadBadge": "읽지 않음 {count}건"
     }
   },
   "Broadcasts": {
@@ -3397,6 +3431,11 @@
     "emptyTitle": "오류가 없습니다",
     "emptyDesc": "선택한 필터에 해당하는 오류가 없습니다.",
     "outboundEmptyTitle": "발송 실패 내역이 없습니다",
+    "outboundRetry": "재전송",
+    "outboundRetryConfirm": "이 메시지를 다시 보내시겠습니까? 이미 고객에게 전달되었다면 중복 수신됩니다.",
+    "outboundRetrySuccess": "메시지를 다시 보냈습니다!",
+    "outboundRetryFailed": "메시지를 다시 보내지 못했습니다.",
+    "openConversation": "대화 열기",
     "senderLabel": "발신자",
     "codeLabel": "코드",
     "retriesCount": "재시도 {count}회",

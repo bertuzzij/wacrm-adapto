@@ -24,12 +24,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { GitBranch, Plus, ChevronDown, Settings } from "lucide-react";
+import { GitBranch, Plus, ChevronDown, Settings, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { useCan } from "@/hooks/use-can";
 import { useAuth } from "@/hooks/use-auth";
 import { GatedButton } from "@/components/ui/gated-button";
 import { useTranslations } from "next-intl";
+import { useDealsRealtime } from "@/adapto/pipeline-intake/use-deals-realtime";
 
 // Pipeline creation is admin-class (settings-tier write under
 // the new RLS); deal creation is operational and only requires
@@ -104,7 +105,9 @@ export default function PipelinesPage() {
     async (pipelineId: string) => {
       const { data } = await supabase
         .from("deals")
-        .select("*, contact:contacts(*), assignee:profiles!deals_assigned_to_fkey(*)")
+        .select(
+          "*, contact:contacts(*), assignee:profiles!deals_assigned_to_fkey(*), conversation:conversations(id, last_message_text, last_message_at, unread_count, status)",
+        )
         .eq("pipeline_id", pipelineId)
         .order("created_at", { ascending: false });
       return (data ?? []) as Deal[];
@@ -216,6 +219,30 @@ export default function PipelinesPage() {
     if (!selectedPipelineId) return;
     setDeals(await loadDeals(selectedPipelineId));
   }, [loadDeals, selectedPipelineId]);
+
+  useDealsRealtime({
+    accountId,
+    pipelineId: selectedPipelineId,
+    onDealsChanged: refreshDeals,
+    onConversationUpdated: useCallback((conv) => {
+      setDeals((prev) =>
+        prev.map((d) =>
+          d.conversation_id === conv.id || d.conversation?.id === conv.id
+            ? {
+                ...d,
+                conversation: {
+                  id: conv.id,
+                  last_message_text: conv.last_message_text,
+                  last_message_at: conv.last_message_at,
+                  unread_count: conv.unread_count,
+                  status: conv.status,
+                },
+              }
+            : d,
+        ),
+      );
+    }, []),
+  });
 
   const handleDealMoved = useCallback(
     async (dealId: string, newStageId: string) => {
@@ -367,6 +394,16 @@ export default function PipelinesPage() {
               )}
             </DropdownMenuContent>
           </DropdownMenu>
+          {selectedPipeline?.auto_intake_enabled && (
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/15"
+            >
+              <Zap className="h-3 w-3" />
+              <span>{t("autoIntakeActiveBadge")}</span>
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-2">

@@ -42,6 +42,7 @@ import {
 } from '@/lib/whatsapp/phone-utils';
 import { resolveContactSendTarget } from '@/lib/whatsapp/wa-identity';
 import { applyPendingMessageStatuses } from '@/lib/whatsapp/message-status-sync';
+import { advanceDealOnAgentReply } from '@/adapto/pipeline-intake/server';
 import type { MessageTemplate } from '@/types';
 import {
   resolveTemplateRow,
@@ -668,6 +669,14 @@ export async function sendMessageToConversation(  db: SupabaseClient,
       err instanceof Error ? err.message : err
     );
   }
+
+  // Advance open deal still in the initial auto-intake stage (best-effort).
+  await advanceDealOnAgentReply(supabaseAdmin(), {
+    accountId,
+    contactId: contact.id,
+    conversationId,
+    agentUserId: senderId ?? null,
+  });
 
   return { messageId: messageRecord.id, whatsappMessageId: waMessageId };
 }

@@ -423,7 +423,16 @@ export interface MessageTemplate {
 export interface Pipeline {
   id: string;
   user_id: string;
+  account_id?: string;
   name: string;
+  /** When true, incoming WhatsApp messages without an open deal land here. (Migration 081) */
+  auto_intake_enabled?: boolean;
+  /** Target stage for auto-created deals; falls back to the first stage by position. */
+  auto_intake_stage_id?: string | null;
+  /** When set, an agent reply moves deals still sitting in the initial stage here. */
+  auto_advance_on_reply_stage_id?: string | null;
+  /** Defaults to true: WhatsApp group chats do not auto-create deals. */
+  auto_intake_ignore_groups?: boolean;
   created_at: string;
 }
 
@@ -438,6 +447,14 @@ export interface PipelineStage {
 
 export type DealStatus = 'open' | 'won' | 'lost';
 
+export interface DealConversationSummary {
+  id: string;
+  last_message_text?: string | null;
+  last_message_at?: string | null;
+  unread_count?: number;
+  status?: ConversationStatus;
+}
+
 export interface Deal {
   id: string;
   user_id: string;
@@ -448,7 +465,7 @@ export interface Deal {
    * contact is deleted (ON DELETE SET NULL). History preserved.
    */
   contact_id: string | null;
-  conversation_id?: string;
+  conversation_id?: string | null;
   assigned_to?: string;
   title: string;
   value: number;
@@ -461,6 +478,8 @@ export interface Deal {
   contact?: Contact;
   stage?: PipelineStage;
   assignee?: Profile;
+  /** Hydrated by queries that embed `conversation:conversations(...)` for active Kanban cards. */
+  conversation?: DealConversationSummary | null;
 }
 
 export type BroadcastStatus = 'draft' | 'scheduled' | 'sending' | 'sent' | 'failed';

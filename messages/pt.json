@@ -417,7 +417,12 @@
       "documentFallback": "Documento",
       "you": "Você",
       "retryConfirm": "Reenviar esta mensagem? Se ela chegou ao cliente, ele receberá de novo.",
-      "scrollToBottom": "Ir para o final da conversa"
+      "scrollToBottom": "Ir para o final da conversa",
+      "resyncFromWhatsApp": "Reprocessar mensagens do WhatsApp",
+      "resyncRecovered": "Sincronizado: {count} mensagem(ns) recuperada(s) do WhatsApp.",
+      "resyncUpToDate": "Conversa em dia — nenhuma mensagem faltando.",
+      "resyncPartialFailed": "Não foi possível reprocessar {count} mensagem(ns). Veja a Central de Erros.",
+      "resyncFailed": "Não foi possível reprocessar as mensagens do WhatsApp."
     },
     "sessionTimer": {
       "expired": "Expirada",
@@ -581,7 +586,23 @@
       "noDeals": "Sem negócios",
       "addNotePlaceholder": "Adicionar uma nota...",
       "deleteConversation": "Excluir conversa",
-      "deleteConversationHint": "Remove as mensagens permanentemente"
+      "deleteConversationHint": "Remove as mensagens permanentemente",
+      "dealPanel": {
+        "addToPipeline": "Adicionar contato ao pipeline",
+        "addShort": "Adicionar",
+        "openPipelines": "Abrir pipelines",
+        "stageSelectLabel": "Etapa do negócio",
+        "stageUpdated": "Etapa atualizada",
+        "stageUpdateFailed": "Não foi possível atualizar a etapa",
+        "statusUpdated": "Status do negócio atualizado",
+        "statusUpdateFailed": "Não foi possível atualizar o status",
+        "noStageAvailable": "O pipeline não possui etapas configuradas",
+        "created": "Negócio adicionado ao pipeline",
+        "createFailed": "Não foi possível criar o negócio",
+        "won": "Ganho",
+        "lost": "Perdido",
+        "reopen": "Reabrir"
+      }
     },
     "aiBanner": {
       "pausedTitle": "O assistente de IA está pausado aqui",
@@ -897,7 +918,8 @@
         "proposalSent": "Proposta enviada",
         "negotiation": "Negociação",
         "won": "Ganho"
-      }
+      },
+      "autoIntakeActiveBadge": "Entrada automática ativa"
     },
     "board": {
       "dropDealHere": "Solte um negócio aqui",
@@ -990,6 +1012,18 @@
       "lostThisMonth": "Perdidos neste mês",
       "lostThisMonthTooltip": "Negócios marcados como perdidos desde o primeiro dia do mês atual.",
       "howCalculated": "Como {label} é calculado"
+    },
+    "autoIntake": {
+      "title": "Entrada automática de mensagens",
+      "description": "Cria um negócio automaticamente quando uma nova conversa individual chega sem card aberto.",
+      "initialStageLabel": "Etapa inicial para novas mensagens",
+      "advanceOnReplyLabel": "Mover automaticamente ao responder",
+      "advanceDisabled": "Não mover automaticamente",
+      "advanceOnReplyHint": "Quando um atendente responde, cards ainda na etapa inicial avançam para esta etapa.",
+      "ignoreGroupsLabel": "Ignorar grupos do WhatsApp",
+      "singleActiveNote": "Apenas um pipeline por conta pode receber mensagens automaticamente. Ativar aqui desativa o anterior.",
+      "openChat": "Abrir chat",
+      "unreadBadge": "{count} não lida(s)"
     }
   },
   "Broadcasts": {
@@ -3397,6 +3431,11 @@
     "emptyTitle": "Nenhum erro encontrado",
     "emptyDesc": "Tudo certo por aqui com os filtros selecionados.",
     "outboundEmptyTitle": "Nenhuma falha de envio registrada",
+    "outboundRetry": "Reenviar",
+    "outboundRetryConfirm": "Reenviar esta mensagem? Se ela chegou ao cliente, ele receberá de novo.",
+    "outboundRetrySuccess": "Mensagem reenviada com sucesso!",
+    "outboundRetryFailed": "Não foi possível reenviar a mensagem.",
+    "openConversation": "Abrir conversa",
     "senderLabel": "Remetente",
     "codeLabel": "Código",
     "retriesCount": "{count, plural, one {# tentativa} other {# tentativas}}",
