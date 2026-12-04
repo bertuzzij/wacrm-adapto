@@ -666,6 +666,11 @@
       "subtitleZero": "연락처 목록을 관리하세요.",
       "customFieldsBtn": "커스텀 필드",
       "selectAllOnPage": "이 페이지의 모든 연락처 선택",
+      "exportBtn": "내보내기",
+      "exportingBtn": "내보내는 중...",
+      "toastExported": "{count}개 연락처를 내보냈습니다",
+      "toastExportEmpty": "내보낼 연락처가 없습니다",
+      "toastExportFailed": "연락처 내보내기에 실패했습니다",
       "importBtn": "가져오기",
       "addContactBtn": "연락처 추가",
       "searchPlaceholder": "이름, 전화번호, 이메일로 검색...",
@@ -821,6 +826,8 @@
     "importModal": {
       "title": "연락처 가져오기",
       "desc": "필수 <phoneCode>phone</phoneCode> 열이 포함된 CSV를 업로드하세요. 선택 항목: <nameCode>name</nameCode>, <emailCode>email</emailCode>, <companyCode>company</companyCode>, <tagsCode>tags</tagsCode> (쉼표로 구분; 여러 태그가 있는 셀은 따옴표로 묶으세요).",
+      "downloadTemplateBtn": "CSV 템플릿 다운로드",
+      "templateFilename": "contacts-import-template.csv",
       "uploadDropzone": "클릭하여 CSV 파일 선택",
       "uploadHint": "브라우저 제한까지 .csv 업로드 가능",
       "rowsReady": "{count}개 행 준비됨",
@@ -3407,7 +3414,8 @@
   },
   "Composer": {
     "formatBar": {
-      "label": "WhatsApp 서식"
+      "label": "WhatsApp 서식",
+      "list": "글머리 기호 목록"
     },
     "preview": {
       "label": "미리보기"

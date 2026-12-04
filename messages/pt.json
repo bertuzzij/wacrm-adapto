@@ -666,6 +666,11 @@
       "subtitleZero": "Gerencie sua lista de contatos.",
       "customFieldsBtn": "Campos personalizados",
       "selectAllOnPage": "Selecionar todos os contatos desta página",
+      "exportBtn": "Exportar",
+      "exportingBtn": "Exportando...",
+      "toastExported": "{count, plural, =1 {1 contato exportado} other {# contatos exportados}}",
+      "toastExportEmpty": "Nenhum contato para exportar",
+      "toastExportFailed": "Falha ao exportar os contatos",
       "importBtn": "Importar",
       "addContactBtn": "Adicionar contato",
       "searchPlaceholder": "Buscar por nome, telefone ou e-mail...",
@@ -821,6 +826,8 @@
     "importModal": {
       "title": "Importar contatos",
       "desc": "Envie um CSV com uma coluna <phoneCode>phone</phoneCode> obrigatória. Opcionais: <nameCode>name</nameCode>, <emailCode>email</emailCode>, <companyCode>company</companyCode>, <tagsCode>tags</tagsCode> (separadas por vírgula; coloque células com várias tags entre aspas).",
+      "downloadTemplateBtn": "Baixar modelo CSV",
+      "templateFilename": "modelo-importacao-contatos.csv",
       "uploadDropzone": "Clique para escolher um arquivo CSV",
       "uploadHint": ".csv até o limite do seu navegador",
       "rowsReady": "{count} linha pronta",
@@ -3407,7 +3414,8 @@
   },
   "Composer": {
     "formatBar": {
-      "label": "Formatação do WhatsApp"
+      "label": "Formatação do WhatsApp",
+      "list": "Lista com marcadores"
     },
     "preview": {
       "label": "Pré-visualização"

@@ -666,6 +666,11 @@
       "subtitleZero": "Manage your contact list.",
       "customFieldsBtn": "Custom fields",
       "selectAllOnPage": "Select all contacts on this page",
+      "exportBtn": "Export",
+      "exportingBtn": "Exporting...",
+      "toastExported": "{count, plural, =1 {1 contact exported} other {# contacts exported}}",
+      "toastExportEmpty": "No contacts to export",
+      "toastExportFailed": "Failed to export contacts",
       "importBtn": "Import",
       "addContactBtn": "Add Contact",
       "searchPlaceholder": "Search by name, phone, or email...",
@@ -821,6 +826,8 @@
     "importModal": {
       "title": "Import Contacts",
       "desc": "Upload a CSV with a required <phoneCode>phone</phoneCode> column. Optional: <nameCode>name</nameCode>, <emailCode>email</emailCode>, <companyCode>company</companyCode>, <tagsCode>tags</tagsCode> (comma-separated; quote multi-tag cells).",
+      "downloadTemplateBtn": "Download CSV template",
+      "templateFilename": "contacts-import-template.csv",
       "uploadDropzone": "Click to choose a CSV file",
       "uploadHint": ".csv up to your browser limit",
       "rowsReady": "{count} row ready",
@@ -3407,7 +3414,8 @@
   },
   "Composer": {
     "formatBar": {
-      "label": "WhatsApp formatting"
+      "label": "WhatsApp formatting",
+      "list": "Bulleted list"
     },
     "preview": {
       "label": "Preview"
