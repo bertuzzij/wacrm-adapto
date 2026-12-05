@@ -283,15 +283,17 @@ export function AgendaEventDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[90vh] w-[calc(100%-1.5rem)] max-w-xl flex-col overflow-x-hidden overflow-y-auto sm:max-w-xl">
+        <DialogHeader className="min-w-0 pr-8">
           <DialogTitle className="flex items-center gap-2">
-            <CalendarPlus className="h-5 w-5 text-primary" />
-            {editingEvent ? "Editar compromisso" : "Novo compromisso"}
+            <CalendarPlus className="h-5 w-5 shrink-0 text-primary" />
+            <span className="truncate">
+              {editingEvent ? "Editar compromisso" : "Novo compromisso"}
+            </span>
           </DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="min-w-0 w-full space-y-4">
           {/* Título */}
           <div className="space-y-1.5">
             <Label htmlFor="agenda-event-title">Título</Label>

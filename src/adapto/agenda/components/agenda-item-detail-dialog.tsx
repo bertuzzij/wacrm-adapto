@@ -225,8 +225,8 @@ export function AgendaItemDetailDialog({
 
     return (
       <Dialog open onOpenChange={(o) => !o && onClose()}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[90vh] w-[calc(100%-1.5rem)] max-w-lg flex-col overflow-x-hidden overflow-y-auto sm:max-w-lg">
+          <DialogHeader className="min-w-0 pr-8">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="outline" className={typeMeta.badgeClass}>
                 {typeMeta.label}
@@ -424,8 +424,8 @@ export function AgendaItemDetailDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[90vh] w-[calc(100%-1.5rem)] max-w-lg flex-col overflow-x-hidden overflow-y-auto sm:max-w-lg">
+        <DialogHeader className="min-w-0 pr-8">
           <div className="flex flex-wrap items-center gap-2">
             <Badge
               variant="outline"
@@ -525,10 +525,12 @@ export function AgendaItemDetailDialog({
                             href={att.media_url}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-2 text-xs font-medium text-primary hover:underline"
+                            className="flex min-w-0 items-center gap-2 text-xs font-medium text-primary hover:underline"
                           >
-                            <Paperclip className="h-3.5 w-3.5" />
-                            {att.filename || `Anexo (${att.kind})`}
+                            <Paperclip className="h-3.5 w-3.5 shrink-0" />
+                            <span className="truncate">
+                              {att.filename || `Anexo (${att.kind})`}
+                            </span>
                           </a>
                         )}
                       </div>

@@ -355,15 +355,17 @@ export function ScheduleMessageDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[90vh] w-[calc(100%-1.5rem)] max-w-lg flex-col overflow-x-hidden overflow-y-auto sm:max-w-xl">
+        <DialogHeader className="min-w-0 pr-8">
           <DialogTitle className="flex items-center gap-2">
-            <CalendarClock className="h-5 w-5 text-primary" />
-            {editingMessage ? "Editar mensagem agendada" : "Agendar mensagem"}
+            <CalendarClock className="h-5 w-5 shrink-0 text-primary" />
+            <span className="truncate">
+              {editingMessage ? "Editar mensagem agendada" : "Agendar mensagem"}
+            </span>
           </DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="min-w-0 w-full space-y-4">
           {/* Inputs ocultos de upload por tipo */}
           <input
             ref={imageInputRef}
@@ -455,13 +457,13 @@ export function ScheduleMessageDialog({
           </div>
 
           {/* Anexos opcionais adicionais à mensagem */}
-          <div className="space-y-2.5 rounded-lg border border-border bg-muted/20 p-3">
-            <div className="flex items-center justify-between">
+          <div className="min-w-0 space-y-2.5 overflow-hidden rounded-lg border border-border bg-muted/20 p-3">
+            <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-                <Paperclip className="h-3.5 w-3.5 text-primary" />
+                <Paperclip className="h-3.5 w-3.5 shrink-0 text-primary" />
                 Anexos opcionais
               </span>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="shrink-0 text-[11px] text-muted-foreground">
                 {attachments.length}/{MAX_SCHEDULED_ATTACHMENTS}
               </span>
             </div>
@@ -503,30 +505,30 @@ export function ScheduleMessageDialog({
                     type="button"
                     disabled={uploading || !canAddMore}
                     onClick={() => item.ref.current?.click()}
-                    className="flex items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-2 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary disabled:cursor-not-allowed disabled:opacity-50"
+                    className="flex min-w-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2 py-2 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {isBusyThis ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
                     ) : (
                       <>
-                        <Plus className="h-3 w-3 opacity-70" />
-                        <Icon className="h-3.5 w-3.5" />
+                        <Plus className="h-3 w-3 shrink-0 opacity-70" />
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
                       </>
                     )}
-                    <span>{item.label}</span>
+                    <span className="truncate">{item.label}</span>
                   </button>
                 );
               })}
             </div>
 
             {attachments.length > 0 ? (
-              <div className="space-y-2 pt-1">
+              <div className="min-w-0 space-y-2 pt-1">
                 {attachments.map((att, idx) => (
                   <div
                     key={`${att.media_url}-${idx}`}
-                    className="flex items-center justify-between gap-2.5 rounded-lg border border-border bg-card p-2"
+                    className="flex min-w-0 items-center justify-between gap-2 overflow-hidden rounded-lg border border-border bg-card p-2"
                   >
-                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
                       {att.kind === "image" ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -545,15 +547,18 @@ export function ScheduleMessageDialog({
                           )}
                         </div>
                       )}
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-medium text-foreground">
+                      <div className="min-w-0 flex-1 overflow-hidden">
+                        <p
+                          className="truncate text-xs font-medium text-foreground"
+                          title={att.filename || KIND_LABEL[att.kind]}
+                        >
                           {att.filename || KIND_LABEL[att.kind]}
                         </p>
                         {att.kind === "audio" ? (
                           <audio
                             src={att.media_url}
                             controls
-                            className="mt-1 h-7 w-full max-w-56"
+                            className="mt-1 h-8 w-full max-w-full"
                           />
                         ) : (
                           <p className="text-[11px] text-muted-foreground">
@@ -566,7 +571,7 @@ export function ScheduleMessageDialog({
                       type="button"
                       onClick={() => handleRemoveAttachment(idx)}
                       aria-label="Remover anexo"
-                      className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-destructive"
+                      className="shrink-0 rounded p-1 text-muted-foreground hover:bg-muted hover:text-destructive"
                     >
                       <X className="h-4 w-4" />
                     </button>
