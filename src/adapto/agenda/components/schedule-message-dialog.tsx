@@ -8,6 +8,7 @@ import {
   Loader2,
   Mic,
   Paperclip,
+  Plus,
   Repeat,
   Video,
   X,
@@ -33,14 +34,17 @@ import {
 import {
   buildQuickSchedulePresets,
   DEFAULT_TIMEZONE,
-  MEDIA_CAPTION_MAX,
+  MAX_SCHEDULED_ATTACHMENTS,
+  normalizeScheduledAttachments,
   TEXT_MESSAGE_MAX,
   toDateTimeLocalValue,
   validateScheduledMessageInput,
 } from "../rules";
 import type {
   AgendaContactSummary,
+  ScheduledAttachmentKind,
   ScheduledMessage,
+  ScheduledMessageAttachment,
   ScheduledMessageRecurrence,
   ScheduledMessageType,
 } from "../types";
@@ -48,12 +52,19 @@ import { ContactPicker } from "./contact-picker";
 
 const CHAT_MEDIA_BUCKET = "chat-media";
 
-const ACCEPT_BY_KIND: Record<Exclude<ScheduledMessageType, "text">, string> = {
+const ACCEPT_BY_KIND: Record<ScheduledAttachmentKind, string> = {
   image: "image/png,image/jpeg,image/webp",
   video: "video/mp4,video/3gpp",
   document:
     "application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain",
   audio: "audio/ogg,audio/mpeg,audio/mp4,audio/aac,audio/amr",
+};
+
+const KIND_LABEL: Record<ScheduledAttachmentKind, string> = {
+  image: "Imagem",
+  document: "Documento",
+  video: "Vídeo",
+  audio: "Áudio",
 };
 
 export interface ScheduleMessageInitialDraft {
@@ -62,6 +73,7 @@ export interface ScheduleMessageInitialDraft {
   mediaUrl?: string | null;
   mediaPath?: string | null;
   filename?: string | null;
+  attachments?: ScheduledMessageAttachment[] | null;
   defaultDate?: Date;
 }
 
@@ -103,14 +115,12 @@ export function ScheduleMessageDialog({
   onSaved,
 }: ScheduleMessageDialogProps) {
   const [contact, setContact] = useState<AgendaContactSummary | null>(null);
-  const [messageType, setMessageType] = useState<ScheduledMessageType>("text");
   const [contentText, setContentText] = useState("");
-  const [mediaUrl, setMediaUrl] = useState<string | null>(null);
-  const [mediaPath, setMediaPath] = useState<string | null>(null);
-  const [uploadedInsideModalPath, setUploadedInsideModalPath] = useState<
-    string | null
-  >(null);
-  const [filename, setFilename] = useState<string | null>(null);
+  const [attachments, setAttachments] = useState<ScheduledMessageAttachment[]>(
+    [],
+  );
+  // Rastreia apenas paths enviados nesta sessão do modal para GC se o usuário cancelar.
+  const [uploadedPaths, setUploadedPaths] = useState<string[]>([]);
   const [scheduledForLocal, setScheduledForLocal] = useState("");
   const [recurrence, setRecurrence] =
     useState<ScheduledMessageRecurrence>("none");
@@ -118,10 +128,15 @@ export function ScheduleMessageDialog({
   const [recurrenceUntilLocal, setRecurrenceUntilLocal] = useState("");
   const [cancelOnReply, setCancelOnReply] = useState(false);
 
-  const [uploading, setUploading] = useState(false);
+  const [uploadingKind, setUploadingKind] =
+    useState<ScheduledAttachmentKind | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const docInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
+  const audioInputRef = useRef<HTMLInputElement>(null);
+
   const presets = useMemo(() => buildQuickSchedulePresets(), [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const browserTimezone = useMemo(() => {
@@ -139,12 +154,9 @@ export function ScheduleMessageDialog({
 
     if (editingMessage) {
       setContact(editingMessage.contact ?? lockedContact ?? null);
-      setMessageType(editingMessage.message_type);
       setContentText(editingMessage.content_text ?? "");
-      setMediaUrl(editingMessage.media_url ?? null);
-      setMediaPath(editingMessage.media_path ?? null);
-      setUploadedInsideModalPath(null);
-      setFilename(editingMessage.filename ?? null);
+      setAttachments(normalizeScheduledAttachments(editingMessage));
+      setUploadedPaths([]);
       setScheduledForLocal(
         toDateTimeLocalValue(new Date(editingMessage.scheduled_for)),
       );
@@ -160,12 +172,19 @@ export function ScheduleMessageDialog({
     }
 
     setContact(lockedContact ?? null);
-    setMessageType(initialDraft?.messageType ?? "text");
     setContentText(initialDraft?.contentText ?? "");
-    setMediaUrl(initialDraft?.mediaUrl ?? null);
-    setMediaPath(initialDraft?.mediaPath ?? null);
-    setUploadedInsideModalPath(null);
-    setFilename(initialDraft?.filename ?? null);
+    setAttachments(
+      initialDraft
+        ? normalizeScheduledAttachments({
+            attachments: initialDraft.attachments,
+            message_type: initialDraft.messageType,
+            media_url: initialDraft.mediaUrl,
+            media_path: initialDraft.mediaPath,
+            filename: initialDraft.filename,
+          })
+        : [],
+    );
+    setUploadedPaths([]);
     setScheduledForLocal(
       toDateTimeLocalValue(defaultScheduleDate(initialDraft?.defaultDate)),
     );
@@ -176,63 +195,81 @@ export function ScheduleMessageDialog({
   }, [open, editingMessage, lockedContact, initialDraft]);
 
   const handleClose = (nextOpen: boolean) => {
-    if (!nextOpen && uploadedInsideModalPath && !saving) {
-      // Descartou anexo enviado dentro do modal sem salvar → GC best-effort
-      void deleteAccountMedia(CHAT_MEDIA_BUCKET, uploadedInsideModalPath).catch(
-        () => undefined,
-      );
-      setUploadedInsideModalPath(null);
+    if (!nextOpen && uploadedPaths.length > 0 && !saving) {
+      for (const path of uploadedPaths) {
+        void deleteAccountMedia(CHAT_MEDIA_BUCKET, path).catch(() => undefined);
+      }
+      setUploadedPaths([]);
     }
     onOpenChange(nextOpen);
   };
 
-  const handleFilePicked = async (
-    file: File,
-    kind: Exclude<ScheduledMessageType, "text">,
+  const handleFilesPicked = async (
+    files: File[],
+    kind: ScheduledAttachmentKind,
   ) => {
-    const maxBytes = MEDIA_MAX_BYTES_BY_KIND[kind];
-    if (file.size > maxBytes) {
+    if (files.length === 0) return;
+
+    const remainingSlots = MAX_SCHEDULED_ATTACHMENTS - attachments.length;
+    if (remainingSlots <= 0) {
       toast.error(
-        `Arquivo muito grande (limite de ${Math.round(maxBytes / (1024 * 1024))} MB para ${kind}).`,
+        `Limite de ${MAX_SCHEDULED_ATTACHMENTS} anexos por agendamento atingido.`,
       );
       return;
     }
 
-    setUploading(true);
-    try {
-      if (uploadedInsideModalPath) {
-        void deleteAccountMedia(
-          CHAT_MEDIA_BUCKET,
-          uploadedInsideModalPath,
-        ).catch(() => undefined);
-      }
-      const { publicUrl, path } = await uploadAccountMedia(
-        CHAT_MEDIA_BUCKET,
-        file,
+    const toUpload = files.slice(0, remainingSlots);
+    if (files.length > remainingSlots) {
+      toast.info(
+        `Apenas os primeiros ${remainingSlots} arquivo(s) foram adicionados (limite de ${MAX_SCHEDULED_ATTACHMENTS}).`,
       );
-      setMediaUrl(publicUrl);
-      setMediaPath(path);
-      setUploadedInsideModalPath(path);
-      setFilename(file.name);
+    }
+
+    const maxBytes = MEDIA_MAX_BYTES_BY_KIND[kind];
+    setUploadingKind(kind);
+    try {
+      for (const file of toUpload) {
+        if (file.size > maxBytes) {
+          toast.error(
+            `"${file.name}" excede o limite de ${Math.round(maxBytes / (1024 * 1024))} MB para ${KIND_LABEL[kind].toLowerCase()}.`,
+          );
+          continue;
+        }
+        const { publicUrl, path } = await uploadAccountMedia(
+          CHAT_MEDIA_BUCKET,
+          file,
+        );
+        setAttachments((prev) => [
+          ...prev,
+          {
+            kind,
+            media_url: publicUrl,
+            media_path: path,
+            filename: file.name,
+          },
+        ]);
+        setUploadedPaths((prev) => [...prev, path]);
+      }
     } catch (err) {
       toast.error(
         err instanceof Error ? err.message : "Falha ao enviar arquivo.",
       );
     } finally {
-      setUploading(false);
+      setUploadingKind(null);
     }
   };
 
-  const handleRemoveMedia = () => {
-    if (uploadedInsideModalPath) {
-      void deleteAccountMedia(CHAT_MEDIA_BUCKET, uploadedInsideModalPath).catch(
+  const handleRemoveAttachment = (index: number) => {
+    const target = attachments[index];
+    if (!target) return;
+    setAttachments((prev) => prev.filter((_, idx) => idx !== index));
+    if (target.media_path && uploadedPaths.includes(target.media_path)) {
+      const pathToDelete = target.media_path;
+      setUploadedPaths((prev) => prev.filter((p) => p !== pathToDelete));
+      void deleteAccountMedia(CHAT_MEDIA_BUCKET, pathToDelete).catch(
         () => undefined,
       );
-      setUploadedInsideModalPath(null);
     }
-    setMediaUrl(null);
-    setMediaPath(null);
-    setFilename(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -251,14 +288,17 @@ export function ScheduleMessageDialog({
         ? new Date(recurrenceUntilLocal)
         : null;
 
+    const primary = attachments[0] ?? null;
     const payload = {
       contact_id: contact?.id ?? lockedContact?.id ?? null,
-      conversation_id: lockedConversationId ?? editingMessage?.conversation_id ?? null,
-      message_type: messageType,
-      content_text: messageType === "audio" ? null : contentText.trim() || null,
-      media_url: messageType === "text" ? null : mediaUrl,
-      media_path: messageType === "text" ? null : mediaPath,
-      filename: messageType === "text" ? null : filename,
+      conversation_id:
+        lockedConversationId ?? editingMessage?.conversation_id ?? null,
+      message_type: (primary ? primary.kind : "text") as ScheduledMessageType,
+      content_text: contentText.trim() || null,
+      media_url: primary?.media_url ?? null,
+      media_path: primary?.media_path ?? null,
+      filename: primary?.filename ?? null,
+      attachments,
       scheduled_for: scheduledDate.toISOString(),
       timezone: browserTimezone,
       recurrence,
@@ -294,7 +334,7 @@ export function ScheduleMessageDialog({
         return;
       }
 
-      setUploadedInsideModalPath(null);
+      setUploadedPaths([]);
       toast.success(
         editingMessage
           ? "Agendamento atualizado!"
@@ -310,6 +350,8 @@ export function ScheduleMessageDialog({
   };
 
   const contactLocked = Boolean(lockedConversationId || editingMessage);
+  const canAddMore = attachments.length < MAX_SCHEDULED_ATTACHMENTS;
+  const uploading = uploadingKind !== null;
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
@@ -322,6 +364,54 @@ export function ScheduleMessageDialog({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Inputs ocultos de upload por tipo */}
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept={ACCEPT_BY_KIND.image}
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = "";
+              void handleFilesPicked(files, "image");
+            }}
+          />
+          <input
+            ref={docInputRef}
+            type="file"
+            accept={ACCEPT_BY_KIND.document}
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = "";
+              void handleFilesPicked(files, "document");
+            }}
+          />
+          <input
+            ref={videoInputRef}
+            type="file"
+            accept={ACCEPT_BY_KIND.video}
+            className="hidden"
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = "";
+              void handleFilesPicked(files, "video");
+            }}
+          />
+          <input
+            ref={audioInputRef}
+            type="file"
+            accept={ACCEPT_BY_KIND.audio}
+            className="hidden"
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = "";
+              void handleFilesPicked(files, "audio");
+            }}
+          />
+
           {/* Destinatário */}
           {!contactLocked ? (
             <div className="space-y-1.5">
@@ -331,149 +421,170 @@ export function ScheduleMessageDialog({
           ) : contact ? (
             <div className="space-y-1.5">
               <Label>Destinatário</Label>
-              <ContactPicker value={contact} onChange={() => undefined} disabled />
+              <ContactPicker
+                value={contact}
+                onChange={() => undefined}
+                disabled
+              />
             </div>
           ) : null}
 
-          {/* Tipo de mensagem */}
+          {/* Mensagem de texto (sempre visível) */}
           <div className="space-y-1.5">
-            <Label>Tipo de conteúdo</Label>
-            <div className="grid grid-cols-5 gap-1.5">
+            <div className="flex items-center justify-between">
+              <Label htmlFor="schedule-msg-text">
+                Mensagem{" "}
+                {attachments.length > 0 ? (
+                  <span className="font-normal text-muted-foreground">
+                    (opcional com anexo)
+                  </span>
+                ) : null}
+              </Label>
+              <span className="text-[11px] text-muted-foreground">
+                {contentText.length}/{TEXT_MESSAGE_MAX}
+              </span>
+            </div>
+            <Textarea
+              id="schedule-msg-text"
+              rows={3}
+              value={contentText}
+              maxLength={TEXT_MESSAGE_MAX}
+              onChange={(e) => setContentText(e.target.value)}
+              placeholder="Digite a mensagem que será enviada no WhatsApp..."
+            />
+          </div>
+
+          {/* Anexos opcionais adicionais à mensagem */}
+          <div className="space-y-2.5 rounded-lg border border-border bg-muted/20 p-3">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                <Paperclip className="h-3.5 w-3.5 text-primary" />
+                Anexos opcionais
+              </span>
+              <span className="text-[11px] text-muted-foreground">
+                {attachments.length}/{MAX_SCHEDULED_ATTACHMENTS}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
               {(
                 [
-                  { id: "text", label: "Texto", icon: FileText },
-                  { id: "image", label: "Imagem", icon: ImageIcon },
-                  { id: "document", label: "Doc", icon: Paperclip },
-                  { id: "video", label: "Vídeo", icon: Video },
-                  { id: "audio", label: "Áudio", icon: Mic },
+                  {
+                    kind: "image",
+                    label: "Imagem",
+                    icon: ImageIcon,
+                    ref: imageInputRef,
+                  },
+                  {
+                    kind: "document",
+                    label: "Doc",
+                    icon: FileText,
+                    ref: docInputRef,
+                  },
+                  {
+                    kind: "video",
+                    label: "Vídeo",
+                    icon: Video,
+                    ref: videoInputRef,
+                  },
+                  {
+                    kind: "audio",
+                    label: "Áudio",
+                    icon: Mic,
+                    ref: audioInputRef,
+                  },
                 ] as const
               ).map((item) => {
                 const Icon = item.icon;
-                const active = messageType === item.id;
+                const isBusyThis = uploadingKind === item.kind;
                 return (
                   <button
-                    key={item.id}
+                    key={item.kind}
                     type="button"
-                    onClick={() => {
-                      if (item.id !== messageType) {
-                        handleRemoveMedia();
-                        setMessageType(item.id);
-                      }
-                    }}
-                    className={`flex flex-col items-center justify-center gap-1 rounded-lg border px-2 py-2 text-xs font-medium transition-colors ${
-                      active
-                        ? "border-primary bg-primary/10 text-primary"
-                        : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
-                    }`}
+                    disabled={uploading || !canAddMore}
+                    onClick={() => item.ref.current?.click()}
+                    className="flex items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-2 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    <Icon className="h-4 w-4" />
+                    {isBusyThis ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <>
+                        <Plus className="h-3 w-3 opacity-70" />
+                        <Icon className="h-3.5 w-3.5" />
+                      </>
+                    )}
                     <span>{item.label}</span>
                   </button>
                 );
               })}
             </div>
-          </div>
 
-          {/* Anexo quando não for texto */}
-          {messageType !== "text" ? (
-            <div className="space-y-2">
-              <Label>Arquivo ({messageType})</Label>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept={ACCEPT_BY_KIND[messageType]}
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = "";
-                  if (file) void handleFilePicked(file, messageType);
-                }}
-              />
-              {mediaUrl ? (
-                <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-2.5">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    {messageType === "image" ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={mediaUrl}
-                        alt={filename ?? "Anexo"}
-                        className="h-12 w-12 shrink-0 rounded object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-primary/10 text-primary">
-                        <Paperclip className="h-4 w-4" />
-                      </div>
-                    )}
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-foreground">
-                        {filename || "Arquivo anexado"}
-                      </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        Pronto para envio agendado
-                      </p>
-                    </div>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleRemoveMedia}
+            {attachments.length > 0 ? (
+              <div className="space-y-2 pt-1">
+                {attachments.map((att, idx) => (
+                  <div
+                    key={`${att.media_url}-${idx}`}
+                    className="flex items-center justify-between gap-2.5 rounded-lg border border-border bg-card p-2"
                   >
-                    <X className="h-4 w-4" />
-                  </Button>
-                </div>
-              ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={uploading}
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-full justify-center gap-2 border-dashed py-6"
-                >
-                  {uploading ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Enviando arquivo...
-                    </>
-                  ) : (
-                    <>
-                      <Paperclip className="h-4 w-4" />
-                      Selecionar arquivo
-                    </>
-                  )}
-                </Button>
-              )}
-            </div>
-          ) : null}
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                      {att.kind === "image" ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={att.media_url}
+                          alt={att.filename ?? "Imagem"}
+                          className="h-10 w-10 shrink-0 rounded object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-primary/10 text-primary">
+                          {att.kind === "audio" ? (
+                            <Mic className="h-4 w-4" />
+                          ) : att.kind === "video" ? (
+                            <Video className="h-4 w-4" />
+                          ) : (
+                            <FileText className="h-4 w-4" />
+                          )}
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-medium text-foreground">
+                          {att.filename || KIND_LABEL[att.kind]}
+                        </p>
+                        {att.kind === "audio" ? (
+                          <audio
+                            src={att.media_url}
+                            controls
+                            className="mt-1 h-7 w-full max-w-56"
+                          />
+                        ) : (
+                          <p className="text-[11px] text-muted-foreground">
+                            {KIND_LABEL[att.kind]}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveAttachment(idx)}
+                      aria-label="Remover anexo"
+                      className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-destructive"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
 
-          {/* Texto / Legenda */}
-          {messageType !== "audio" ? (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="schedule-msg-text">
-                  {messageType === "text" ? "Mensagem" : "Legenda (opcional)"}
-                </Label>
-                <span className="text-[11px] text-muted-foreground">
-                  {contentText.length}/
-                  {messageType === "text" ? TEXT_MESSAGE_MAX : MEDIA_CAPTION_MAX}
-                </span>
+                {contentText.trim() &&
+                (attachments.length > 1 ||
+                  attachments[0]?.kind === "audio" ||
+                  contentText.trim().length > 1024) ? (
+                  <p className="text-[11px] text-muted-foreground">
+                    O texto será enviado primeiro e, em seguida, os anexos na
+                    ordem acima.
+                  </p>
+                ) : null}
               </div>
-              <Textarea
-                id="schedule-msg-text"
-                rows={3}
-                value={contentText}
-                maxLength={
-                  messageType === "text" ? TEXT_MESSAGE_MAX : MEDIA_CAPTION_MAX
-                }
-                onChange={(e) => setContentText(e.target.value)}
-                placeholder={
-                  messageType === "text"
-                    ? "Digite a mensagem que será enviada no WhatsApp..."
-                    : "Adicione uma legenda opcional..."
-                }
-              />
-            </div>
-          ) : null}
+            ) : null}
+          </div>
 
           {/* Data e Hora + Atalhos */}
           <div className="space-y-2">

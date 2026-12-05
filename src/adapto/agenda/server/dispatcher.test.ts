@@ -272,4 +272,76 @@ describe("agenda dispatcher", () => {
     });
     expect(sendPush).toHaveBeenCalledTimes(1);
   });
+
+  it("sends text followed by audio attachment when both are scheduled together", async () => {
+    const row = makeScheduledMessage({
+      message_type: "audio",
+      content_text: "Oi! Segue o áudio explicando:",
+      media_url: "https://cdn/audio.ogg",
+      filename: "explicacao.ogg",
+      attachments: [
+        {
+          kind: "audio",
+          media_url: "https://cdn/audio.ogg",
+          filename: "explicacao.ogg",
+        },
+      ],
+    });
+
+    const fakeDb = {
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            lte: () => ({
+              order: () => ({
+                limit: async () => ({ data: [row], error: null }),
+              }),
+            }),
+          }),
+        }),
+        update: (payload: Record<string, unknown>) => {
+          if (payload.status === "sending") {
+            return {
+              eq: () => ({
+                eq: () => ({
+                  select: () => ({
+                    maybeSingle: async () => ({
+                      data: { ...row, status: "sending", attempts: 1 },
+                      error: null,
+                    }),
+                  }),
+                }),
+              }),
+            };
+          }
+          return {
+            eq: async () => ({ data: null, error: null }),
+          };
+        },
+      }),
+    } as unknown as SupabaseClient;
+
+    const sendMessage = vi
+      .fn()
+      .mockResolvedValueOnce({ messageId: "msg-text", whatsappMessageId: "w1" })
+      .mockResolvedValueOnce({ messageId: "msg-audio", whatsappMessageId: "w2" });
+
+    const result = await processDueScheduledMessages(
+      fakeDb,
+      new Date("2026-12-10T12:01:00.000Z"),
+      { sendMessage },
+    );
+
+    expect(result).toEqual({ sent: 1, failed: 0, recurrencesCreated: 0 });
+    expect(sendMessage).toHaveBeenCalledTimes(2);
+    expect(sendMessage.mock.calls[0]?.[2]).toMatchObject({
+      messageType: "text",
+      contentText: "Oi! Segue o áudio explicando:",
+    });
+    expect(sendMessage.mock.calls[1]?.[2]).toMatchObject({
+      messageType: "audio",
+      mediaUrl: "https://cdn/audio.ogg",
+      filename: "explicacao.ogg",
+    });
+  });
 });

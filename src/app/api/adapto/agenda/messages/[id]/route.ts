@@ -3,6 +3,7 @@ import { requireRole, toErrorResponse } from "@/lib/auth/account";
 import { supabaseAdmin } from "@/lib/automations/admin-client";
 import {
   canEditScheduledMessage,
+  normalizeScheduledAttachments,
   normalizeTimezone,
   validateScheduledMessageInput,
 } from "@/adapto/agenda/rules";
@@ -111,26 +112,36 @@ export async function PATCH(request: Request, context: RouteContext) {
       );
     }
 
-    const mergedType =
-      typeof body.message_type === "string"
-        ? body.message_type
-        : current.message_type;
     const mergedText =
       body.content_text !== undefined
         ? ((body.content_text as string | null) ?? null)
         : current.content_text;
-    const mergedMediaUrl =
-      body.media_url !== undefined
-        ? ((body.media_url as string | null) ?? null)
-        : current.media_url;
-    const mergedMediaPath =
-      body.media_path !== undefined
-        ? ((body.media_path as string | null) ?? null)
-        : current.media_path;
-    const mergedFilename =
-      body.filename !== undefined
-        ? ((body.filename as string | null) ?? null)
-        : current.filename;
+    const mergedAttachments =
+      body.attachments !== undefined
+        ? normalizeScheduledAttachments({ attachments: body.attachments })
+        : body.media_url !== undefined || body.message_type !== undefined
+          ? normalizeScheduledAttachments({
+              message_type:
+                typeof body.message_type === "string"
+                  ? body.message_type
+                  : current.message_type,
+              media_url:
+                body.media_url !== undefined
+                  ? ((body.media_url as string | null) ?? null)
+                  : current.media_url,
+              media_path:
+                body.media_path !== undefined
+                  ? ((body.media_path as string | null) ?? null)
+                  : current.media_path,
+              filename:
+                body.filename !== undefined
+                  ? ((body.filename as string | null) ?? null)
+                  : current.filename,
+            })
+          : normalizeScheduledAttachments(current);
+
+    const primaryAttachment = mergedAttachments[0] ?? null;
+    const mergedType = primaryAttachment ? primaryAttachment.kind : "text";
     const mergedScheduledFor =
       typeof body.scheduled_for === "string"
         ? body.scheduled_for
@@ -151,9 +162,8 @@ export async function PATCH(request: Request, context: RouteContext) {
     const validation = validateScheduledMessageInput({
       contact_id: current.contact_id,
       conversation_id: current.conversation_id,
-      message_type: mergedType as ScheduledMessage["message_type"],
       content_text: mergedText,
-      media_url: mergedMediaUrl,
+      attachments: mergedAttachments,
       scheduled_for: mergedScheduledFor,
       recurrence: mergedRecurrence as ScheduledMessage["recurrence"],
       recurrence_interval: mergedInterval,
@@ -167,12 +177,11 @@ export async function PATCH(request: Request, context: RouteContext) {
       .from("adapto_scheduled_messages")
       .update({
         message_type: mergedType,
-        content_text:
-          mergedType === "audio" ? null : mergedText?.trim() || null,
-        media_url: mergedType === "text" ? null : mergedMediaUrl?.trim() || null,
-        media_path:
-          mergedType === "text" ? null : mergedMediaPath?.trim() || null,
-        filename: mergedType === "text" ? null : mergedFilename?.trim() || null,
+        content_text: mergedText?.trim() || null,
+        media_url: primaryAttachment?.media_url ?? null,
+        media_path: primaryAttachment?.media_path ?? null,
+        filename: primaryAttachment?.filename ?? null,
+        attachments: mergedAttachments,
         scheduled_for: new Date(mergedScheduledFor).toISOString(),
         timezone:
           typeof body.timezone === "string"
@@ -217,7 +226,7 @@ export async function DELETE(_request: Request, context: RouteContext) {
 
     const { data: existing } = await supabase
       .from("adapto_scheduled_messages")
-      .select("id, status, media_path")
+      .select("id, status, media_path, attachments")
       .eq("id", id)
       .eq("account_id", accountId)
       .maybeSingle();
@@ -239,21 +248,31 @@ export async function DELETE(_request: Request, context: RouteContext) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    // GC best-effort do arquivo em chat-media se nunca foi enviado e nenhuma
-    // outra ocorrência recorrente depende dele.
-    const mediaPath = existing.media_path as string | null;
-    if (mediaPath && existing.status !== "sent") {
-      const { count } = await supabase
-        .from("adapto_scheduled_messages")
-        .select("id", { count: "exact", head: true })
-        .eq("account_id", accountId)
-        .eq("media_path", mediaPath);
+    // GC best-effort dos arquivos em chat-media se nunca foram enviados e
+    // nenhuma outra ocorrência recorrente depende deles.
+    if (existing.status !== "sent") {
+      const candidatePaths = new Set<string>();
+      const legacyPath = existing.media_path as string | null;
+      if (legacyPath) candidatePaths.add(legacyPath);
+      for (const att of normalizeScheduledAttachments({
+        attachments: existing.attachments,
+      })) {
+        if (att.media_path) candidatePaths.add(att.media_path);
+      }
 
-      if ((count ?? 0) === 0) {
-        await supabase.storage
-          .from(CHAT_MEDIA_BUCKET)
-          .remove([mediaPath])
-          .catch(() => undefined);
+      for (const path of candidatePaths) {
+        const { count } = await supabase
+          .from("adapto_scheduled_messages")
+          .select("id", { count: "exact", head: true })
+          .eq("account_id", accountId)
+          .or(`media_path.eq.${path},attachments.cs.[{"media_path":"${path}"}]`);
+
+        if ((count ?? 0) === 0) {
+          await supabase.storage
+            .from(CHAT_MEDIA_BUCKET)
+            .remove([path])
+            .catch(() => undefined);
+        }
       }
     }
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireRole, toErrorResponse } from "@/lib/auth/account";
 import {
+  normalizeScheduledAttachments,
   normalizeTimezone,
   validateScheduledMessageInput,
 } from "@/adapto/agenda/rules";
@@ -158,7 +159,9 @@ export async function POST(request: Request) {
       }
     }
 
-    const messageType = body.message_type ?? "text";
+    const attachments = normalizeScheduledAttachments(body);
+    const primaryAttachment = attachments[0] ?? null;
+    const messageType = primaryAttachment ? primaryAttachment.kind : "text";
     const recurrence = body.recurrence ?? "none";
 
     const { data, error } = await supabase
@@ -170,12 +173,11 @@ export async function POST(request: Request) {
         conversation_id: conversationId,
         deal_id: dealId,
         message_type: messageType,
-        content_text:
-          messageType === "audio" ? null : body.content_text?.trim() || null,
-        media_url: messageType === "text" ? null : body.media_url?.trim() || null,
-        media_path:
-          messageType === "text" ? null : body.media_path?.trim() || null,
-        filename: messageType === "text" ? null : body.filename?.trim() || null,
+        content_text: body.content_text?.trim() || null,
+        media_url: primaryAttachment?.media_url ?? null,
+        media_path: primaryAttachment?.media_path ?? null,
+        filename: primaryAttachment?.filename ?? null,
+        attachments,
         scheduled_for: new Date(body.scheduled_for).toISOString(),
         timezone: normalizeTimezone(body.timezone),
         recurrence,

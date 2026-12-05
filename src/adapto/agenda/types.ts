@@ -25,12 +25,25 @@ export const WHATSAPP_REMINDER_STATUSES = [
 ] as const;
 export type WhatsAppReminderStatus = (typeof WHATSAPP_REMINDER_STATUSES)[number];
 
-export const SCHEDULED_MESSAGE_TYPES = [
-  "text",
+export const SCHEDULED_ATTACHMENT_KINDS = [
   "image",
   "video",
   "document",
   "audio",
+] as const;
+export type ScheduledAttachmentKind =
+  (typeof SCHEDULED_ATTACHMENT_KINDS)[number];
+
+export interface ScheduledMessageAttachment {
+  kind: ScheduledAttachmentKind;
+  media_url: string;
+  media_path?: string | null;
+  filename?: string | null;
+}
+
+export const SCHEDULED_MESSAGE_TYPES = [
+  "text",
+  ...SCHEDULED_ATTACHMENT_KINDS,
 ] as const;
 export type ScheduledMessageType = (typeof SCHEDULED_MESSAGE_TYPES)[number];
 
@@ -126,6 +139,7 @@ export interface ScheduledMessage {
   media_url: string | null;
   media_path: string | null;
   filename: string | null;
+  attachments?: ScheduledMessageAttachment[] | null;
   scheduled_for: string;
   timezone: string;
   recurrence: ScheduledMessageRecurrence;
@@ -190,6 +204,7 @@ export interface CreateScheduledMessageInput {
   media_url?: string | null;
   media_path?: string | null;
   filename?: string | null;
+  attachments?: ScheduledMessageAttachment[] | null;
   scheduled_for: string;
   timezone?: string | null;
   recurrence?: ScheduledMessageRecurrence;

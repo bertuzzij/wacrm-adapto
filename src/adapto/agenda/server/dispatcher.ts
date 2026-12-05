@@ -10,6 +10,8 @@ import { sendPushToAccount, type PushPayload, type PushResult } from "@/adapto/p
 import {
   computeNextRecurrence,
   DEFAULT_TIMEZONE,
+  normalizeScheduledAttachments,
+  planScheduledDeliverySteps,
   renderReminderTemplate,
 } from "../rules";
 import type { AgendaEvent, ScheduledMessage } from "../types";
@@ -228,21 +230,35 @@ async function executeClaimedScheduledMessage(
         .eq("id", row.id);
     }
 
-    const result = await sendMessage(db, row.account_id, {
-      conversationId,
-      messageType: row.message_type,
-      contentText: row.content_text ?? undefined,
-      mediaUrl: row.media_url ?? undefined,
-      filename: row.filename ?? undefined,
-      senderId: row.created_by ?? undefined,
-    });
+    const normalizedAttachments = normalizeScheduledAttachments(row);
+    const deliverySteps = planScheduledDeliverySteps(
+      row.content_text,
+      normalizedAttachments,
+    );
+
+    if (deliverySteps.length === 0) {
+      throw new Error("Agendamento sem texto nem anexos válidos para envio.");
+    }
+
+    let lastMessageId: string | null = null;
+    for (const step of deliverySteps) {
+      const result = await sendMessage(db, row.account_id, {
+        conversationId,
+        messageType: step.messageType,
+        contentText: step.contentText,
+        mediaUrl: step.mediaUrl,
+        filename: step.filename,
+        senderId: row.created_by ?? undefined,
+      });
+      lastMessageId = result.messageId;
+    }
 
     await db
       .from("adapto_scheduled_messages")
       .update({
         status: "sent",
         sent_at: now.toISOString(),
-        sent_message_id: result.messageId,
+        sent_message_id: lastMessageId,
         locked_at: null,
         error_message: null,
       })
@@ -272,6 +288,7 @@ async function executeClaimedScheduledMessage(
             media_url: row.media_url,
             media_path: row.media_path,
             filename: row.filename,
+            attachments: normalizedAttachments,
             scheduled_for: nextScheduledFor,
             timezone: row.timezone || DEFAULT_TIMEZONE,
             recurrence: row.recurrence,

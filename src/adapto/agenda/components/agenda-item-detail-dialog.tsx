@@ -42,6 +42,7 @@ import {
   EVENT_TYPE_META,
   formatRecurrenceLabel,
   formatReminderOffsetLabel,
+  normalizeScheduledAttachments,
 } from "../rules";
 import type { AgendaEvent, AgendaFeedItem, ScheduledMessage } from "../types";
 
@@ -484,40 +485,65 @@ export function AgendaItemDetailDialog({
           </div>
 
           {/* Conteúdo */}
-          <div className="space-y-2 rounded-lg border border-border bg-muted/20 p-3">
-            {msg.media_url ? (
-              <div className="space-y-2">
-                {msg.message_type === "image" ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={msg.media_url}
-                    alt={msg.filename ?? "Imagem agendada"}
-                    className="max-h-48 rounded-md object-contain"
-                  />
-                ) : (
-                  <a
-                    href={msg.media_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-2 text-xs font-medium text-primary hover:underline"
-                  >
-                    <Paperclip className="h-3.5 w-3.5" />
-                    {msg.filename || `Anexo (${msg.message_type})`}
-                  </a>
-                )}
-              </div>
-            ) : null}
+          {(() => {
+            const msgAttachments = normalizeScheduledAttachments(msg);
+            return (
+              <div className="space-y-2.5 rounded-lg border border-border bg-muted/20 p-3">
+                {msg.content_text ? (
+                  <p className="whitespace-pre-wrap text-sm text-foreground">
+                    {msg.content_text}
+                  </p>
+                ) : null}
 
-            {msg.content_text ? (
-              <p className="whitespace-pre-wrap text-sm text-foreground">
-                {msg.content_text}
-              </p>
-            ) : !msg.media_url ? (
-              <p className="text-xs italic text-muted-foreground">
-                Sem texto.
-              </p>
-            ) : null}
-          </div>
+                {msgAttachments.length > 0 ? (
+                  <div className="space-y-2">
+                    {msgAttachments.map((att, idx) => (
+                      <div
+                        key={`${att.media_url}-${idx}`}
+                        className="rounded-md border border-border bg-card p-2"
+                      >
+                        {att.kind === "image" ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={att.media_url}
+                            alt={att.filename ?? "Imagem agendada"}
+                            className="max-h-48 rounded object-contain"
+                          />
+                        ) : att.kind === "audio" ? (
+                          <div className="space-y-1">
+                            <p className="text-xs font-medium text-muted-foreground">
+                              {att.filename || "Áudio anexado"}
+                            </p>
+                            <audio
+                              src={att.media_url}
+                              controls
+                              className="w-full"
+                            />
+                          </div>
+                        ) : (
+                          <a
+                            href={att.media_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-2 text-xs font-medium text-primary hover:underline"
+                          >
+                            <Paperclip className="h-3.5 w-3.5" />
+                            {att.filename || `Anexo (${att.kind})`}
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+
+                {!msg.content_text && msgAttachments.length === 0 ? (
+                  <p className="text-xs italic text-muted-foreground">
+                    Sem texto.
+                  </p>
+                ) : null}
+              </div>
+            );
+          })()}
 
           {msg.cancel_on_reply ? (
             <p className="text-xs text-muted-foreground">

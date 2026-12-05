@@ -20,6 +20,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useCan } from "@/hooks/use-can";
 import { Button } from "@/components/ui/button";
 import { useAgendaRealtime } from "../hooks/use-agenda-realtime";
+import { normalizeScheduledAttachments } from "../rules";
 import { ScheduleMessageDialog } from "./schedule-message-dialog";
 import type { ScheduledMessage } from "../types";
 
@@ -148,12 +149,18 @@ export function ConversationScheduledBanner({
                         Recorrente
                       </span>
                     ) : null}
-                    {msg.media_url ? (
-                      <span className="inline-flex items-center gap-0.5 rounded bg-muted px-1 py-0.5 text-[10px] text-muted-foreground">
-                        <Paperclip className="h-2.5 w-2.5" />
-                        {msg.message_type}
-                      </span>
-                    ) : null}
+                    {(() => {
+                      const atts = normalizeScheduledAttachments(msg);
+                      if (atts.length === 0) return null;
+                      return (
+                        <span className="inline-flex items-center gap-0.5 rounded bg-muted px-1 py-0.5 text-[10px] text-muted-foreground">
+                          <Paperclip className="h-2.5 w-2.5" />
+                          {atts.length === 1
+                            ? atts[0].kind
+                            : `${atts.length} anexos`}
+                        </span>
+                      );
+                    })()}
                     {msg.cancel_on_reply ? (
                       <span className="rounded bg-amber-500/10 px-1 py-0.5 text-[10px] text-amber-600 dark:text-amber-400">
                         Cancela se responder

@@ -1,6 +1,7 @@
 import {
   AGENDA_EVENT_STATUSES,
   AGENDA_EVENT_TYPES,
+  SCHEDULED_ATTACHMENT_KINDS,
   SCHEDULED_MESSAGE_RECURRENCES,
   SCHEDULED_MESSAGE_TYPES,
   type AgendaEventStatus,
@@ -8,6 +9,8 @@ import {
   type AgendaFeedItem,
   type CreateAgendaEventInput,
   type CreateScheduledMessageInput,
+  type ScheduledAttachmentKind,
+  type ScheduledMessageAttachment,
   type ScheduledMessageRecurrence,
   type ScheduledMessageStatus,
   type ScheduledMessageType,
@@ -16,6 +19,7 @@ import {
 export const DEFAULT_TIMEZONE = "America/Sao_Paulo";
 export const MEDIA_CAPTION_MAX = 1024;
 export const TEXT_MESSAGE_MAX = 4096;
+export const MAX_SCHEDULED_ATTACHMENTS = 5;
 
 export const DEFAULT_WHATSAPP_REMINDER_TEMPLATE =
   'Olá {{nome}}, lembrete do nosso compromisso "{{titulo}}" em {{data}} às {{hora}}.';
@@ -104,6 +108,120 @@ export function isScheduledMessageType(
     typeof value === "string" &&
     (SCHEDULED_MESSAGE_TYPES as readonly string[]).includes(value)
   );
+}
+
+export function isScheduledAttachmentKind(
+  value: unknown,
+): value is ScheduledAttachmentKind {
+  return (
+    typeof value === "string" &&
+    (SCHEDULED_ATTACHMENT_KINDS as readonly string[]).includes(value)
+  );
+}
+
+/**
+ * Normaliza a lista de anexos de uma mensagem agendada, aceitando o novo
+ * formato `attachments[]` ou fazendo fallback automático para as colunas
+ * legadas (`message_type` + `media_url`).
+ */
+export function normalizeScheduledAttachments(input: {
+  attachments?: unknown;
+  message_type?: string | null;
+  media_url?: string | null;
+  media_path?: string | null;
+  filename?: string | null;
+}): ScheduledMessageAttachment[] {
+  if (Array.isArray(input.attachments) && input.attachments.length > 0) {
+    const clean: ScheduledMessageAttachment[] = [];
+    for (const raw of input.attachments) {
+      if (!raw || typeof raw !== "object") continue;
+      const rec = raw as Record<string, unknown>;
+      const kind = rec.kind;
+      const url = typeof rec.media_url === "string" ? rec.media_url.trim() : "";
+      if (!isScheduledAttachmentKind(kind) || !url) continue;
+      clean.push({
+        kind,
+        media_url: url,
+        media_path:
+          typeof rec.media_path === "string" && rec.media_path.trim()
+            ? rec.media_path.trim()
+            : null,
+        filename:
+          typeof rec.filename === "string" && rec.filename.trim()
+            ? rec.filename.trim()
+            : null,
+      });
+    }
+    if (clean.length > 0) return clean;
+  }
+
+  const legacyUrl = (input.media_url ?? "").trim();
+  if (legacyUrl && isScheduledAttachmentKind(input.message_type)) {
+    return [
+      {
+        kind: input.message_type,
+        media_url: legacyUrl,
+        media_path: input.media_path?.trim() || null,
+        filename: input.filename?.trim() || null,
+      },
+    ];
+  }
+
+  return [];
+}
+
+export interface PlannedDeliveryStep {
+  messageType: ScheduledMessageType;
+  contentText?: string;
+  mediaUrl?: string;
+  filename?: string;
+}
+
+/**
+ * Converte texto + lista opcional de anexos na sequência exata de mensagens
+ * WhatsApp a enviar:
+ * - Sem anexos: 1 mensagem de texto.
+ * - 1 anexo (imagem/vídeo/documento) + texto até 1024 chars: 1 mensagem de
+ *   mídia levando o texto como legenda.
+ * - Áudio + texto, texto longo (>1024 chars) + mídia, ou múltiplos anexos:
+ *   envia o texto primeiro (se houver) e depois cada anexo em ordem.
+ */
+export function planScheduledDeliverySteps(
+  contentText: string | null | undefined,
+  attachments: readonly ScheduledMessageAttachment[],
+): PlannedDeliveryStep[] {
+  const text = (contentText ?? "").trim();
+
+  if (attachments.length === 0) {
+    return text ? [{ messageType: "text", contentText: text }] : [];
+  }
+
+  if (attachments.length === 1) {
+    const only = attachments[0];
+    if (only.kind !== "audio" && text.length <= MEDIA_CAPTION_MAX) {
+      return [
+        {
+          messageType: only.kind,
+          contentText: text || undefined,
+          mediaUrl: only.media_url,
+          filename: only.filename ?? undefined,
+        },
+      ];
+    }
+  }
+
+  const steps: PlannedDeliveryStep[] = [];
+  if (text) {
+    steps.push({ messageType: "text", contentText: text });
+  }
+  for (const att of attachments) {
+    steps.push({
+      messageType: att.kind,
+      mediaUrl: att.media_url,
+      filename: att.filename ?? undefined,
+    });
+  }
+  return steps;
 }
 
 export function isScheduledMessageRecurrence(
@@ -241,37 +359,62 @@ export function validateScheduledMessageInput(
     };
   }
 
-  const messageType = input.message_type ?? "text";
-  if (!isScheduledMessageType(messageType)) {
+  if (input.message_type !== undefined && !isScheduledMessageType(input.message_type)) {
     return { ok: false, error: "Tipo de mensagem agendada inválido." };
   }
 
-  const contentText = (input.content_text ?? "").trim();
-  const mediaUrl = (input.media_url ?? "").trim();
+  if (input.attachments !== undefined && input.attachments !== null) {
+    if (!Array.isArray(input.attachments)) {
+      return { ok: false, error: "Lista de anexos inválida." };
+    }
+    if (input.attachments.length > MAX_SCHEDULED_ATTACHMENTS) {
+      return {
+        ok: false,
+        error: `Você pode adicionar no máximo ${MAX_SCHEDULED_ATTACHMENTS} anexos por agendamento.`,
+      };
+    }
+    for (const item of input.attachments) {
+      if (
+        !item ||
+        !isScheduledAttachmentKind(item.kind) ||
+        !(item.media_url ?? "").trim()
+      ) {
+        return {
+          ok: false,
+          error: "Um dos anexos informados está incompleto ou inválido.",
+        };
+      }
+    }
+  }
 
-  if (messageType === "text") {
-    if (!contentText) {
-      return { ok: false, error: "Digite o texto da mensagem a ser agendada." };
-    }
-    if (contentText.length > TEXT_MESSAGE_MAX) {
-      return {
-        ok: false,
-        error: `A mensagem excede o limite de ${TEXT_MESSAGE_MAX} caracteres.`,
-      };
-    }
-  } else {
-    if (!mediaUrl) {
-      return {
-        ok: false,
-        error: "Anexe um arquivo para agendar uma mensagem de mídia.",
-      };
-    }
-    if (messageType !== "audio" && contentText.length > MEDIA_CAPTION_MAX) {
-      return {
-        ok: false,
-        error: `A legenda da mídia excede ${MEDIA_CAPTION_MAX} caracteres.`,
-      };
-    }
+  const contentText = (input.content_text ?? "").trim();
+  const attachments = normalizeScheduledAttachments(input);
+
+  // Retrocompatibilidade: se o chamador especificou explicitamente um tipo de
+  // mídia sem enviar nenhum anexo nem media_url, rejeita.
+  if (
+    input.message_type &&
+    input.message_type !== "text" &&
+    attachments.length === 0
+  ) {
+    return {
+      ok: false,
+      error: "Anexe um arquivo para agendar uma mensagem de mídia.",
+    };
+  }
+
+  if (!contentText && attachments.length === 0) {
+    return {
+      ok: false,
+      error: "Digite uma mensagem de texto ou adicione pelo menos um anexo.",
+    };
+  }
+
+  if (contentText.length > TEXT_MESSAGE_MAX) {
+    return {
+      ok: false,
+      error: `A mensagem excede o limite de ${TEXT_MESSAGE_MAX} caracteres.`,
+    };
   }
 
   const scheduledFor = parseIsoDate(input.scheduled_for);

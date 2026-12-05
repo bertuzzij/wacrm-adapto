@@ -45,6 +45,7 @@ import {
   buildWeekDays,
   EVENT_TYPE_META,
   groupFeedItemsByDay,
+  normalizeScheduledAttachments,
   toDateKey,
 } from "../rules";
 import type {
@@ -511,12 +512,16 @@ export function AgendaWorkspace() {
                 Recorrente
               </span>
             ) : null}
-            {msg.media_url ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/50 px-2 py-0.5 text-[10px] text-muted-foreground">
-                <Paperclip className="h-2.5 w-2.5" />
-                {msg.message_type}
-              </span>
-            ) : null}
+            {(() => {
+              const atts = normalizeScheduledAttachments(msg);
+              if (atts.length === 0) return null;
+              return (
+                <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/50 px-2 py-0.5 text-[10px] text-muted-foreground">
+                  <Paperclip className="h-2.5 w-2.5" />
+                  {atts.length === 1 ? atts[0].kind : `${atts.length} anexos`}
+                </span>
+              );
+            })()}
           </div>
           <p className="mt-1 text-sm font-semibold text-foreground">
             {contactLabel}

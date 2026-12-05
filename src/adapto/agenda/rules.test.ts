@@ -7,7 +7,9 @@ import {
   computeReminderAt,
   formatRecurrenceLabel,
   formatReminderOffsetLabel,
+  normalizeScheduledAttachments,
   normalizeTimezone,
+  planScheduledDeliverySteps,
   renderReminderTemplate,
   validateAgendaEventInput,
   validateScheduledMessageInput,
@@ -119,6 +121,80 @@ describe("agenda rules", () => {
         recurrence_until: "2026-12-09T15:00:00.000Z",
       }).ok,
     ).toBe(false);
+
+    expect(
+      validateScheduledMessageInput({
+        contact_id: "c1",
+        content_text: "Oi! Segue o áudio com os detalhes",
+        attachments: [
+          {
+            kind: "audio",
+            media_url: "https://example.supabase.co/storage/v1/object/public/chat-media/a.ogg",
+            filename: "detalhes.ogg",
+          },
+        ],
+        scheduled_for: "2026-12-10T15:00:00.000Z",
+      }),
+    ).toEqual({ ok: true });
+  });
+
+  it("plans WhatsApp delivery steps for text + optional attachments", () => {
+    // Texto puro
+    expect(planScheduledDeliverySteps("Olá!", [])).toEqual([
+      { messageType: "text", contentText: "Olá!" },
+    ]);
+
+    // 1 imagem + texto curto -> 1 mensagem com legenda
+    expect(
+      planScheduledDeliverySteps("Segue a foto", [
+        { kind: "image", media_url: "https://cdn/img.jpg", filename: "img.jpg" },
+      ]),
+    ).toEqual([
+      {
+        messageType: "image",
+        contentText: "Segue a foto",
+        mediaUrl: "https://cdn/img.jpg",
+        filename: "img.jpg",
+      },
+    ]);
+
+    // Texto + áudio -> envia texto primeiro e depois o áudio
+    expect(
+      planScheduledDeliverySteps("Ouça esse recado", [
+        { kind: "audio", media_url: "https://cdn/a.ogg", filename: "a.ogg" },
+      ]),
+    ).toEqual([
+      { messageType: "text", contentText: "Ouça esse recado" },
+      { messageType: "audio", mediaUrl: "https://cdn/a.ogg", filename: "a.ogg" },
+    ]);
+
+    // Texto + múltiplos anexos -> texto primeiro, depois cada anexo em ordem
+    expect(
+      planScheduledDeliverySteps("Proposta completa", [
+        { kind: "document", media_url: "https://cdn/p.pdf", filename: "p.pdf" },
+        { kind: "audio", media_url: "https://cdn/a.ogg", filename: "a.ogg" },
+      ]),
+    ).toEqual([
+      { messageType: "text", contentText: "Proposta completa" },
+      { messageType: "document", mediaUrl: "https://cdn/p.pdf", filename: "p.pdf" },
+      { messageType: "audio", mediaUrl: "https://cdn/a.ogg", filename: "a.ogg" },
+    ]);
+
+    // Fallback de colunas legadas
+    expect(
+      normalizeScheduledAttachments({
+        message_type: "image",
+        media_url: "https://cdn/legacy.png",
+        filename: "legacy.png",
+      }),
+    ).toEqual([
+      {
+        kind: "image",
+        media_url: "https://cdn/legacy.png",
+        media_path: null,
+        filename: "legacy.png",
+      },
+    ]);
   });
 
   it("computes next recurrence for daily, weekly, and monthly (with end-of-month clamping)", () => {
