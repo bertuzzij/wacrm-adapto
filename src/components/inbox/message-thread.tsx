@@ -51,6 +51,7 @@ import {
 } from "./message-composer";
 import { TemplatePicker } from "./template-picker";
 import { AiThreadBanner } from "./ai-thread-banner";
+import { ConversationAiAgentBar } from "@/adapto/ai-orchestration/components/conversation-agent-bar";
 import { useEntitlements } from "@/adapto/entitlements/context";
 import { buildReplyPreview } from "./reply-quote";
 import {
@@ -1704,18 +1705,25 @@ export function MessageThread({
           after a handoff. Renders nothing unless the account has
           auto-reply configured and the ai_agents module enabled. */}
       {aiEnabled ? (
-        <AiThreadBanner
-          conversationId={conversation.id}
-          disabled={conversation.ai_autoreply_disabled ?? false}
-          handoffSummary={conversation.ai_handoff_summary}
-          assignedAgentId={assignedAgentId}
-          currentUserId={user?.id}
-          onChange={(patch) => {
-            if ("assigned_agent_id" in patch) {
-              onAssignChange(conversation.id, patch.assigned_agent_id ?? null);
-            }
-          }}
-        />
+        <>
+          <AiThreadBanner
+            conversationId={conversation.id}
+            disabled={conversation.ai_autoreply_disabled ?? false}
+            handoffSummary={conversation.ai_handoff_summary}
+            assignedAgentId={assignedAgentId}
+            currentUserId={user?.id}
+            onChange={(patch) => {
+              if ("assigned_agent_id" in patch) {
+                onAssignChange(conversation.id, patch.assigned_agent_id ?? null);
+              }
+            }}
+          />
+          <ConversationAiAgentBar
+            conversationId={conversation.id}
+            disabled={conversation.ai_autoreply_disabled ?? false}
+            assignedAgentId={assignedAgentId}
+          />
+        </>
       ) : null}
 
       {/* Mensagens agendadas pendentes para esta conversa */}

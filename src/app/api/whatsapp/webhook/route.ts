@@ -23,6 +23,7 @@ import { readCappedBody } from '@/lib/whatsapp/webhook-body'
 import { resumeAwaitingReply, runAutomationsForTrigger } from '@/lib/automations/engine'
 import { dispatchInboundToFlows } from '@/lib/flows/engine'
 import { dispatchInboundToAiReply } from '@/lib/ai/auto-reply'
+import { dispatchInboundToAiOrchestrator } from '@/adapto/ai-orchestration/server/orchestrator'
 import { dispatchWebhookEvent } from '@/lib/webhooks/deliver'
 import { sendPushToAccount } from '@/adapto/push/sender'
 import { buildPushPayload } from '@/adapto/push/payload'
@@ -1241,13 +1242,22 @@ async function processMessage(
     }
 
     if (aiEnabled && !contentConsumed && !interactiveReplyId && inboundText.trim()) {
-      await dispatchInboundToAiReply({
+      const handledByOrchestrator = await dispatchInboundToAiOrchestrator({
         accountId,
         conversationId: conversation.id,
         contactId: contactRecord.id,
         configOwnerUserId,
         inboundMessageId: message.id,
       })
+      if (!handledByOrchestrator) {
+        await dispatchInboundToAiReply({
+          accountId,
+          conversationId: conversation.id,
+          contactId: contactRecord.id,
+          configOwnerUserId,
+          inboundMessageId: message.id,
+        })
+      }
     }
   })()
 

@@ -55,6 +55,7 @@ estiver, ou o código deveria estar aqui, ou a lista está desatualizada.
 | `src/types/index.ts`, `src/app/(dashboard)/notifications/page.tsx` | amplia `NotificationType` (`task_reminder`, `task_assigned`), ícone e navegação para `/tasks` | exibe e direciona lembretes e atribuições de tarefas |
 | `src/components/inbox/contact-sidebar.tsx`, `src/components/inbox/message-actions.tsx`, `src/components/inbox/message-thread.tsx` | `<ContactTasksPanel />` na barra lateral + ação `Criar tarefa` no menu de mensagem com `<TaskDialog />` | criar/acompanhar tarefas direto do chat ou de uma mensagem específica (incluindo encaminhamento para outro lead) |
 | `src/app/(dashboard)/inbox/page.tsx`, `src/components/inbox/contact-sidebar.tsx` | passa `conversation={activeConversation}` e monta `<ConversationSummaryPanel />` (condicionado a `ai_agents`) | resumo estruturado de conversa com IA na barra lateral do lead, salvo por conversa e compartilhado com a equipe |
+| `src/app/(dashboard)/agents/page.tsx`, `src/app/api/whatsapp/webhook/route.ts`, `src/components/inbox/message-thread.tsx` | aba `orchestration` (`<AiOrchestrationWorkspace />` + `<OrchestratedPlayground />`), hook `dispatchInboundToAiOrchestrator()` antes do auto-reply legado e `<ConversationAiAgentBar />` na Inbox | orquestração multi-agente de IA, regras de roteamento (intenção/palavras-chave/tags), fallback em 4 níveis e troca de especialista |
 | `Dockerfile` | `ARG`/`ENV` trocados de `NEXT_PUBLIC_VAPID_PUBLIC_KEY` para `NEXT_PUBLIC_ONESIGNAL_APP_ID` | `NEXT_PUBLIC_*` é inlinado em build time |
 | `docker-compose.yml` | mesmo build arg, idem | idem |
 | `.env.local.example` | bloco VAPID substituído pelo bloco OneSignal | documenta as variáveis novas sem valores reais |
@@ -95,6 +96,7 @@ e a chave `Inbox.sessionTimer.noWindow`.
 | `pipeline-products/` | catálogo de produtos da conta, itens vinculados ao negócio (`deal_products`) com recálculo automático de `deals.value` via trigger SQL, chips nos cards, botão Editar e faturamento em "Ganhos neste mês" |
 | `agenda/` | agenda unificada (`/agenda`: compromissos + tarefas datadas + mensagens agendadas), envio programado de texto/mídia com recorrência e cancelamento ao responder, lembretes internos/Push e WhatsApp para clientes, disparador automático via `src/instrumentation.ts` + `/api/adapto/agenda/cron` |
 | `tasks/` | módulo core de Tarefas (`/tasks`: lista priorizada Hoje/Programadas/Sem prazo/Concluídas + cards de categoria), encaminhamento de itens para outro lead, vínculo com chats/mensagens/mensagens agendadas/compromissos/negócios, checklist interno, lembretes internos/Push e painel na Inbox |
+| `ai-orchestration/` | orquestração multi-agente de IA na aba **Roteamento & Agentes** (`/agents`): especialistas com prompt/modelo/KB filtrada próprios, regras priorizadas (intenção IA, palavras-chave, tags) para IA ou humano, política de fallback em 4 níveis (sem match, handoff, limite e erro com modelo reserva), Playground com trace e seletor na Inbox |
 
 ## Servidor e cliente
 

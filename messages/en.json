@@ -2868,6 +2868,7 @@
     "title": "AI Agents",
     "description": "Your bring-your-own-key AI agent — set it up, then test it in the playground before it replies to customers in the inbox.",
     "tabPlayground": "Playground",
+    "tabOrchestration": "Routing & Agents",
     "tabSetup": "Setup",
     "tabUsage": "Usage",
     "playground": {

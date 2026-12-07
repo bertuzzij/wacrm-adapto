@@ -2868,6 +2868,7 @@
     "title": "Agentes de IA",
     "description": "Tu agente de IA con clave propia: configúralo y pruébalo en el playground antes de que responda a los clientes en la bandeja de entrada.",
     "tabPlayground": "Playground",
+    "tabOrchestration": "Enrutamiento y Agentes",
     "tabSetup": "Configuración",
     "tabUsage": "Uso",
     "playground": {
