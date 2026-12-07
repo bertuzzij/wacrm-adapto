@@ -51,6 +51,7 @@ estiver, ou o código deveria estar aqui, ou a lista está desatualizada.
 | `src/types/index.ts`, `src/app/(dashboard)/notifications/page.tsx` | amplia `NotificationType` (`agenda_reminder`, `scheduled_message_failed`), ícones e navegação para `/agenda` | exibe e direciona lembretes da Agenda e falhas de envio agendado |
 | `src/app/api/whatsapp/webhook/route.ts` | chama `cancelScheduledMessagesOnInboundReply()` em mensagens recebidas (não backfill) | cancela automaticamente mensagens agendadas com `cancel_on_reply=true` quando o cliente responde antes |
 | `src/components/inbox/message-composer.tsx`, `src/components/inbox/message-thread.tsx`, `src/components/inbox/contact-sidebar.tsx` | `<InboxScheduleButton />`, `<ConversationScheduledBanner />` e `<ContactAgendaPanel />` | agendar texto/mídia direto da Inbox, gerenciar pendências na conversa e ver/criar compromissos no painel do contato |
+| `src/app/(dashboard)/inbox/page.tsx`, `src/components/inbox/contact-sidebar.tsx` | passa `conversation={activeConversation}` e monta `<ConversationSummaryPanel />` (condicionado a `ai_agents`) | resumo estruturado de conversa com IA na barra lateral do lead, salvo por conversa e compartilhado com a equipe |
 | `Dockerfile` | `ARG`/`ENV` trocados de `NEXT_PUBLIC_VAPID_PUBLIC_KEY` para `NEXT_PUBLIC_ONESIGNAL_APP_ID` | `NEXT_PUBLIC_*` é inlinado em build time |
 | `docker-compose.yml` | mesmo build arg, idem | idem |
 | `.env.local.example` | bloco VAPID substituído pelo bloco OneSignal | documenta as variáveis novas sem valores reais |

@@ -601,6 +601,65 @@
       "addNotePlaceholder": "Agregar una nota...",
       "deleteConversation": "Eliminar conversación",
       "deleteConversationHint": "Elimina los mensajes permanentemente",
+      "summary": {
+        "title": "Resumen IA",
+        "plainHeader": "Resumen IA de la conversación",
+        "emptyHint": "Genera un resumen estructurado de los últimos mensajes para entender el contexto rápidamente.",
+        "windowLabel": "Últimos msgs",
+        "generate": "Generar resumen",
+        "generating": "Analizando {count} msgs...",
+        "generated": "Resumen actualizado",
+        "generateFailed": "No se pudo generar el resumen",
+        "noMessages": "Aún no hay suficientes mensajes para resumir",
+        "notConfiguredHint": "Configura una clave de IA en Configuración para generar resúmenes de conversaciones.",
+        "notConfiguredToast": "Configura una clave de IA en Configuración → IA",
+        "openAiSettings": "Abrir Configuración de IA",
+        "viewerOnly": "Solo los agentes pueden generar o actualizar resúmenes.",
+        "refresh": "Actualizar resumen",
+        "expand": "Expandir resumen",
+        "collapse": "Contraer resumen",
+        "outdated": "Hay mensajes nuevos desde el resumen",
+        "outdatedCount": "Desactualizado · +{count} nuevos",
+        "update": "Actualizar",
+        "updating": "Actualizando...",
+        "nextStep": "Próximo paso",
+        "showMissing": "{count} campos no identificados",
+        "hideMissing": "Ocultar campos no identificados",
+        "notIdentified": "No mencionado en los mensajes analizados",
+        "meta": "Basado en {count} msgs · {time}",
+        "copy": "Copiar",
+        "copied": "Resumen copiado",
+        "copyFailed": "No se pudo copiar el resumen",
+        "saveNote": "Guardar nota",
+        "savedAsNote": "Resumen guardado en las notas del contacto",
+        "saveNoteFailed": "No se pudo guardar en las notas",
+        "fields": {
+          "context": {
+            "label": "Contexto",
+            "subtitle": "lo que sabemos"
+          },
+          "objective": {
+            "label": "Objetivo",
+            "subtitle": "lo que busca"
+          },
+          "need": {
+            "label": "Necesidad",
+            "subtitle": "lo que necesita"
+          },
+          "timing": {
+            "label": "Timing",
+            "subtitle": "cuándo avanza"
+          },
+          "authority": {
+            "label": "Autoridad",
+            "subtitle": "quién participa"
+          },
+          "solution": {
+            "label": "Tipo de solución",
+            "subtitle": "qué lo atiende"
+          }
+        }
+      },
       "dealPanel": {
         "addToPipeline": "Agregar contacto al pipeline",
         "addShort": "Agregar",

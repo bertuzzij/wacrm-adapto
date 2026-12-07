@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useEntitlements } from "@/adapto/entitlements/context";
 import { cn } from "@/lib/utils";
-import type { Contact, Deal, ContactNote, Tag } from "@/types";
+import type { Contact, Conversation, Deal, ContactNote, Tag } from "@/types";
 import {
   Phone,
   Mail,
@@ -25,22 +25,31 @@ import { useTranslations } from "next-intl";
 import { contactHandle } from "@/lib/whatsapp/wa-identity";
 import { InboxDealPanel } from "@/adapto/pipeline-intake/inbox-deal-panel";
 import { ContactAgendaPanel } from "@/adapto/agenda/components/contact-agenda-panel";
+import { ConversationSummaryPanel } from "@/adapto/inbox/conversation-summary/conversation-summary-panel";
 
 interface ContactSidebarProps {
   contact: Contact | null;
+  /** Conversa ativa na Inbox — habilita o painel de Resumo IA. */
+  conversation?: Conversation | null;
   /** Quando presente, mostra o botão de excluir a conversa. */
   onDeleteConversation?: () => void;
   /** Desabilita o botão enquanto a exclusão está em andamento. */
   deleting?: boolean;
 }
 
-export function ContactSidebar({ contact, onDeleteConversation, deleting }: ContactSidebarProps) {
+export function ContactSidebar({
+  contact,
+  conversation,
+  onDeleteConversation,
+  deleting,
+}: ContactSidebarProps) {
   const tSidebar = useTranslations("Inbox.sidebar");
   const tThread = useTranslations("Inbox.messageThread");
 
   const { accountId } = useAuth();
   const { hasModule } = useEntitlements();
   const pipelinesEnabled = hasModule("pipelines");
+  const aiAgentsEnabled = hasModule("ai_agents");
   const [copied, setCopied] = useState(false);
   const [deals, setDeals] = useState<Deal[]>([]);
   const [notes, setNotes] = useState<ContactNote[]>([]);
@@ -226,6 +235,20 @@ export function ContactSidebar({ contact, onDeleteConversation, deleting }: Cont
               )}
             </div>
           </div>
+
+          {aiAgentsEnabled && conversation ? (
+            <>
+              {/* Divider */}
+              <div className="my-4 border-t border-border" />
+
+              {/* Resumo IA da conversa */}
+              <ConversationSummaryPanel
+                contact={contact}
+                conversation={conversation}
+                onNoteSaved={fetchContactData}
+              />
+            </>
+          ) : null}
 
           {pipelinesEnabled ? (
             <>

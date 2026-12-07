@@ -601,6 +601,65 @@
       "addNotePlaceholder": "Add a note...",
       "deleteConversation": "Delete conversation",
       "deleteConversationHint": "Permanently removes the messages",
+      "summary": {
+        "title": "AI Summary",
+        "plainHeader": "AI Conversation Summary",
+        "emptyHint": "Generate a structured summary of the latest messages to catch up on context quickly.",
+        "windowLabel": "Last msgs",
+        "generate": "Generate summary",
+        "generating": "Analyzing {count} msgs...",
+        "generated": "Summary updated",
+        "generateFailed": "Could not generate summary",
+        "noMessages": "Not enough messages to summarize yet",
+        "notConfiguredHint": "Configure an AI API key in Settings to generate conversation summaries.",
+        "notConfiguredToast": "Configure an AI key in Settings → AI",
+        "openAiSettings": "Open AI Settings",
+        "viewerOnly": "Only agents can generate or refresh summaries.",
+        "refresh": "Refresh summary",
+        "expand": "Expand summary",
+        "collapse": "Collapse summary",
+        "outdated": "New messages since last summary",
+        "outdatedCount": "Outdated · +{count} new",
+        "update": "Refresh",
+        "updating": "Refreshing...",
+        "nextStep": "Next step",
+        "showMissing": "{count} unidentified fields",
+        "hideMissing": "Hide unidentified fields",
+        "notIdentified": "Not mentioned in analyzed messages",
+        "meta": "Based on {count} msgs · {time}",
+        "copy": "Copy",
+        "copied": "Summary copied",
+        "copyFailed": "Could not copy summary",
+        "saveNote": "Save note",
+        "savedAsNote": "Summary saved to contact notes",
+        "saveNoteFailed": "Could not save note",
+        "fields": {
+          "context": {
+            "label": "Context",
+            "subtitle": "what we know"
+          },
+          "objective": {
+            "label": "Objective",
+            "subtitle": "what they seek"
+          },
+          "need": {
+            "label": "Need",
+            "subtitle": "what they need"
+          },
+          "timing": {
+            "label": "Timing",
+            "subtitle": "when they move forward"
+          },
+          "authority": {
+            "label": "Authority",
+            "subtitle": "who is involved"
+          },
+          "solution": {
+            "label": "Solution type",
+            "subtitle": "what fits"
+          }
+        }
+      },
       "dealPanel": {
         "addToPipeline": "Add contact to pipeline",
         "addShort": "Add",
