@@ -161,6 +161,18 @@ export async function POST(request: Request) {
           { status: 500 },
         );
       }
+
+      // Reagir a uma mensagem conta como retorno humano para retirar a conversa
+      // da Fila de respostas (ex.: 👍/❤️ em mensagens de agradecimento) e
+      // acionar o realtime do painel.
+      const { error: replyAtError } = await supabase
+        .from('conversations')
+        .update({ last_reply_at: new Date().toISOString(), unread_count: 0 })
+        .eq('id', conversation.id)
+        .eq('account_id', accountId);
+      if (replyAtError) {
+        console.warn('[whatsapp/react] Failed to update last_reply_at:', replyAtError.message);
+      }
     }
 
     return NextResponse.json({ success: true });

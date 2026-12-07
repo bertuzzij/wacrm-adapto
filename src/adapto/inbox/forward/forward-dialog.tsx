@@ -267,7 +267,7 @@ export function ForwardDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="flex max-h-[85vh] flex-col gap-3 sm:max-w-md">
+      <DialogContent className="flex max-h-[85dvh] flex-col gap-3 overflow-hidden sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t("dialogTitle")}</DialogTitle>
         </DialogHeader>
