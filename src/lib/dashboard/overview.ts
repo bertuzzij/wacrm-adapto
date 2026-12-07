@@ -29,6 +29,7 @@ export interface QueueItem {
 
 export interface OverviewAttention {
   waiting: number
+  waitingUnanswered?: number
   oldestWaitingSince: string | null
   waitingOverTarget: number
   unassigned: number
@@ -36,6 +37,7 @@ export interface OverviewAttention {
   failed: number
   failedMessages: FailedMessage[]
   queue: QueueItem[]
+  queueUnanswered?: QueueItem[] | null
 }
 
 export interface TeamMemberStat {

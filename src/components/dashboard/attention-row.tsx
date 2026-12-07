@@ -8,7 +8,7 @@ import { useTranslations } from 'next-intl'
 import type { DashboardOverview } from '@/lib/dashboard/overview'
 import { minutesBetween } from '@/lib/dashboard/overview'
 import { cn } from '@/lib/utils'
-import { showWindowClosingCard, waitingQueueHref } from '@/adapto/dashboard/dashboard-rules'
+import { hiddenUnansweredCount, showWindowClosingCard, waitingQueueHref } from '@/adapto/dashboard/dashboard-rules'
 import { FailedMessagesDialog } from './failed-messages-dialog'
 import { Skeleton } from './skeleton'
 import { useFormatDuration } from './use-format-duration'
@@ -81,6 +81,7 @@ export function AttentionRow({
   const a = data.attention
   const oldest = a.oldestWaitingSince ? formatDuration(minutesBetween(a.oldestWaitingSince, now)) : null
   const showWindow = showWindowClosingCard(data.enforceMessagingWindow)
+  const hiddenUnanswered = hiddenUnansweredCount(data)
 
   return (
     <div
@@ -98,7 +99,9 @@ export function AttentionRow({
           meta={
             oldest
               ? t('waitingMeta', { wait: oldest, count: a.waitingOverTarget })
-              : t('waitingNone')
+              : hiddenUnanswered > 0
+                ? t('waitingUnreadOnlyMeta', { count: hiddenUnanswered })
+                : t('waitingNone')
           }
         />
       </Link>

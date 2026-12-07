@@ -1,5 +1,5 @@
 import { BarChart3 } from 'lucide-react'
-import type { ComponentType } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 import { useTranslations } from 'next-intl'
@@ -15,11 +15,13 @@ export function EmptyState({
   hint,
   icon: Icon = BarChart3,
   className,
+  action,
 }: {
   title?: string
   hint?: string
   icon?: ComponentType<{ className?: string }>
   className?: string
+  action?: ReactNode
 }) {
   const t = useTranslations('Dashboard.emptyState')
   const defaultTitle = t('title')
@@ -36,6 +38,7 @@ export function EmptyState({
       </div>
       <p className="text-sm font-medium text-muted-foreground">{title || defaultTitle}</p>
       {hint && <p className="max-w-xs text-xs text-muted-foreground">{hint}</p>}
+      {action && <div className="mt-1 flex flex-wrap items-center justify-center gap-2">{action}</div>}
     </div>
   )
 }
