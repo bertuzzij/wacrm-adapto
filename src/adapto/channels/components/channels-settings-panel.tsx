@@ -26,6 +26,15 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import type { InstagramConnectionSummary } from '@/adapto/channels/types';
 
 export function ChannelsSettingsPanel() {
@@ -33,6 +42,9 @@ export function ChannelsSettingsPanel() {
   const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
+  const [disconnectDialogOpen, setDisconnectDialogOpen] = useState(false);
+  const [clearHistoryOnDisconnect, setClearHistoryOnDisconnect] =
+    useState(false);
   const [syncing, setSyncing] = useState(false);
 
   const loadStatus = useCallback(async () => {
@@ -85,12 +97,20 @@ export function ChannelsSettingsPanel() {
     try {
       const res = await fetch('/api/adapto/channels/instagram/connect', {
         method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clearHistory: clearHistoryOnDisconnect }),
       });
       if (!res.ok) {
         const data = (await res.json()) as { error?: string };
         throw new Error(data.error || 'Erro ao desconectar Instagram.');
       }
-      toast.success('Instagram desconectado. O histórico local foi preservado.');
+      toast.success(
+        clearHistoryOnDisconnect
+          ? 'Instagram desconectado e histórico local limpo.'
+          : 'Instagram desconectado. O histórico local foi preservado.',
+      );
+      setDisconnectDialogOpen(false);
+      setClearHistoryOnDisconnect(false);
       await loadStatus();
     } catch (err) {
       toast.error(
@@ -300,20 +320,35 @@ COMPOSIO_INSTAGRAM_AUTH_CONFIG_ID=ac_seu_auth_config_aqui`}
 
               <div className="flex flex-wrap items-center gap-2">
                 {!isConnected ? (
-                  <Button
-                    onClick={handleConnect}
-                    disabled={connecting}
-                    className="gap-2"
-                  >
-                    {connecting ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <PlugZap className="h-4 w-4" />
-                    )}
-                    {isPending
-                      ? 'Continuar conexão OAuth'
-                      : 'Conectar Instagram via Composio'}
-                  </Button>
+                  <>
+                    <Button
+                      onClick={handleConnect}
+                      disabled={connecting}
+                      className="gap-2"
+                    >
+                      {connecting ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <PlugZap className="h-4 w-4" />
+                      )}
+                      {isPending
+                        ? 'Continuar conexão OAuth'
+                        : 'Conectar Instagram via Composio'}
+                    </Button>
+                    {isPending || conn?.status === 'error' ? (
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => setDisconnectDialogOpen(true)}
+                        disabled={disconnecting}
+                        className="gap-1.5"
+                      >
+                        <Unplug className="h-3.5 w-3.5" />
+                        Desconectar Instagram
+                      </Button>
+                    ) : null}
+                  </>
                 ) : (
                   <>
                     <Button
@@ -337,18 +372,15 @@ COMPOSIO_INSTAGRAM_AUTH_CONFIG_ID=ac_seu_auth_config_aqui`}
                       Reconectar OAuth
                     </Button>
                     <Button
-                      variant="ghost"
+                      type="button"
+                      variant="destructive"
                       size="sm"
-                      onClick={handleDisconnect}
+                      onClick={() => setDisconnectDialogOpen(true)}
                       disabled={disconnecting}
-                      className="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      className="gap-1.5 sm:ml-auto"
                     >
-                      {disconnecting ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Unplug className="h-3.5 w-3.5" />
-                      )}
-                      Desconectar
+                      <Unplug className="h-3.5 w-3.5" />
+                      Desconectar Instagram
                     </Button>
                   </>
                 )}
@@ -399,6 +431,69 @@ COMPOSIO_INSTAGRAM_AUTH_CONFIG_ID=ac_seu_auth_config_aqui`}
           </p>
         </CardContent>
       </Card>
+
+      <Dialog
+        open={disconnectDialogOpen}
+        onOpenChange={(open) => {
+          if (!disconnecting) setDisconnectDialogOpen(open);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Desconectar Instagram?</DialogTitle>
+            <DialogDescription>
+              A autorização OAuth no Composio será revogada e a sincronização
+              automática de DMs e comentários desta conta será interrompida.
+              Você poderá reconectar esta ou outra conta a qualquer momento.
+            </DialogDescription>
+          </DialogHeader>
+
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border bg-muted/30 p-3 text-xs">
+            <Checkbox
+              checked={clearHistoryOnDisconnect}
+              onCheckedChange={(checked) =>
+                setClearHistoryOnDisconnect(checked === true)
+              }
+              disabled={disconnecting}
+              className="mt-0.5"
+            />
+            <span className="space-y-0.5">
+              <span className="block font-medium text-foreground">
+                Também limpar DMs e comentários sincronizados localmente
+              </span>
+              <span className="block text-muted-foreground">
+                Opcional — útil se você for conectar outro perfil do Instagram.
+                Seus contatos e conversas do WhatsApp não são afetados.
+              </span>
+            </span>
+          </label>
+
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={disconnecting}
+              onClick={() => setDisconnectDialogOpen(false)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={disconnecting}
+              onClick={() => void handleDisconnect()}
+              className="gap-1.5"
+            >
+              {disconnecting ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Unplug className="h-3.5 w-3.5" />
+              )}
+              Desconectar Instagram
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

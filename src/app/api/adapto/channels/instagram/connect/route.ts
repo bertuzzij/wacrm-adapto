@@ -105,9 +105,18 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(request: NextRequest) {
   try {
     const ctx = await requireRole('admin');
+
+    let clearHistory = false;
+    try {
+      const body = (await request.json()) as { clearHistory?: unknown };
+      clearHistory = body?.clearHistory === true;
+    } catch {
+      // body opcional
+    }
+
     const admin = supabaseAdmin();
     const existing = await getInstagramConnection(admin, ctx.accountId);
 
@@ -129,12 +138,35 @@ export async function DELETE() {
         .update({
           status: 'disconnected',
           composio_connected_account_id: null,
+          external_account_id: null,
+          username: null,
+          display_name: null,
+          avatar_url: null,
+          connected_at: null,
+          last_synced_at: null,
           last_error: null,
         })
         .eq('id', existing.id);
     }
 
-    return NextResponse.json({ ok: true });
+    if (clearHistory) {
+      await Promise.all([
+        admin
+          .from('adapto_instagram_messages')
+          .delete()
+          .eq('account_id', ctx.accountId),
+        admin
+          .from('adapto_instagram_comments')
+          .delete()
+          .eq('account_id', ctx.accountId),
+      ]);
+      await admin
+        .from('adapto_instagram_conversations')
+        .delete()
+        .eq('account_id', ctx.accountId);
+    }
+
+    return NextResponse.json({ ok: true, clearedHistory: clearHistory });
   } catch (err) {
     return toErrorResponse(err);
   }
