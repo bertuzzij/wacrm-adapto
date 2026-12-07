@@ -10,8 +10,8 @@ import { useRealtime } from '@/hooks/use-realtime'
 import { Button } from '@/components/ui/button'
 import { loadActivity } from '@/lib/dashboard/queries'
 import type { ActivityItem } from '@/lib/dashboard/types'
+import { APP_TIME_ZONE } from '@/i18n/time-zone'
 import {
-  browserTimeZone,
   loadOverview,
   needsSetup,
   parseOverviewRange,
@@ -63,7 +63,7 @@ function DashboardPageInner() {
 
   const refresh = useCallback((days: OverviewRange) => {
     const request = ++requestRef.current
-    loadOverview(createClient(), days, browserTimeZone())
+    loadOverview(createClient(), days, APP_TIME_ZONE)
       .then((data) => {
         if (request !== requestRef.current) return
         setOverview(data)

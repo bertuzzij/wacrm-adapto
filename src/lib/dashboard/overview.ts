@@ -169,14 +169,6 @@ export function parseOverviewRange(raw: string | null | undefined): OverviewRang
   return isOverviewRange(n) ? n : DEFAULT_OVERVIEW_RANGE
 }
 
-export function browserTimeZone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-  } catch {
-    return 'UTC'
-  }
-}
-
 export async function loadOverview(
   db: SupabaseClient,
   days: OverviewRange,
@@ -274,7 +266,9 @@ export function bucketDate(t: string): Date {
   const [date, time = '00:00'] = t.split('T')
   const [y, m, d] = date.split('-').map(Number)
   const [hh, mm] = time.split(':').map(Number)
-  return new Date(y, m - 1, d, hh, mm)
+  // A RPC já converteu o agrupamento para o fuso do painel. O Date em UTC
+  // preserva os campos de calendário para a formatação dos rótulos.
+  return new Date(Date.UTC(y, m - 1, d, hh, mm))
 }
 
 export interface SetupStep {

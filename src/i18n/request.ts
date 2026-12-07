@@ -1,4 +1,5 @@
 import { getRequestConfig } from 'next-intl/server';
+import { APP_TIME_ZONE } from './time-zone';
 
 // Mesmo padrão do next.config.ts: `pt` neste fork, porque é o idioma da
 // instalação. Manter os dois em sincronia importa — o config resolve o
@@ -19,6 +20,7 @@ export default getRequestConfig(async () => {
 
   return {
     locale,
-    messages
+    messages,
+    timeZone: APP_TIME_ZONE,
   };
 });

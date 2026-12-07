@@ -31,7 +31,10 @@ export function MessageVolumeCard({ data }: { data: DashboardOverview | null }) 
   const [view, setView] = useState<View>('time')
 
   const hourLabel = (hour: number) =>
-    format.dateTime(new Date(2000, 0, 1, hour), { hour: 'numeric' })
+    format.dateTime(Date.UTC(2000, 0, 1, hour), {
+      hour: 'numeric',
+      timeZone: 'UTC',
+    })
 
   const incomingLabel = t('incoming')
   const outgoingLabel = t('outgoing')
@@ -49,8 +52,11 @@ export function MessageVolumeCard({ data }: { data: DashboardOverview | null }) 
     const d = bucketDate(p.t)
     return {
       label: byHour
-        ? hourLabel(d.getHours())
-        : format.dateTime(d, days <= 7 ? { weekday: 'short' } : { day: 'numeric', month: 'short' }),
+        ? hourLabel(d.getUTCHours())
+        : format.dateTime(d, {
+            ...(days <= 7 ? { weekday: 'short' } : { day: 'numeric', month: 'short' }),
+            timeZone: 'UTC',
+          }),
       [incomingLabel]: p.incoming,
       [outgoingLabel]: p.outgoing,
     }
@@ -63,8 +69,13 @@ export function MessageVolumeCard({ data }: { data: DashboardOverview | null }) 
 
   const busiestLabel = busiest
     ? byHour
-      ? hourLabel(bucketDate(busiest.t).getHours())
-      : format.dateTime(bucketDate(busiest.t), { weekday: 'short', day: 'numeric', month: 'short' })
+      ? hourLabel(bucketDate(busiest.t).getUTCHours())
+      : format.dateTime(bucketDate(busiest.t), {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+          timeZone: 'UTC',
+        })
     : t('none')
 
   return (

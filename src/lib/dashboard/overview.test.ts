@@ -117,7 +117,13 @@ describe('series helpers', () => {
 
   it('reads a bucket label as local wall-clock time', () => {
     const d = bucketDate('2026-10-16T13:00')
-    expect([d.getFullYear(), d.getMonth(), d.getDate(), d.getHours()]).toEqual([2026, 9, 16, 13])
+    expect(d.toISOString()).toBe('2026-10-16T13:00:00.000Z')
+  })
+
+  it('preserves bucket hours even when they fall in a DST gap on the host', () => {
+    const bucket = bucketDate('2026-03-08T02:00')
+    const format = new Intl.DateTimeFormat('pt-BR', { hour: 'numeric', timeZone: 'UTC' })
+    expect(format.format(bucket)).toBe('02')
   })
 })
 
