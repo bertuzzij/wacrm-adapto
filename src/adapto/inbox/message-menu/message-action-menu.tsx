@@ -5,6 +5,7 @@ import {
   Copy,
   CornerUpLeft,
   Forward,
+  ListChecks,
   Loader2,
   Pencil,
   Trash2,
@@ -36,6 +37,7 @@ export interface MessageActionMenuProps {
   onReply: () => void;
   onCopy: () => void;
   onForward: () => void;
+  onCreateTask?: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }
@@ -58,6 +60,7 @@ export function MessageActionMenu({
   onReply,
   onCopy,
   onForward,
+  onCreateTask,
   onEdit,
   onDelete,
 }: MessageActionMenuProps) {
@@ -152,6 +155,19 @@ export function MessageActionMenu({
           >
             <Forward className="h-4 w-4" />
             <span>{t('forward')}</span>
+          </DropdownMenuItem>
+        )}
+
+        {capabilities.canCreateTask && onCreateTask && (
+          <DropdownMenuItem
+            onClick={() => {
+              onCreateTask();
+              onOpenChange(false);
+            }}
+            className="cursor-pointer py-2 sm:py-1.5"
+          >
+            <ListChecks className="h-4 w-4" />
+            <span>{t('createTask')}</span>
           </DropdownMenuItem>
         )}
 

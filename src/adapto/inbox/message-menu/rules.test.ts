@@ -24,6 +24,7 @@ describe('getAvailableMessageActions', () => {
       },
       hasEditHandler: true,
       hasForwardHandler: true,
+      hasCreateTaskHandler: true,
       nowMs: NOW,
     });
 
@@ -32,6 +33,7 @@ describe('getAvailableMessageActions', () => {
       canReply: true,
       canCopy: true,
       canForward: true,
+      canCreateTask: true,
       canEdit: true,
       canDelete: true,
     });
@@ -125,9 +127,11 @@ describe('getAvailableMessageActions', () => {
       },
       hasEditHandler: true,
       hasForwardHandler: true,
+      hasCreateTaskHandler: true,
       nowMs: NOW,
     });
 
+    expect(caps.canCreateTask).toBe(false);
     expect(hasAnyMessageAction(caps)).toBe(false);
   });
 });

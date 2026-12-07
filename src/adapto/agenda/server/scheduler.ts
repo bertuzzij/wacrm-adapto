@@ -52,7 +52,8 @@ export function startAgendaScheduler(): void {
         summary.messagesFailed +
         summary.teamRemindersSent +
         summary.whatsappRemindersSent +
-        summary.whatsappRemindersFailed;
+        summary.whatsappRemindersFailed +
+        summary.taskRemindersSent;
       if (totalActions > 0) {
         console.log("[agenda-scheduler] tick:", JSON.stringify(summary));
       }

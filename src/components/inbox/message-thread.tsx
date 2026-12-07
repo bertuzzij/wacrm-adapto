@@ -69,6 +69,11 @@ import { ScrollToBottomButton } from "@/adapto/inbox/scroll-to-bottom-button";
 import { ForwardSelectionBar } from "@/adapto/inbox/forward/selection-bar";
 import { ForwardDialog } from "@/adapto/inbox/forward/forward-dialog";
 import {
+  TaskDialog,
+  type TaskDialogInitialContext,
+} from "@/adapto/tasks/components/task-dialog";
+import { buildSourceMessagePreview } from "@/adapto/tasks/rules";
+import {
   MAX_FORWARD_MESSAGES,
   canForwardMessage,
 } from "@/adapto/inbox/forward/rules";
@@ -346,6 +351,9 @@ export function MessageThread({
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedMessageIds, setSelectedMessageIds] = useState<string[]>([]);
   const [forwardDialogOpen, setForwardDialogOpen] = useState(false);
+  const [taskDraft, setTaskDraft] = useState<TaskDialogInitialContext | null>(
+    null,
+  );
   // Which attachment the media viewer is showing. Lives here rather than in
   // the bubble so the viewer can page through every image/video in the
   // thread (issue #373). Paired with the conversation it belongs to and read
@@ -636,6 +644,7 @@ export function MessageThread({
     setSelectionMode(false);
     setSelectedMessageIds([]);
     setForwardDialogOpen(false);
+    setTaskDraft(null);
   }, [conversationId]);
 
   // Reset the server-side unread_count to 0 whenever an unread count
@@ -1138,6 +1147,34 @@ export function MessageThread({
     setForwardDialogOpen(false);
   }, []);
 
+  const handleCreateTaskFromMessage = useCallback(
+    (msg: Message) => {
+      if (!conversation) return;
+      const preview = buildSourceMessagePreview({
+        content_type: msg.content_type,
+        content_text: msg.content_text,
+      });
+      const c = conversation.contact;
+      setTaskDraft({
+        title: preview.slice(0, 120),
+        taskType: "reminder",
+        contact: c
+          ? {
+              id: c.id,
+              name: c.name ?? null,
+              phone: c.phone ?? null,
+              wa_username: c.wa_username ?? null,
+              avatar_url: c.avatar_url ?? null,
+            }
+          : null,
+        conversationId: conversation.id,
+        sourceMessageId: isTempMessage(msg) ? null : msg.id,
+        sourceMessagePreview: preview,
+      });
+    },
+    [conversation],
+  );
+
   const handleToggleSelectMessage = useCallback(
     (msg: Message) => {
       if (!canForwardMessage(msg)) return;
@@ -1580,6 +1617,7 @@ export function MessageThread({
                         onReply={() => handleStartReply(msg)}
                         onEdit={() => handleStartEdit(msg)}
                         onForward={() => handleStartForward(msg)}
+                        onCreateTask={() => handleCreateTaskFromMessage(msg)}
                         hideToolbar={selectionMode}
                         onReact={(emoji) => {
                           if (emoji) void postReaction(msg.id, emoji);
@@ -1717,6 +1755,16 @@ export function MessageThread({
         onOpenChange={setForwardDialogOpen}
         messageIds={selectedMessageIds}
         onForwarded={handleCancelSelection}
+      />
+
+      <TaskDialog
+        open={Boolean(taskDraft)}
+        onOpenChange={(open) => {
+          if (!open) setTaskDraft(null);
+        }}
+        lockedContact={taskDraft?.contact ?? null}
+        lockedConversationId={taskDraft?.conversationId ?? null}
+        initialContext={taskDraft}
       />
 
       {templatesEnabled ? (

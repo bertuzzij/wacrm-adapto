@@ -8,6 +8,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useBellCounts } from "@/adapto/inbox/unread-count-context";
 import { useSidebarCollapsed } from "@/adapto/layout/use-sidebar-collapsed";
 import { useOpenErrorCount } from "@/adapto/system-errors/use-open-error-count";
+import { useOpenTaskCount } from "@/adapto/tasks/hooks/use-open-task-count";
 import { useEntitlements } from "@/adapto/entitlements/context";
 import type { ModuleKey } from "@/adapto/entitlements/modules";
 import {
@@ -22,6 +23,7 @@ import {
   Crown,
   GitBranch,
   LayoutDashboard,
+  ListChecks,
   LogOut,
   MessageSquare,
   PanelLeftClose,
@@ -107,6 +109,7 @@ const navItems: NavItem[] = [
   { href: "/inbox", labelKey: "inbox", icon: MessageSquare },
   { href: "/notifications", labelKey: "notifications", icon: Bell },
   { href: "/contacts", labelKey: "contacts", icon: Users },
+  { href: "/tasks", labelKey: "tasks", icon: ListChecks },
   { href: "/agenda", labelKey: "agenda", icon: CalendarDays },
   { href: "/pipelines", labelKey: "pipelines", icon: GitBranch, module: "pipelines" },
   { href: "/broadcasts", labelKey: "broadcasts", icon: Radio, module: "broadcasts" },
@@ -135,6 +138,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
   const { unreadConversations: totalUnread, unreadNotifications } =
     useBellCounts();
   const openErrors = useOpenErrorCount(accountRole);
+  const openTasks = useOpenTaskCount();
   const { hasModule } = useEntitlements();
   const { collapsed, toggle: toggleCollapsed } = useSidebarCollapsed();
   // Only surface the account-name strip when it actually carries
@@ -301,6 +305,8 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
               const showNotificationBadge =
                 item.href === "/notifications" && unreadNotifications > 0;
 
+              const showTaskBadge = item.href === "/tasks" && openTasks > 0;
+
               return (
                 <li key={item.href}>
                   <Link
@@ -342,6 +348,14 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                         className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground"
                       >
                         {unreadNotifications > 9 ? "9+" : unreadNotifications}
+                      </span>
+                    )}
+                    {showTaskBadge && (
+                      <span
+                        aria-label={t("pendingTasks", { count: openTasks })}
+                        className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground"
+                      >
+                        {openTasks > 99 ? "99+" : openTasks}
                       </span>
                     )}
                   </Link>

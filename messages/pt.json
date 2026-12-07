@@ -603,6 +603,20 @@
       "noTags": "Sem tags",
       "noDeals": "Sem negócios",
       "addNotePlaceholder": "Adicionar uma nota...",
+      "noteActions": {
+        "edit": "Editar nota",
+        "delete": "Apagar nota",
+        "save": "Salvar",
+        "cancel": "Cancelar",
+        "confirmDelete": "Apagar?",
+        "yes": "Sim",
+        "no": "Não",
+        "updated": "Nota atualizada",
+        "deleted": "Nota apagada",
+        "addFailed": "Não foi possível salvar a nota",
+        "updateFailed": "Não foi possível atualizar a nota",
+        "deleteFailed": "Não foi possível apagar a nota"
+      },
       "deleteConversation": "Excluir conversa",
       "deleteConversationHint": "Remove as mensagens permanentemente",
       "summary": {

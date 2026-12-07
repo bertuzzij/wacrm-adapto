@@ -41,6 +41,7 @@ const tablesWithoutDomainData = new Set([
   // de convite para uma conta compartilhada.
   "adapto_agenda_events",
   "adapto_scheduled_messages",
+  "adapto_tasks",
 ]);
 
 function accountScopedTables(): Set<string> {

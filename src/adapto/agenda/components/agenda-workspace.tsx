@@ -30,6 +30,7 @@ import {
   ChevronRight,
   Clock,
   List,
+  ListChecks,
   Loader2,
   Paperclip,
   Repeat,
@@ -56,11 +57,16 @@ import type {
   ScheduledMessage,
 } from "../types";
 import { useAgendaRealtime } from "../hooks/use-agenda-realtime";
+import { useTasksRealtime } from "@/adapto/tasks/hooks/use-tasks-realtime";
+import { TASK_TYPE_META, isTaskOpenStatus } from "@/adapto/tasks/rules";
+import type { Task } from "@/adapto/tasks/types";
+import { TaskDialog } from "@/adapto/tasks/components/task-dialog";
+import { TaskDetailDialog } from "@/adapto/tasks/components/task-detail-dialog";
 import { AgendaEventDialog } from "./agenda-event-dialog";
 import { ScheduleMessageDialog } from "./schedule-message-dialog";
 import { AgendaItemDetailDialog } from "./agenda-item-detail-dialog";
 
-type KindFilter = "all" | "events" | "messages";
+type KindFilter = "all" | "events" | "tasks" | "messages";
 type StatusFilter = "active" | "completed" | "attention" | "all";
 
 const WEEKDAY_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
@@ -80,6 +86,7 @@ export function AgendaWorkspace() {
 
   const [events, setEvents] = useState<AgendaEvent[]>([]);
   const [messages, setMessages] = useState<ScheduledMessage[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
   const [members, setMembers] = useState<AgendaMemberSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -92,6 +99,10 @@ export function AgendaWorkspace() {
   const [messageDialogOpen, setMessageDialogOpen] = useState(false);
   const [editingMessage, setEditingMessage] =
     useState<ScheduledMessage | null>(null);
+
+  const [taskDialogOpen, setTaskDialogOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
 
   const [selectedItem, setSelectedItem] = useState<AgendaFeedItem | null>(null);
 
@@ -132,12 +143,14 @@ export function AgendaWorkspace() {
       to: range.to.toISOString(),
     });
     try {
-      const [evRes, msgRes] = await Promise.all([
+      const [evRes, msgRes, taskRes] = await Promise.all([
         fetch(`/api/adapto/agenda/events?${qs.toString()}`),
         fetch(`/api/adapto/agenda/messages?${qs.toString()}`),
+        fetch(`/api/adapto/tasks?${qs.toString()}`),
       ]);
       const evJson = await evRes.json().catch(() => ({}));
       const msgJson = await msgRes.json().catch(() => ({}));
+      const taskJson = await taskRes.json().catch(() => ({}));
 
       if (!evRes.ok) {
         setError(evJson?.error || "Falha ao carregar compromissos.");
@@ -151,6 +164,13 @@ export function AgendaWorkspace() {
       setEvents((evJson.events ?? []) as AgendaEvent[]);
       setMembers((evJson.members ?? []) as AgendaMemberSummary[]);
       setMessages((msgJson.messages ?? []) as ScheduledMessage[]);
+      if (taskRes.ok) {
+        const fetchedTasks = (taskJson.tasks ?? []) as Task[];
+        setTasks(fetchedTasks);
+        setSelectedTask((prev) =>
+          prev ? (fetchedTasks.find((t) => t.id === prev.id) ?? null) : null,
+        );
+      }
     } catch {
       setError("Erro de rede ao carregar a Agenda.");
     } finally {
@@ -167,6 +187,11 @@ export function AgendaWorkspace() {
     accountId,
     events: true,
     messages: true,
+    onChanged: loadData,
+  });
+
+  useTasksRealtime({
+    accountId,
     onChanged: loadData,
   });
 
@@ -262,10 +287,48 @@ export function AgendaWorkspace() {
       }
     }
 
+    if (kindFilter === "all" || kindFilter === "tasks") {
+      for (const task of tasks) {
+        if (!task.due_at) continue;
+        if (assigneeFilter !== "all" && task.assigned_to !== assigneeFilter) {
+          continue;
+        }
+        if (statusFilter === "active" && !isTaskOpenStatus(task.status)) continue;
+        if (statusFilter === "completed" && task.status !== "completed") continue;
+        if (
+          statusFilter === "attention" &&
+          !(
+            isTaskOpenStatus(task.status) &&
+            new Date(task.due_at).getTime() < Date.now()
+          )
+        ) {
+          continue;
+        }
+        if (q) {
+          const hay = [
+            task.title,
+            task.description ?? "",
+            task.contact?.name ?? "",
+            task.contact?.phone ?? "",
+            task.target_contact?.name ?? "",
+          ]
+            .join(" ")
+            .toLowerCase();
+          if (!hay.includes(q)) continue;
+        }
+        list.push({
+          kind: "task",
+          id: task.id,
+          timestamp: task.due_at,
+          task,
+        });
+      }
+    }
+
     return list.sort(
       (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),
     );
-  }, [events, messages, kindFilter, statusFilter, assigneeFilter, searchQuery]);
+  }, [events, messages, tasks, kindFilter, statusFilter, assigneeFilter, searchQuery]);
 
   const itemsByDay = useMemo(() => groupFeedItemsByDay(feedItems), [feedItems]);
 
@@ -353,6 +416,33 @@ export function AgendaWorkspace() {
           <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", meta.dotClass)} />
           <span className="shrink-0 opacity-80">{timeLabel}</span>
           <span className="truncate">{ev.title}</span>
+        </button>
+      );
+    }
+
+    if (item.kind === "task") {
+      const task = item.task;
+      const meta = TASK_TYPE_META[task.task_type];
+      const muted = !isTaskOpenStatus(task.status);
+      return (
+        <button
+          key={`task-${task.id}`}
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setSelectedTask(task);
+          }}
+          className={cn(
+            "flex w-full items-center gap-1 truncate rounded-md border px-1.5 py-0.5 text-left text-[11px] font-medium transition-colors hover:brightness-95",
+            muted
+              ? "border-border bg-muted/60 text-muted-foreground line-through"
+              : meta.badgeClass,
+          )}
+          title={`${timeLabel} · Tarefa: ${task.title}`}
+        >
+          <ListChecks className="h-3 w-3 shrink-0" />
+          <span className="shrink-0 opacity-80">{timeLabel}</span>
+          <span className="truncate">{task.title}</span>
         </button>
       );
     }
@@ -457,6 +547,65 @@ export function AgendaWorkspace() {
               {ev.deal ? <span>Negócio: {ev.deal.title}</span> : null}
               {ev.assignee ? (
                 <span>Resp.: {ev.assignee.full_name || ev.assignee.email}</span>
+              ) : null}
+            </div>
+          </div>
+        </button>
+      );
+    }
+
+    if (item.kind === "task") {
+      const task = item.task;
+      const meta = TASK_TYPE_META[task.task_type];
+      const isDone = task.status === "completed";
+      return (
+        <button
+          key={`task-row-${task.id}`}
+          type="button"
+          onClick={() => setSelectedTask(task)}
+          className="flex w-full items-start gap-3 rounded-xl border border-border bg-card p-3.5 text-left transition-colors hover:border-primary/40 hover:bg-muted/30"
+        >
+          <div className="flex w-14 shrink-0 flex-col items-center rounded-lg bg-primary/10 py-1.5 text-center text-primary">
+            <span className="text-[11px] font-medium opacity-80">{dateLabel}</span>
+            <span className="text-sm font-semibold">{timeLabel}</span>
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium",
+                  meta.badgeClass,
+                )}
+              >
+                <ListChecks className="h-3 w-3" />
+                Tarefa · {meta.label}
+              </span>
+              {isDone ? (
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                  <CheckCircle2 className="h-3 w-3" />
+                  Concluída
+                </span>
+              ) : null}
+            </div>
+            <p
+              className={cn(
+                "mt-1 text-sm font-semibold text-foreground",
+                !isTaskOpenStatus(task.status) && "line-through opacity-70",
+              )}
+            >
+              {task.title}
+            </p>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+              {task.contact ? (
+                <span>{task.contact.name || task.contact.phone}</span>
+              ) : null}
+              {task.target_contact ? (
+                <span>
+                  → {task.target_contact.name || task.target_contact.phone}
+                </span>
+              ) : null}
+              {task.assignee ? (
+                <span>Resp.: {task.assignee.full_name || task.assignee.email}</span>
               ) : null}
             </div>
           </div>
@@ -728,8 +877,9 @@ export function AgendaWorkspace() {
             onChange={(e) => setKindFilter(e.target.value as KindFilter)}
             className="h-8 rounded-md border border-input bg-background px-2.5 text-xs text-foreground outline-none focus:border-primary"
           >
-            <option value="all">Tudo (Compromissos + Mensagens)</option>
+            <option value="all">Tudo (Compromissos + Tarefas + Mensagens)</option>
             <option value="events">Somente compromissos</option>
+            <option value="tasks">Somente tarefas</option>
             <option value="messages">Somente mensagens agendadas</option>
           </select>
 
@@ -974,6 +1124,27 @@ export function AgendaWorkspace() {
           setMessageDialogOpen(true);
         }}
         onMutated={() => void loadData()}
+      />
+
+      <TaskDialog
+        open={taskDialogOpen}
+        onOpenChange={setTaskDialogOpen}
+        editingTask={editingTask}
+        members={members}
+        onSaved={() => void loadData()}
+      />
+
+      <TaskDetailDialog
+        task={selectedTask}
+        onClose={() => setSelectedTask(null)}
+        onEdit={(task) => {
+          setEditingTask(task);
+          setTaskDialogOpen(true);
+        }}
+        onMutated={(updated) => {
+          if (updated) setSelectedTask(updated);
+          void loadData();
+        }}
       />
     </div>
   );

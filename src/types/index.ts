@@ -222,7 +222,9 @@ export interface Conversation {
 export type NotificationType =
   | 'conversation_assigned'
   | 'agenda_reminder'
-  | 'scheduled_message_failed';
+  | 'scheduled_message_failed'
+  | 'task_reminder'
+  | 'task_assigned';
 
 export interface Notification {
   id: string;

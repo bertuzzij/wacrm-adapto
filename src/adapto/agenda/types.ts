@@ -1,3 +1,5 @@
+import type { Task } from "@/adapto/tasks/types";
+
 export const AGENDA_EVENT_TYPES = [
   "meeting",
   "call",
@@ -175,6 +177,12 @@ export type AgendaFeedItem =
       id: string;
       timestamp: string;
       message: ScheduledMessage;
+    }
+  | {
+      kind: "task";
+      id: string;
+      timestamp: string;
+      task: Task;
     };
 
 export interface CreateAgendaEventInput {

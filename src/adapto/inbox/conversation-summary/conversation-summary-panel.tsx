@@ -532,7 +532,7 @@ export function ConversationSummaryPanel({
                                 · {t(`fields.${key}.subtitle`)}
                               </span>
                             </p>
-                            <p className="mt-0.5 text-xs leading-relaxed text-foreground/90">
+                            <p className="mt-0.5 break-words text-xs leading-relaxed text-foreground/90">
                               <Sparkles className="mr-1 inline h-2.5 w-2.5 align-baseline text-primary/70" />
                               {value}
                             </p>
@@ -589,7 +589,7 @@ export function ConversationSummaryPanel({
                         <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                         <span>{t('nextStep')}</span>
                       </div>
-                      <p className="mt-1 text-xs leading-relaxed text-foreground">
+                      <p className="mt-1 break-words text-xs leading-relaxed text-foreground">
                         <Sparkles className="mr-1 inline h-2.5 w-2.5 align-baseline text-primary/70" />
                         {summaryRecord.summary.next_step}
                       </p>

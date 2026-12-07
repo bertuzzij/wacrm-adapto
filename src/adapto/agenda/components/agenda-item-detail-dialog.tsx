@@ -119,7 +119,7 @@ export function AgendaItemDetailDialog({
   const canEdit = useCan("send-messages");
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
-  if (!item) return null;
+  if (!item || item.kind === "task") return null;
 
   const runEventStatus = async (
     eventId: string,

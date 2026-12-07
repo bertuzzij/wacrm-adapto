@@ -2,30 +2,25 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { useAuth } from "@/hooks/use-auth";
 import { useEntitlements } from "@/adapto/entitlements/context";
-import { cn } from "@/lib/utils";
 import type { Contact, Conversation, Deal, ContactNote, Tag } from "@/types";
 import {
   Phone,
   Mail,
   Copy,
   Check,
-  User,
   Tag as TagIcon,
-  StickyNote,
-  Plus,
   Trash2,
   Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { format } from "date-fns";
 import { useTranslations } from "next-intl";
 import { contactHandle } from "@/lib/whatsapp/wa-identity";
 import { InboxDealPanel } from "@/adapto/pipeline-intake/inbox-deal-panel";
 import { ContactAgendaPanel } from "@/adapto/agenda/components/contact-agenda-panel";
+import { ContactTasksPanel } from "@/adapto/tasks/components/contact-tasks-panel";
 import { ConversationSummaryPanel } from "@/adapto/inbox/conversation-summary/conversation-summary-panel";
+import { ContactNotesPanel } from "@/adapto/inbox/contact-notes-panel";
 
 interface ContactSidebarProps {
   contact: Contact | null;
@@ -46,7 +41,6 @@ export function ContactSidebar({
   const tSidebar = useTranslations("Inbox.sidebar");
   const tThread = useTranslations("Inbox.messageThread");
 
-  const { accountId } = useAuth();
   const { hasModule } = useEntitlements();
   const pipelinesEnabled = hasModule("pipelines");
   const aiAgentsEnabled = hasModule("ai_agents");
@@ -54,8 +48,6 @@ export function ContactSidebar({
   const [deals, setDeals] = useState<Deal[]>([]);
   const [notes, setNotes] = useState<ContactNote[]>([]);
   const [tags, setTags] = useState<(Tag & { contact_tag_id: string })[]>([]);
-  const [newNote, setNewNote] = useState("");
-  const [addingNote, setAddingNote] = useState(false);
 
   const fetchContactData = useCallback(async () => {
     if (!contact) return;
@@ -117,38 +109,9 @@ export function ContactSidebar({
     // fixes the `preserve-manual-memoization` lint error.
   }, [contact]);
 
-  const handleAddNote = useCallback(async () => {
-    if (!contact || !newNote.trim()) return;
-    if (!accountId) return;
-    setAddingNote(true);
-
-    const supabase = createClient();
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    const user = session?.user;
-
-    const { data, error } = await supabase
-      .from("contact_notes")
-      .insert({
-        contact_id: contact.id,
-        account_id: accountId,
-        user_id: user?.id,
-        note_text: newNote.trim(),
-      })
-      .select()
-      .single();
-
-    if (!error && data) {
-      setNotes((prev) => [data, ...prev]);
-      setNewNote("");
-    }
-    setAddingNote(false);
-  }, [contact, newNote, accountId]);
-
   if (!contact) {
     return (
-      <div className="flex h-full w-70 items-center justify-center border-l border-border bg-card">
+      <div className="flex h-full min-h-0 w-72 shrink-0 items-center justify-center border-l border-border bg-card xl:w-80">
         <p className="text-sm text-muted-foreground">{tThread("selectConversation")}</p>
       </div>
     );
@@ -158,9 +121,9 @@ export function ContactSidebar({
   const initials = displayName.charAt(0).toUpperCase();
 
   return (
-    <div className="flex h-full w-70 flex-col border-l border-border bg-card">
-      <ScrollArea className="flex-1">
-        <div className="p-4">
+    <div className="flex h-full min-h-0 w-72 shrink-0 flex-col overflow-hidden border-l border-border bg-card xl:w-80">
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+        <div className="min-w-0 p-4">
           {/* Contact Info */}
           <div className="flex flex-col items-center text-center">
             <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted text-lg font-semibold text-foreground">
@@ -273,48 +236,21 @@ export function ContactSidebar({
           {/* Divider */}
           <div className="my-4 border-t border-border" />
 
-          {/* Notes */}
-          <div>
-            <div className="flex items-center gap-2 px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              <StickyNote className="h-3 w-3" />
-              {tSidebar("notes")}
-            </div>
-            <div className="mt-2">
-              <div className="flex gap-2">
-                <textarea
-                  value={newNote}
-                  onChange={(e) => setNewNote(e.target.value)}
-                  placeholder={tSidebar("addNotePlaceholder")}
-                  rows={2}
-                  className="flex-1 resize-none rounded-lg border border-border bg-muted px-3 py-2 text-xs text-foreground placeholder-muted-foreground outline-none focus:border-primary/50"
-                />
-                <Button
-                  size="sm"
-                  className="h-auto bg-primary px-2 hover:bg-primary/90"
-                  onClick={handleAddNote}
-                  disabled={!newNote.trim() || addingNote}
-                >
-                  <Plus className="h-3 w-3" />
-                </Button>
-              </div>
+          {/* Tarefas do contato */}
+          <ContactTasksPanel
+            contact={contact}
+            conversationId={conversation?.id}
+          />
 
-              <div className="mt-2 space-y-2">
-                {notes.map((note) => (
-                  <div
-                    key={note.id}
-                    className="rounded-lg bg-muted px-3 py-2"
-                  >
-                    <p className="whitespace-pre-wrap text-xs text-muted-foreground">
-                      {note.note_text}
-                    </p>
-                    <p className="mt-1 text-[10px] text-muted-foreground">
-                      {format(new Date(note.created_at), "MMM d, yyyy HH:mm")}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
+          {/* Divider */}
+          <div className="my-4 border-t border-border" />
+
+          {/* Notes */}
+          <ContactNotesPanel
+            contact={contact}
+            notes={notes}
+            onNotesChange={setNotes}
+          />
 
           {/* Excluir conversa.
               Fica no rodapé da sidebar, longe do fluxo normal de leitura,
@@ -344,7 +280,7 @@ export function ContactSidebar({
             </div>
           ) : null}
         </div>
-      </ScrollArea>
+      </div>
     </div>
   );
 }

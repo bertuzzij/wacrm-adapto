@@ -7,6 +7,7 @@ import {
 } from "@/lib/whatsapp/send-message";
 import { isUniqueViolation } from "@/lib/contacts/dedupe";
 import { sendPushToAccount, type PushPayload, type PushResult } from "@/adapto/push/sender";
+import { processDueTaskReminders } from "@/adapto/tasks/server/dispatcher";
 import {
   computeNextRecurrence,
   DEFAULT_TIMEZONE,
@@ -34,6 +35,7 @@ export interface AgendaTickSummary {
   teamRemindersSent: number;
   whatsappRemindersSent: number;
   whatsappRemindersFailed: number;
+  taskRemindersSent: number;
   skippedOverlap?: boolean;
 }
 
@@ -733,6 +735,7 @@ export async function runAgendaTick(
       teamRemindersSent: 0,
       whatsappRemindersSent: 0,
       whatsappRemindersFailed: 0,
+      taskRemindersSent: 0,
       skippedOverlap: true,
     };
   }
@@ -745,6 +748,7 @@ export async function runAgendaTick(
     const stalled = await requeueStalledScheduledMessages(db, now);
     const messages = await processDueScheduledMessages(db, now, deps);
     const reminders = await processDueAgendaReminders(db, now, deps);
+    const taskReminders = await processDueTaskReminders(db, now, deps);
 
     return {
       requeuedStalled: stalled.requeued,
@@ -755,6 +759,7 @@ export async function runAgendaTick(
       teamRemindersSent: reminders.teamRemindersSent,
       whatsappRemindersSent: reminders.whatsappRemindersSent,
       whatsappRemindersFailed: reminders.whatsappRemindersFailed,
+      taskRemindersSent: taskReminders.taskRemindersSent,
     };
   } finally {
     tickInFlight = false;

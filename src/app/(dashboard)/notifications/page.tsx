@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { notificationsAccountFilter } from "@/lib/notifications/unread-count";
 import type { Notification } from "@/types";
-import { AlertTriangle, Bell, CalendarClock, CheckCheck, Loader2, UserPlus } from "lucide-react";
+import { AlertTriangle, Bell, CalendarClock, CheckCheck, ListChecks, Loader2, UserPlus } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -19,6 +19,8 @@ const TYPE_ICON: Record<Notification["type"], typeof Bell> = {
   conversation_assigned: UserPlus,
   agenda_reminder: CalendarClock,
   scheduled_message_failed: AlertTriangle,
+  task_reminder: ListChecks,
+  task_assigned: ListChecks,
 };
 
 export default function NotificationsPage() {
@@ -125,7 +127,9 @@ export default function NotificationsPage() {
   const handleClick = useCallback(
     (n: Notification) => {
       if (!n.read_at) markRead(n.id);
-      if (n.conversation_id) {
+      if (n.type === "task_reminder" || n.type === "task_assigned") {
+        router.push("/tasks");
+      } else if (n.conversation_id) {
         router.push(`/inbox?c=${n.conversation_id}`);
       } else if (
         n.type === "agenda_reminder" ||

@@ -13,6 +13,7 @@ export interface MessageActionCapabilities {
   canReply: boolean;
   canCopy: boolean;
   canForward: boolean;
+  canCreateTask: boolean;
   canEdit: boolean;
   canDelete: boolean;
 }
@@ -32,6 +33,7 @@ export interface MessageActionAvailabilityInput {
   >;
   hasEditHandler: boolean;
   hasForwardHandler: boolean;
+  hasCreateTaskHandler?: boolean;
   nowMs?: number;
 }
 
@@ -49,6 +51,7 @@ export function getAvailableMessageActions({
   message,
   hasEditHandler,
   hasForwardHandler,
+  hasCreateTaskHandler = false,
   nowMs = Date.now(),
 }: MessageActionAvailabilityInput): MessageActionCapabilities {
   const isDeleted =
@@ -59,6 +62,7 @@ export function getAvailableMessageActions({
       canReply: false,
       canCopy: false,
       canForward: false,
+      canCreateTask: false,
       canEdit: false,
       canDelete: false,
     };
@@ -77,6 +81,7 @@ export function getAvailableMessageActions({
     canForward:
       hasForwardHandler &&
       canForwardMessage({ ...message, id: message.id ?? '' }),
+    canCreateTask: hasCreateTaskHandler && Boolean(message.id),
     canEdit: hasEditHandler && canEditMessage(message, nowMs),
     canDelete: isAgent && Boolean(message.message_id),
   };
@@ -89,6 +94,7 @@ export function hasAnyMessageAction(caps: MessageActionCapabilities): boolean {
     caps.canReply ||
     caps.canCopy ||
     caps.canForward ||
+    caps.canCreateTask ||
     caps.canEdit ||
     caps.canDelete
   );

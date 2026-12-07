@@ -15,6 +15,7 @@ interface MessageActionsProps {
   onReact: (emoji: string) => void;
   onEdit?: () => void;
   onForward?: () => void;
+  onCreateTask?: () => void;
   /** Oculta o botão/menu enquanto o modo de seleção múltipla estiver ativo. */
   hideToolbar?: boolean;
   children: ReactNode;
@@ -31,6 +32,7 @@ export function MessageActions({
   onReact,
   onEdit,
   onForward,
+  onCreateTask,
   hideToolbar = false,
   children,
 }: MessageActionsProps) {
@@ -47,6 +49,7 @@ export function MessageActions({
     message,
     hasEditHandler: Boolean(onEdit),
     hasForwardHandler: Boolean(onForward),
+    hasCreateTaskHandler: Boolean(onCreateTask),
   });
 
   const handleContextMenu = (e: React.MouseEvent) => {
@@ -115,6 +118,7 @@ export function MessageActions({
         onReply={onReply}
         onCopy={handleCopy}
         onForward={() => onForward?.()}
+        onCreateTask={onCreateTask ? () => onCreateTask() : undefined}
         onEdit={() => onEdit?.()}
         onDelete={handleDelete}
       />

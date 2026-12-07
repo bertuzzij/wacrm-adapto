@@ -603,6 +603,20 @@
       "noTags": "No tags",
       "noDeals": "No deals",
       "addNotePlaceholder": "Add a note...",
+      "noteActions": {
+        "edit": "Edit note",
+        "delete": "Delete note",
+        "save": "Save",
+        "cancel": "Cancel",
+        "confirmDelete": "Delete?",
+        "yes": "Yes",
+        "no": "No",
+        "updated": "Note updated",
+        "deleted": "Note deleted",
+        "addFailed": "Could not save note",
+        "updateFailed": "Could not update note",
+        "deleteFailed": "Could not delete note"
+      },
       "deleteConversation": "Delete conversation",
       "deleteConversationHint": "Permanently removes the messages",
       "summary": {
