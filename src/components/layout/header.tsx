@@ -23,6 +23,7 @@ import { InstallAppButton } from "@/adapto/pwa/install-button";
 const pageTitles: Record<string, string> = {
   "/dashboard": "dashboard",
   "/inbox": "inbox",
+  "/instagram": "instagram",
   "/notifications": "notifications",
   "/contacts": "contacts",
   "/tasks": "tasks",

@@ -9,6 +9,7 @@ import { useBellCounts } from "@/adapto/inbox/unread-count-context";
 import { useSidebarCollapsed } from "@/adapto/layout/use-sidebar-collapsed";
 import { useOpenErrorCount } from "@/adapto/system-errors/use-open-error-count";
 import { useOpenTaskCount } from "@/adapto/tasks/hooks/use-open-task-count";
+import { useInstagramPendingCount } from "@/adapto/instagram/hooks/use-instagram-unread";
 import { useEntitlements } from "@/adapto/entitlements/context";
 import type { ModuleKey } from "@/adapto/entitlements/modules";
 import {
@@ -20,6 +21,7 @@ import {
   Bell,
   Bot,
   CalendarDays,
+  Camera,
   Crown,
   GitBranch,
   LayoutDashboard,
@@ -107,6 +109,7 @@ interface NavItem {
 const navItems: NavItem[] = [
   { href: "/dashboard", labelKey: "dashboard", icon: LayoutDashboard },
   { href: "/inbox", labelKey: "inbox", icon: MessageSquare },
+  { href: "/instagram", labelKey: "instagram", icon: Camera },
   { href: "/notifications", labelKey: "notifications", icon: Bell },
   { href: "/contacts", labelKey: "contacts", icon: Users },
   { href: "/tasks", labelKey: "tasks", icon: ListChecks },
@@ -139,6 +142,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
     useBellCounts();
   const openErrors = useOpenErrorCount(accountRole);
   const openTasks = useOpenTaskCount();
+  const pendingInstagram = useInstagramPendingCount();
   const { hasModule } = useEntitlements();
   const { collapsed, toggle: toggleCollapsed } = useSidebarCollapsed();
   // Only surface the account-name strip when it actually carries
@@ -306,6 +310,8 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                 item.href === "/notifications" && unreadNotifications > 0;
 
               const showTaskBadge = item.href === "/tasks" && openTasks > 0;
+              const showInstagramBadge =
+                item.href === "/instagram" && pendingInstagram > 0;
 
               return (
                 <li key={item.href}>
@@ -356,6 +362,14 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                         className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground"
                       >
                         {openTasks > 99 ? "99+" : openTasks}
+                      </span>
+                    )}
+                    {showInstagramBadge && (
+                      <span
+                        aria-label={t("pendingInstagram", { count: pendingInstagram })}
+                        className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground"
+                      >
+                        {pendingInstagram > 99 ? "99+" : pendingInstagram}
                       </span>
                     )}
                   </Link>
