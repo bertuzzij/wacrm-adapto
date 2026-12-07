@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import {
+  AlertCircle,
   ArrowRight,
   Check,
   CheckCircle2,
@@ -21,11 +22,13 @@ import { useTranslations } from 'next-intl';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/hooks/use-auth';
 import { useCan } from '@/hooks/use-can';
+import { useRealtimeBus } from '@/adapto/realtime/realtime-bus';
 import { cn } from '@/lib/utils';
 import type { Contact, Conversation } from '@/types';
 import {
   computeSummaryOutdated,
   formatSummaryAsPlainText,
+  isNewLeadMessageAfterSummary,
 } from './rules';
 import {
   DEFAULT_SUMMARY_LIMIT,
@@ -61,6 +64,7 @@ export function ConversationSummaryPanel({
   const t = useTranslations('Inbox.sidebar.summary');
   const { accountId } = useAuth();
   const canEdit = useCan('send-messages');
+  const realtimeBus = useRealtimeBus();
 
   const [collapsed, setCollapsed] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -72,52 +76,89 @@ export function ConversationSummaryPanel({
   const [summaryRecord, setSummaryRecord] =
     useState<ConversationSummaryRecord | null>(null);
   const [serverNewCount, setServerNewCount] = useState(0);
+  const [liveLeadCount, setLiveLeadCount] = useState(0);
   const [aiConfigured, setAiConfigured] = useState(true);
   const [selectedLimit, setSelectedLimit] = useState<SummaryLimitOption>(
     DEFAULT_SUMMARY_LIMIT,
   );
 
   const conversationId = conversation.id;
-
-  const loadSummary = useCallback(async () => {
-    if (!conversationId) return;
-    setLoading(true);
-    setShowMissing(false);
-    try {
-      const res = await fetch(
-        `/api/adapto/ai/conversation-summary?conversation_id=${encodeURIComponent(conversationId)}`,
-        { cache: 'no-store' },
-      );
-      if (!res.ok) {
-        setSummaryRecord(null);
-        setServerNewCount(0);
-        return;
-      }
-      const data = (await res.json()) as SummaryApiGetResponse;
-      setSummaryRecord(data.summary ?? null);
-      setServerNewCount(data.new_messages_count ?? 0);
-      setAiConfigured(Boolean(data.ai_configured));
-      if (
-        data.summary?.message_limit &&
-        (SUMMARY_LIMIT_OPTIONS as readonly number[]).includes(
-          data.summary.message_limit,
-        )
-      ) {
-        setSelectedLimit(data.summary.message_limit as SummaryLimitOption);
-      } else {
-        setSelectedLimit(DEFAULT_SUMMARY_LIMIT);
-      }
-    } catch {
-      // Falha silenciosa na leitura auxiliar da sidebar
-      setSummaryRecord(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [conversationId]);
+  const summaryRef = useRef<ConversationSummaryRecord | null>(null);
+  const seenLiveMsgIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    void loadSummary();
-  }, [loadSummary]);
+    summaryRef.current = summaryRecord;
+  }, [summaryRecord]);
+
+  useEffect(() => {
+    if (!conversationId) return;
+    let cancelled = false;
+    const controller = new AbortController();
+
+    setLoading(true);
+    setShowMissing(false);
+    setLiveLeadCount(0);
+    seenLiveMsgIdsRef.current.clear();
+
+    (async () => {
+      try {
+        const res = await fetch(
+          `/api/adapto/ai/conversation-summary?conversation_id=${encodeURIComponent(conversationId)}`,
+          { cache: 'no-store', signal: controller.signal },
+        );
+        if (cancelled) return;
+        if (!res.ok) {
+          setSummaryRecord(null);
+          setServerNewCount(0);
+          return;
+        }
+        const data = (await res.json()) as SummaryApiGetResponse;
+        if (cancelled) return;
+        setSummaryRecord(data.summary ?? null);
+        setServerNewCount(data.new_messages_count ?? 0);
+        setAiConfigured(Boolean(data.ai_configured));
+        if (
+          data.summary?.message_limit &&
+          (SUMMARY_LIMIT_OPTIONS as readonly number[]).includes(
+            data.summary.message_limit,
+          )
+        ) {
+          setSelectedLimit(data.summary.message_limit as SummaryLimitOption);
+        } else {
+          setSelectedLimit(DEFAULT_SUMMARY_LIMIT);
+        }
+      } catch {
+        if (!cancelled) {
+          // Falha silenciosa na leitura auxiliar da sidebar
+          setSummaryRecord(null);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [conversationId]);
+
+  // Escuta mensagens novas do lead em tempo real para sinalizar imediatamente
+  // que o resumo salvo precisa ser atualizado.
+  useEffect(() => {
+    if (!realtimeBus || !conversationId) return;
+    return realtimeBus.subscribeMessages((event) => {
+      if (event.eventType !== 'INSERT') return;
+      const msg = event.new;
+      if (!msg?.id || seenLiveMsgIdsRef.current.has(msg.id)) return;
+      if (!isNewLeadMessageAfterSummary(summaryRef.current, msg)) return;
+
+      seenLiveMsgIdsRef.current.add(msg.id);
+      setLiveLeadCount((prev) => prev + 1);
+    });
+  }, [realtimeBus, conversationId]);
 
   const handleGenerate = useCallback(
     async (limitOverride?: SummaryLimitOption) => {
@@ -151,6 +192,8 @@ export function ConversationSummaryPanel({
 
         setSummaryRecord(data.summary);
         setServerNewCount(0);
+        setLiveLeadCount(0);
+        seenLiveMsgIdsRef.current.clear();
         setAiConfigured(true);
         setCollapsed(false);
         toast.success(t('generated'));
@@ -242,10 +285,11 @@ export function ConversationSummaryPanel({
     () =>
       computeSummaryOutdated(
         summaryRecord,
-        conversation.last_message_at,
+        conversation.last_inbound_at,
         serverNewCount,
+        liveLeadCount,
       ),
-    [summaryRecord, conversation.last_message_at, serverNewCount],
+    [summaryRecord, conversation.last_inbound_at, serverNewCount, liveLeadCount],
   );
 
   const filledFields = useMemo(() => {
@@ -261,17 +305,32 @@ export function ConversationSummaryPanel({
   return (
     <div>
       {/* Header */}
-      <div className="flex items-center justify-between px-1">
+      <div className="flex items-center justify-between gap-1 px-1">
         <button
           type="button"
           onClick={() => setCollapsed((prev) => !prev)}
-          className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground transition-colors hover:text-foreground"
+          className="flex min-w-0 items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground transition-colors hover:text-foreground"
         >
-          <Sparkles className="h-3 w-3 text-primary" />
-          <span>{t('title')}</span>
+          <Sparkles className="h-3 w-3 shrink-0 text-primary" />
+          <span className="truncate">{t('title')}</span>
+          {outdated ? (
+            <span
+              title={
+                newMessagesCount === 1
+                  ? t('outdatedLeadOne')
+                  : newMessagesCount > 1
+                    ? t('outdatedLeadMany', { count: newMessagesCount })
+                    : t('outdatedLeadGeneric')
+              }
+              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold normal-case tracking-normal text-amber-600 dark:text-amber-400"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
+              {newMessagesCount > 0 ? `+${newMessagesCount}` : t('updateShort')}
+            </span>
+          ) : null}
         </button>
 
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           {summaryRecord && canEdit && aiConfigured ? (
             <button
               type="button"
@@ -279,7 +338,12 @@ export function ConversationSummaryPanel({
               disabled={generating}
               title={t('refresh')}
               aria-label={t('refresh')}
-              className="rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+              className={cn(
+                'rounded p-1 transition-colors hover:bg-muted disabled:opacity-50',
+                outdated
+                  ? 'text-amber-600 hover:text-amber-500 dark:text-amber-400'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
             >
               <RefreshCw
                 className={cn('h-3 w-3', generating && 'animate-spin')}
@@ -377,24 +441,37 @@ export function ConversationSummaryPanel({
             </div>
           ) : (
             <div className="space-y-2.5">
-              {/* Aviso de desatualizado */}
+              {/* Aviso destacado de novas mensagens do lead */}
               {outdated ? (
-                <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-600 dark:text-amber-400">
-                  <span className="truncate">
-                    {newMessagesCount > 0
-                      ? t('outdatedCount', { count: newMessagesCount })
-                      : t('outdated')}
-                  </span>
-                  {canEdit ? (
-                    <button
-                      type="button"
-                      onClick={() => void handleGenerate()}
-                      disabled={generating}
-                      className="shrink-0 font-semibold underline-offset-2 hover:underline disabled:opacity-50"
-                    >
-                      {generating ? t('updating') : t('update')}
-                    </button>
-                  ) : null}
+                <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-[11px] text-amber-700 dark:text-amber-300">
+                  <div className="flex items-start gap-1.5">
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium leading-snug">
+                        {newMessagesCount === 1
+                          ? t('outdatedLeadOne')
+                          : newMessagesCount > 1
+                            ? t('outdatedLeadMany', { count: newMessagesCount })
+                            : t('outdatedLeadGeneric')}
+                      </p>
+                      {canEdit ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleGenerate()}
+                          disabled={generating}
+                          className="mt-1 inline-flex items-center gap-1 font-semibold text-amber-700 underline underline-offset-2 hover:opacity-80 disabled:opacity-50 dark:text-amber-300"
+                        >
+                          <RefreshCw
+                            className={cn(
+                              'h-2.5 w-2.5',
+                              generating && 'animate-spin',
+                            )}
+                          />
+                          {generating ? t('updating') : t('updateNow')}
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
                 </div>
               ) : null}
 
@@ -425,15 +502,20 @@ export function ConversationSummaryPanel({
                 </div>
               ) : null}
 
-              {/* Lista estruturada inspirada na referência */}
-              <div className="space-y-2.5 rounded-lg border border-border bg-muted/15 p-2.5">
+              {/* Lista estruturada inspirada na referência — mantém o resumo salvo visível durante atualização */}
+              <div
+                className={cn(
+                  'space-y-2.5 rounded-lg border border-border bg-muted/15 p-2.5 transition-opacity',
+                  generating && 'opacity-65',
+                )}
+              >
                 {generating ? (
-                  <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                  <div className="flex items-center gap-2 rounded-md bg-primary/10 px-2 py-1.5 text-[11px] font-medium text-primary">
+                    <Loader2 className="h-3 w-3 animate-spin" />
                     <span>{t('generating', { count: selectedLimit })}</span>
                   </div>
-                ) : (
-                  <>
+                ) : null}
+                <>
                     {filledFields.map((key) => {
                       const value = summaryRecord.summary[key];
                       if (!value) return null;
@@ -513,7 +595,6 @@ export function ConversationSummaryPanel({
                       </p>
                     </div>
                   </>
-                )}
               </div>
 
               {/* Metadados + ações rápidas */}

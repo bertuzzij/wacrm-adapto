@@ -402,27 +402,55 @@ export function formatSummaryAsPlainText(
 }
 
 /**
- * Determina se o resumo salvo ficou desatualizado em relação às mensagens
- * mais recentes da conversa (combinando a contagem do servidor com o
- * `last_message_at` atualizado via Realtime na Inbox).
+ * Determina se uma mensagem recém-chegada via Realtime deve sinalizar que o
+ * resumo salvo ficou desatualizado (somente mensagens enviadas pelo lead).
+ */
+export function isNewLeadMessageAfterSummary(
+  summary: Pick<ConversationSummaryRecord, 'conversation_id' | 'last_message_at'> | null,
+  msg: {
+    conversation_id: string;
+    sender_type: string;
+    content_type: string;
+    created_at: string;
+  },
+): boolean {
+  if (!summary) return false;
+  if (msg.conversation_id !== summary.conversation_id) return false;
+  if (msg.sender_type !== 'customer') return false;
+  if (msg.content_type === 'deleted') return false;
+
+  if (!summary.last_message_at) return true;
+  const summaryTs = Date.parse(summary.last_message_at);
+  const msgTs = Date.parse(msg.created_at);
+  if (!Number.isFinite(summaryTs) || !Number.isFinite(msgTs)) return true;
+  return msgTs > summaryTs;
+}
+
+/**
+ * Determina se o resumo salvo ficou desatualizado por novas mensagens do lead,
+ * combinando a contagem inicial do servidor, o contador em tempo real via
+ * Realtime e `conversation.last_inbound_at`.
  */
 export function computeSummaryOutdated(
   summary: Pick<ConversationSummaryRecord, 'last_message_at'> | null,
-  conversationLastMessageAt: string | null | undefined,
+  conversationLastInboundAt: string | null | undefined,
   serverNewMessagesCount: number,
+  liveNewMessagesCount: number = 0,
 ): { outdated: boolean; newMessagesCount: number } {
   if (!summary) {
     return { outdated: false, newMessagesCount: 0 };
   }
 
-  const count = Math.max(0, Math.floor(serverNewMessagesCount || 0));
+  const count =
+    Math.max(0, Math.floor(serverNewMessagesCount || 0)) +
+    Math.max(0, Math.floor(liveNewMessagesCount || 0));
   if (count > 0) {
     return { outdated: true, newMessagesCount: count };
   }
 
-  if (summary.last_message_at && conversationLastMessageAt) {
+  if (summary.last_message_at && conversationLastInboundAt) {
     const summaryTs = Date.parse(summary.last_message_at);
-    const convTs = Date.parse(conversationLastMessageAt);
+    const convTs = Date.parse(conversationLastInboundAt);
     if (Number.isFinite(summaryTs) && Number.isFinite(convTs) && convTs > summaryTs) {
       return { outdated: true, newMessagesCount: 0 };
     }

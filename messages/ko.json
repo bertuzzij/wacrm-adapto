@@ -23,6 +23,7 @@
     "inbox": "인박스",
     "notifications": "알림",
     "contacts": "연락처",
+    "tasks": "작업",
     "agenda": "일정",
     "pipelines": "파이프라인",
     "broadcasts": "브로드캐스트",
@@ -46,13 +47,15 @@
     "collapseMenu": "메뉴 접기",
     "expandMenu": "메뉴 펼치기",
     "errors": "오류",
-    "openErrors": "미해결 오류 {count}건"
+    "openErrors": "미해결 오류 {count}건",
+    "pendingTasks": "대기 중인 작업 {count}건"
   },
   "Header": {
     "dashboard": "대시보드",
     "inbox": "인박스",
     "notifications": "알림",
     "contacts": "연락처",
+    "tasks": "작업",
     "agenda": "일정",
     "pipelines": "파이프라인",
     "broadcasts": "브로드캐스트",
@@ -560,6 +563,7 @@
       "edited": "메시지가 수정되었습니다",
       "editFailed": "메시지를 수정하지 못했습니다",
       "forward": "메시지 전달",
+      "createTask": "작업 만들기",
       "openMenu": "메시지 작업"
     },
     "replyQuote": {
@@ -620,7 +624,12 @@
         "collapse": "요약 접기",
         "outdated": "요약 이후 새 메시지가 있습니다",
         "outdatedCount": "업데이트 필요 · +{count}개 새 메시지",
+        "outdatedLeadOne": "리드의 새 메시지 1개 — 요약 업데이트가 필요합니다",
+        "outdatedLeadMany": "리드의 새 메시지 {count}개 — 요약 업데이트가 필요합니다",
+        "outdatedLeadGeneric": "리드의 새 메시지가 있습니다 — 요약 업데이트가 필요합니다",
         "update": "업데이트",
+        "updateNow": "지금 요약 업데이트",
+        "updateShort": "새 글",
         "updating": "업데이트 중...",
         "nextStep": "다음 단계",
         "showMissing": "확인되지 않은 항목 {count}개",

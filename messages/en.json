@@ -23,6 +23,7 @@
     "inbox": "Inbox",
     "notifications": "Notifications",
     "contacts": "Contacts",
+    "tasks": "Tasks",
     "agenda": "Calendar",
     "pipelines": "Pipelines",
     "broadcasts": "Broadcasts",
@@ -46,13 +47,15 @@
     "collapseMenu": "Collapse menu",
     "expandMenu": "Expand menu",
     "errors": "Errors",
-    "openErrors": "{count, plural, one {# open error} other {# open errors}}"
+    "openErrors": "{count, plural, one {# open error} other {# open errors}}",
+    "pendingTasks": "{count, plural, one {# pending task} other {# pending tasks}}"
   },
   "Header": {
     "dashboard": "Dashboard",
     "inbox": "Inbox",
     "notifications": "Notifications",
     "contacts": "Contacts",
+    "tasks": "Tasks",
     "agenda": "Calendar",
     "pipelines": "Pipelines",
     "broadcasts": "Broadcasts",
@@ -560,6 +563,7 @@
       "edited": "Message edited",
       "editFailed": "Could not edit the message",
       "forward": "Forward message",
+      "createTask": "Create task",
       "openMenu": "Message actions"
     },
     "replyQuote": {
@@ -620,7 +624,12 @@
         "collapse": "Collapse summary",
         "outdated": "New messages since last summary",
         "outdatedCount": "Outdated · +{count} new",
+        "outdatedLeadOne": "1 new message from lead — summary needs updating",
+        "outdatedLeadMany": "{count} new messages from lead — summary needs updating",
+        "outdatedLeadGeneric": "New messages from lead — summary needs updating",
         "update": "Refresh",
+        "updateNow": "Update summary now",
+        "updateShort": "New",
         "updating": "Refreshing...",
         "nextStep": "Next step",
         "showMissing": "{count} unidentified fields",

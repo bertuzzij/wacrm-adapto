@@ -5,6 +5,7 @@ import {
   computeSummaryOutdated,
   formatSummaryAsPlainText,
   formatTranscriptMessage,
+  isNewLeadMessageAfterSummary,
   normalizeSummaryLimit,
   parseSummaryOutput,
 } from './rules';
@@ -194,8 +195,8 @@ describe('formatSummaryAsPlainText', () => {
   });
 });
 
-describe('computeSummaryOutdated', () => {
-  it('marca como desatualizado quando há contagem do servidor ou timestamp mais novo', () => {
+describe('computeSummaryOutdated & isNewLeadMessageAfterSummary', () => {
+  it('marca como desatualizado quando há contagem do servidor, ao vivo ou last_inbound_at mais novo', () => {
     expect(
       computeSummaryOutdated(
         { last_message_at: '2026-12-06T12:00:00Z' },
@@ -209,8 +210,9 @@ describe('computeSummaryOutdated', () => {
         { last_message_at: '2026-12-06T12:00:00Z' },
         '2026-12-06T12:00:00Z',
         3,
+        2,
       ),
-    ).toEqual({ outdated: true, newMessagesCount: 3 });
+    ).toEqual({ outdated: true, newMessagesCount: 5 });
 
     expect(
       computeSummaryOutdated(
@@ -219,5 +221,48 @@ describe('computeSummaryOutdated', () => {
         0,
       ),
     ).toEqual({ outdated: true, newMessagesCount: 0 });
+  });
+
+  it('sinaliza apenas mensagens novas do lead (ignora agente, bot e apagadas)', () => {
+    const summary = {
+      conversation_id: 'conv-1',
+      last_message_at: '2026-12-06T12:00:00Z',
+    };
+
+    expect(
+      isNewLeadMessageAfterSummary(summary, {
+        conversation_id: 'conv-1',
+        sender_type: 'customer',
+        content_type: 'text',
+        created_at: '2026-12-06T12:01:00Z',
+      }),
+    ).toBe(true);
+
+    expect(
+      isNewLeadMessageAfterSummary(summary, {
+        conversation_id: 'conv-1',
+        sender_type: 'agent',
+        content_type: 'text',
+        created_at: '2026-12-06T12:01:00Z',
+      }),
+    ).toBe(false);
+
+    expect(
+      isNewLeadMessageAfterSummary(summary, {
+        conversation_id: 'conv-1',
+        sender_type: 'customer',
+        content_type: 'deleted',
+        created_at: '2026-12-06T12:01:00Z',
+      }),
+    ).toBe(false);
+
+    expect(
+      isNewLeadMessageAfterSummary(summary, {
+        conversation_id: 'conv-1',
+        sender_type: 'customer',
+        content_type: 'text',
+        created_at: '2026-12-06T11:59:00Z',
+      }),
+    ).toBe(false);
   });
 });

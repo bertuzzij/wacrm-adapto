@@ -23,6 +23,7 @@
     "inbox": "Caixa de entrada",
     "notifications": "Notificações",
     "contacts": "Contatos",
+    "tasks": "Tarefas",
     "agenda": "Agenda",
     "pipelines": "Pipelines",
     "broadcasts": "Disparos",
@@ -46,13 +47,15 @@
     "collapseMenu": "Recolher menu",
     "expandMenu": "Expandir menu",
     "errors": "Erros",
-    "openErrors": "{count, plural, one {# erro em aberto} other {# erros em aberto}}"
+    "openErrors": "{count, plural, one {# erro em aberto} other {# erros em aberto}}",
+    "pendingTasks": "{count, plural, one {# tarefa pendente} other {# tarefas pendentes}}"
   },
   "Header": {
     "dashboard": "Painel",
     "inbox": "Caixa de entrada",
     "notifications": "Notificações",
     "contacts": "Contatos",
+    "tasks": "Tarefas",
     "agenda": "Agenda",
     "pipelines": "Pipelines",
     "broadcasts": "Disparos",
@@ -560,6 +563,7 @@
       "edited": "Mensagem editada",
       "editFailed": "Não foi possível editar a mensagem",
       "forward": "Encaminhar mensagem",
+      "createTask": "Criar tarefa",
       "openMenu": "Ações da mensagem"
     },
     "replyQuote": {
@@ -620,7 +624,12 @@
         "collapse": "Recolher resumo",
         "outdated": "Novas mensagens desde o resumo",
         "outdatedCount": "Desatualizado · +{count} novas",
+        "outdatedLeadOne": "1 nova mensagem do lead — o resumo precisa ser atualizado",
+        "outdatedLeadMany": "{count} novas mensagens do lead — o resumo precisa ser atualizado",
+        "outdatedLeadGeneric": "Novas mensagens do lead — o resumo precisa ser atualizado",
         "update": "Atualizar",
+        "updateNow": "Atualizar resumo agora",
+        "updateShort": "Novo",
         "updating": "Atualizando...",
         "nextStep": "Próximo passo",
         "showMissing": "{count} campos não identificados",

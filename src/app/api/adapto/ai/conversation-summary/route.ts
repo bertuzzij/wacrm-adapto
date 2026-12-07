@@ -120,6 +120,7 @@ export async function GET(request: Request) {
         .from('messages')
         .select('id', { count: 'exact', head: true })
         .eq('conversation_id', conversationId)
+        .eq('sender_type', 'customer')
         .neq('content_type', 'deleted')
         .gt('created_at', summary.last_message_at);
 
