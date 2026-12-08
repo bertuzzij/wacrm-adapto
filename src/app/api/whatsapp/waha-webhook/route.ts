@@ -42,8 +42,9 @@ import {
   claimWahaMessageDedup,
   releaseWahaMessageDedup,
 } from '@/adapto/webhook-perf/dedup'
-import { getCachedAccountIdByPhone } from '@/adapto/webhook-perf/cache'
+import { getCachedAccountIdByPhone, getCachedWhatsappConfigRows } from '@/adapto/webhook-perf/cache'
 import { matchOpenPromptFast } from '@/adapto/webhook-perf/open-prompt'
+import { getWhatsAppGateway } from '@/adapto/whatsapp-gateways/server'
 
 /**
  * WAHA → CRM bridge.
@@ -684,7 +685,28 @@ export async function POST(request: Request) {
   }
 
   const myPhone = event.me?.id ? chatIdToPhone(event.me.id) : ''
-  const accountId = myPhone ? await resolveAccountIdByPhone(myPhone) : null
+  let accountId: string | null = null
+  if (myPhone) {
+    const { data: cfgRows, error: cfgErr } = await getCachedWhatsappConfigRows(supabaseAdmin(), myPhone)
+    if (cfgErr) {
+      if (dedupKey) releaseWahaMessageDedup(dedupKey)
+      return NextResponse.json({ error: 'Account lookup failed' }, { status: 503 })
+    }
+    accountId = cfgRows && cfgRows.length === 1 ? cfgRows[0].account_id : null
+    if (!accountId) {
+      if (dedupKey) releaseWahaMessageDedup(dedupKey)
+      return NextResponse.json({ status: 'ignored' })
+    }
+    try {
+      if ((await getWhatsAppGateway(accountId)).kind !== 'waha') {
+        if (dedupKey) releaseWahaMessageDedup(dedupKey)
+        return NextResponse.json({ status: 'inactive' })
+      }
+    } catch {
+      if (dedupKey) releaseWahaMessageDedup(dedupKey)
+      return NextResponse.json({ error: 'Gateway lookup failed' }, { status: 503 })
+    }
+  }
 
   if (event.event === 'call.received') {
     const payload = event.payload
@@ -742,11 +764,15 @@ export async function POST(request: Request) {
 
     let target: MatchedRow | null = null
 
-    if (parsed.candidateMessageIds.length > 0) {
+    const exactCandidates = parsed.stanzaId
+      ? Array.from(new Set([...parsed.candidateMessageIds, parsed.stanzaId]))
+      : parsed.candidateMessageIds
+
+    if (exactCandidates.length > 0) {
       const { data: exactRows } = await db
         .from('messages')
         .select('id, conversation_id, content_type, conversations!inner(account_id)')
-        .in('message_id', parsed.candidateMessageIds)
+        .in('message_id', exactCandidates)
         .limit(5)
       target =
         ((exactRows as MatchedRow[] | null) ?? []).find(belongsToAccount) ?? null

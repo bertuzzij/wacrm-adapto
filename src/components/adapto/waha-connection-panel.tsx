@@ -46,6 +46,7 @@ import type { Conflict, ConnectionState } from '@/adapto/waha-connection/status'
 
 interface StatusPayload {
   configured: boolean;
+  activeGateway?: 'waha' | 'astracalls' | 'meta';
   unreachable?: boolean;
   error?: string;
   session?: {
@@ -281,8 +282,25 @@ export function WahaConnectionPanel() {
     );
   }
 
-  // WAHA não configurado: não é erro do usuário, é instalação incompleta.
+  // WAHA não configurado ou conta operando outro gateway (ex.: AstraCalls).
   if (data && !data.configured) {
+    if (data.activeGateway === 'astracalls') {
+      return (
+        <div>
+          <SettingsPanelHead title={t('title')} description={t('description')} />
+          <Alert>
+            <Info className="h-4 w-4" aria-hidden />
+            <AlertTitle>Conta conectada via AstraCalls</AlertTitle>
+            <AlertDescription>
+              Esta conta está utilizando o gateway AstraCalls. Para acompanhar o status, parear ou alternar o gateway, acesse{' '}
+              <Link href="/settings?tab=whatsapp" className="underline underline-offset-4">
+                Configurações → WhatsApp
+              </Link>.
+            </AlertDescription>
+          </Alert>
+        </div>
+      );
+    }
     return (
       <div>
         <SettingsPanelHead title={t('title')} description={t('description')} />

@@ -30,6 +30,7 @@ import { buildPushPayload } from '@/adapto/push/payload'
 import { getT } from '@/lib/i18n/translate'
 import { APP_NAME } from '@/adapto/brand'
 import { isWahaMediaId, isWahaMode } from '@/lib/whatsapp/waha'
+import { astraBareMessageId, astraMediaReference } from '@/adapto/whatsapp-gateways/astracalls'
 import { getCachedWhatsappConfigRows } from '@/adapto/webhook-perf/cache'
 import { findExistingContactWithConversation } from '@/adapto/webhook-perf/fast-lookup'
 import { logWebhookPerf } from '@/adapto/webhook-perf/perf-log'
@@ -370,6 +371,7 @@ interface ProcessWebhookOptions {
   wahaReceivedAtMs?: number | null
   syncReprocess?: boolean
   backfill?: boolean
+  astra?: boolean
 }
 
 async function processWebhook(
@@ -478,7 +480,7 @@ async function processWebhook(
           // read before migration 039 lands would have it undefined,
           // and losing attachments is the failure mode worth avoiding.
           config.mirror_inbound_media !== false,
-          { wahaReceivedAtMs, syncReprocess, backfill },
+          { wahaReceivedAtMs, syncReprocess, backfill, astra: entry.id === 'astracalls' },
         )
       }
     }
@@ -589,7 +591,27 @@ async function lookupInternalIdByMetaId(
     console.error('[webhook] lookupInternalIdByMetaId failed:', error.message)
     return null
   }
-  return data?.id ?? null
+  if (data?.id) return data.id
+
+  // Compatibilidade bidirecional WAHA <-> AstraCalls: tenta casar o ID nu (stanza)
+  // ou o formato legado serializado dentro da mesma conversa.
+  const bare = astraBareMessageId(metaId)
+  if (!bare || !/^[\w-]{6,200}$/.test(bare)) return null
+  const escaped = bare.replace(/[\\%_]/g, '\\$&')
+  const { data: fallbackRows, error: fallbackErr } = await supabaseAdmin()
+    .from('messages')
+    .select('id, message_id')
+    .eq('conversation_id', conversationId)
+    .or(`message_id.eq.${bare},message_id.like.%\\_${escaped},message_id.like.%\\_${escaped}\\_%`)
+    .limit(5)
+  if (fallbackErr) {
+    console.error('[webhook] lookupInternalIdByMetaId fallback failed:', fallbackErr.message)
+    return null
+  }
+  const matched = ((fallbackRows ?? []) as Array<{ id: string; message_id: string }>).filter(
+    (row) => astraBareMessageId(row.message_id) === bare,
+  )
+  return matched.length === 1 ? matched[0].id : null
 }
 
 /**
@@ -692,7 +714,7 @@ async function processMessage(
   let contactOutcome: ContactOutcome | null = null
   let preloadedConversation: ContactRow | null = null
 
-  if (isWahaMode() && !identity.waUserId && identity.phone) {
+  if ((isWahaMode() || opts.astra) && !identity.waUserId && identity.phone) {
     const combined = await findExistingContactWithConversation(
       supabaseAdmin(),
       accountId,
@@ -757,7 +779,7 @@ async function processMessage(
     const needsName =
       !contactRecord.name?.trim() ||
       contactRecord.name.trim() === phoneDigits
-    if (needsName && !contactRecord.phone?.startsWith('group:')) {
+    if (!opts.astra && needsName && !contactRecord.phone?.startsWith('group:')) {
       void enrichContact(supabaseAdmin(), {
         contactId: contactRecord.id,
         phone: contactRecord.phone,
@@ -936,7 +958,7 @@ async function processMessage(
     if (syncReprocess) {
       throw new Error(`Falha ao gravar mensagem no banco: ${msgError.message}`)
     }
-    if (isWahaMode()) {
+    if (isWahaMode() || opts.astra) {
       await recordSystemError(supabaseAdmin(), {
         accountId,
         source: 'whatsapp_webhook',
@@ -999,7 +1021,7 @@ async function processMessage(
             mediaId: mirrorTarget.mediaId,
             downloadUrl: info.url,
             accessToken,
-            mimeType: info.mimeType,
+            mimeType: astraMediaReference(mirrorTarget.mediaId) ? mediaType ?? info.mimeType : info.mimeType,
             fileSize: info.fileSize,
             fileName: mirrorTarget.fileName,
             messageTimestamp: mirrorTarget.messageTimestamp,
@@ -1315,7 +1337,7 @@ async function parseMessageContent(
     // streaming imediatamente. Espelhar para o Supabase Storage ANTES do
     // INSERT travava a chegada da foto/áudio/vídeo em 2–20s. Adiamos o
     // espelhamento para rodar logo após o INSERT no mesmo `after()`.
-    if (isWahaMediaId(mediaId)) {
+    if (isWahaMediaId(mediaId) || astraMediaReference(mediaId)) {
       if (mirror) {
         deferredMirror = {
           mediaId,

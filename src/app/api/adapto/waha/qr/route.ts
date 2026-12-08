@@ -21,6 +21,7 @@ import {
   fetchSession,
   WahaTransportError,
 } from '@/adapto/waha-connection/server';
+import { checkWahaSessionAccess, getWhatsAppGateway } from '@/adapto/whatsapp-gateways/server';
 
 export async function GET() {
   try {
@@ -36,7 +37,19 @@ export async function GET() {
     );
     if (!limit.success) return rateLimitResponse(limit);
 
+    const gateway = await getWhatsAppGateway(ctx.accountId);
+    if (gateway.kind !== 'waha') {
+      return NextResponse.json(
+        { error: 'not_in_waha_mode', activeGateway: gateway.kind },
+        { status: 409 }
+      );
+    }
+
     const session = await fetchSession();
+    const access = await checkWahaSessionAccess(ctx.accountId, session.meId);
+    if (!access.allowed) {
+      return NextResponse.json({ error: 'waha_session_owned_by_other_account' }, { status: 403 });
+    }
     if (session.status.toUpperCase() !== 'SCAN_QR_CODE') {
       return NextResponse.json(
         { error: 'not_awaiting_qr', status: session.status },

@@ -28,6 +28,7 @@ import {
 } from '@/lib/whatsapp/waba-pairing'
 import { encrypt, decrypt } from '@/lib/whatsapp/encryption'
 import { isWahaMode } from '@/lib/whatsapp/waha'
+import { getWhatsAppGateway } from '@/adapto/whatsapp-gateways/server'
 import { invalidateWhatsappConfigCache } from '@/adapto/webhook-perf/cache'
 import { resolveVerifyTokenForSave } from '@/lib/whatsapp/verify-token'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
@@ -142,6 +143,9 @@ export async function GET() {
       )
     }
 
+    const gateway = await getWhatsAppGateway(accountId).catch(() => ({ kind: mode }))
+    const accountMode: 'waha' | 'meta' = gateway.kind === 'meta' ? 'meta' : 'waha'
+
     const { data: config, error: configError } = await supabase
       .from('whatsapp_config')
       .select('phone_number_id, waba_id, access_token, status')
@@ -151,7 +155,7 @@ export async function GET() {
     if (configError) {
       console.error('Error fetching whatsapp_config:', configError)
       return NextResponse.json(
-        { connected: false, mode, reason: 'db_error', message: t('whatsappConfig.fetchFailed') },
+        { connected: false, mode: accountMode, reason: 'db_error', message: t('whatsappConfig.fetchFailed') },
         { status: 200 }
       )
     }
@@ -160,7 +164,7 @@ export async function GET() {
       return NextResponse.json(
         {
           connected: false,
-          mode,
+          mode: accountMode,
           reason: 'no_config',
           message: t('whatsappConfig.noConfig'),
         },
@@ -178,7 +182,7 @@ export async function GET() {
       return NextResponse.json(
         {
           connected: false,
-          mode,
+          mode: accountMode,
           reason: 'token_corrupted',
           needs_reset: true,
           message:
@@ -188,10 +192,11 @@ export async function GET() {
       )
     }
 
-    // Validate credentials against Meta
+    // Validate credentials against Meta or active linked-device gateway
     let phoneInfo
     try {
       phoneInfo = await verifyPhoneNumber({
+        accountId,
         phoneNumberId: config.phone_number_id,
         accessToken,
       })
@@ -204,7 +209,7 @@ export async function GET() {
       return NextResponse.json(
         {
           connected: false,
-          mode,
+          mode: accountMode,
           reason: 'meta_api_error',
           message: explained.summary,
           meta: metaErrorPayload(explained),
@@ -224,7 +229,7 @@ export async function GET() {
       app_id_match: boolean | null
       error?: string
     } = { checked: false, subscribed: null, app_id_match: null }
-    if (config.waba_id) {
+    if (gateway.kind === 'meta' && config.waba_id) {
       try {
         const subs = await getSubscribedApps({ wabaId: config.waba_id, accessToken })
         const state = appSubscriptionState(subs, process.env.META_APP_ID)
@@ -246,7 +251,7 @@ export async function GET() {
 
     return NextResponse.json({
       connected: true,
-      mode,
+      mode: accountMode,
       phone_info: phoneInfo,
       waba_subscription: wabaSubscription,
     })

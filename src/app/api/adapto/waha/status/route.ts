@@ -24,6 +24,7 @@ import {
   WahaTransportError,
 } from '@/adapto/waha-connection/server';
 import { loadMessageCounts } from '@/adapto/waha-connection/metrics';
+import { checkWahaSessionAccess, getWhatsAppGateway } from '@/adapto/whatsapp-gateways/server';
 import {
   cappingUsagePercent,
   describeConflicts,
@@ -43,7 +44,22 @@ export async function GET() {
     );
     if (!limit.success) return rateLimitResponse(limit);
 
+    const gateway = await getWhatsAppGateway(ctx.accountId);
+    if (gateway.kind !== 'waha') {
+      return NextResponse.json({
+        configured: false,
+        activeGateway: gateway.kind,
+      });
+    }
+
     const session = await fetchSession();
+    const access = await checkWahaSessionAccess(ctx.accountId, session.meId);
+    if (!access.allowed) {
+      return NextResponse.json({
+        configured: false,
+        activeGateway: access.activeGateway,
+      });
+    }
 
     // Timelock e cota só fazem sentido com a sessão de pé.
     //

@@ -27,7 +27,10 @@ import { NextResponse } from 'next/server';
 import { requireRole, UnauthorizedError, ForbiddenError } from '@/lib/auth/account';
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit';
 import { getT } from '@/lib/i18n/translate';
-import { isWahaMode, toChatId, wahaSendSeen, WahaApiError } from '@/lib/whatsapp/waha';
+import { toChatId, wahaSendSeen, WahaApiError } from '@/lib/whatsapp/waha';
+import { getWhatsAppGateway } from '@/adapto/whatsapp-gateways/server';
+import { astraBareMessageId, astraRecipient, astraRequest, astraSessionPath } from '@/adapto/whatsapp-gateways/astracalls';
+import { resolveContactSendTarget } from '@/lib/whatsapp/wa-identity';
 
 const t = getT('Api');
 
@@ -76,17 +79,40 @@ export async function POST(
 
     // 2) Avisar o WhatsApp. Só existe em modo WAHA, e é best-effort.
     let seen = false;
-    if (isWahaMode()) {
+    const gateway = await getWhatsAppGateway(ctx.accountId);
+    if (gateway.kind !== 'meta') {
       const contact = Array.isArray(conversation.contact)
         ? conversation.contact[0]
         : conversation.contact;
       // O LID do WhatsApp novo identifica o chat de forma mais confiável
       // que o telefone; `toChatId` preserva o `@` quando já existe.
-      const target = contact?.wa_user_id?.trim() || contact?.phone?.trim() || '';
+      const target = contact ? resolveContactSendTarget(contact)?.target : null;
       if (target) {
         try {
-          await wahaSendSeen(toChatId(target));
-          seen = true;
+          if (gateway.kind === 'astracalls') {
+            const { data: messages, error: messagesError } = await ctx.supabase.from('messages')
+              .select('message_id, author_wa_id, author_phone').eq('conversation_id', conversationId)
+              .eq('sender_type', 'customer').not('message_id', 'is', null)
+              .order('created_at', { ascending: false }).limit(10);
+            if (messagesError) throw messagesError;
+            const to = astraRecipient(target);
+            const byParticipant = new Map<string, string[]>();
+            for (const message of messages ?? []) {
+              const participant = message.author_wa_id ?? message.author_phone ?? '';
+              const ids = byParticipant.get(participant) ?? [];
+              ids.push(astraBareMessageId(message.message_id));
+              byParticipant.set(participant, ids);
+            }
+            for (const [participant, messageIds] of byParticipant) {
+              await astraRequest('POST', `${astraSessionPath(gateway.session)}/messages/seen`, {
+                to, messageIds, participant: participant ? astraRecipient(participant) : undefined,
+              });
+            }
+            seen = byParticipant.size > 0;
+          } else {
+            await wahaSendSeen(toChatId(target));
+            seen = true;
+          }
         } catch (err) {
           // Log com o status, sem o corpo cru: a resposta do WAHA pode
           // conter o id do chat e o link do webhook.

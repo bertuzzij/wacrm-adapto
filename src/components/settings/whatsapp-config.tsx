@@ -27,6 +27,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Switch } from '@/components/ui/switch';
 import { SettingsPanelHead } from './settings-panel-head';
 import { WahaCallRejectCard } from '@/adapto/call-auto-reject/panel';
+import { WhatsAppGatewaySettings } from '@/adapto/whatsapp-gateways/settings-card';
 import {
   Accordion,
   AccordionItem,
@@ -96,6 +97,7 @@ export function WhatsAppConfig() {
   // 'meta' | 'waha', decidido pelo servidor (WAHA_URL). Usado só para o
   // aviso de que esta tela não se aplica em instalações WAHA.
   const [mode, setMode] = useState<'meta' | 'waha'>('meta');
+  const [activeGateway, setActiveGateway] = useState<'meta' | 'waha' | 'astracalls' | null>(null);
   // Guards against re-hydrating the form when the load effect below
   // re-runs for reasons unrelated to actually switching accounts —
   // e.g. Supabase's onAuthStateChange fires a token refresh (new
@@ -568,6 +570,9 @@ export function WhatsAppConfig() {
         title={t("title")}
         description={t("description")}
       />
+      <WhatsAppGatewaySettings onActive={setActiveGateway} />
+      {activeGateway !== 'astracalls' && (
+        <>
 
       {/* Aviso de modo WAHA.
           Esta tela fala com a Graph API da Meta: `verifyPhoneNumber` até tem
@@ -1122,6 +1127,8 @@ export function WhatsAppConfig() {
         </Card>
       </div>
     </div>
+        </>
+      )}
     </section>
   );
 }

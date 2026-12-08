@@ -126,6 +126,7 @@ export async function engineSendText(
 
   const attempt = async (phone: string): Promise<string> => {
     const r = await sendTextMessage({
+      accountId: args.accountId,
       phoneNumberId,
       accessToken,
       to: phone,
@@ -246,6 +247,7 @@ export async function engineSendMedia(
 
   const attempt = async (phone: string): Promise<string> => {
     const r = await sendMediaMessage({
+      accountId: args.accountId,
       phoneNumberId,
       accessToken,
       to: phone,
@@ -409,6 +411,7 @@ async function sendInteractiveViaMeta(
   const attempt = async (phone: string): Promise<string> => {
     if (input.kind === 'buttons') {
       const r = await sendInteractiveButtons({
+        accountId: input.accountId,
         phoneNumberId,
         accessToken,
         to: phone,
@@ -420,6 +423,7 @@ async function sendInteractiveViaMeta(
       return r.messageId
     }
     const r = await sendInteractiveList({
+      accountId: input.accountId,
       phoneNumberId,
       accessToken,
       to: phone,

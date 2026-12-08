@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { astraBareMessageId } from '@/adapto/whatsapp-gateways/astracalls'
 import {
   canAdvanceMessageStatus,
   furthestReachableStatus,
@@ -69,29 +70,43 @@ async function findAccountMessages(
     return null
   }
   const rows = (data ?? []) as AccountMessage[]
-  if (rows.length > 0 || !isGroupStanzaId(wamid)) return rows
+  if (rows.length > 0) return rows
 
-  // Linhas gravadas antes de 24/11/2026 carregam um quarto segmento com o
-  // participante (`…_<stanza>_5516996066156@c.us`), e nunca mais seriam
-  // encontradas por igualdade depois que o id passou a ser normalizado
-  // para o stanza. Sem esta busca tolerante, o ack dessas mensagens fica
-  // parqueado para sempre e elas travam em `sent`.
-  // Ver `@/adapto/whatsapp-groups/message-key`.
-  const { data: legacy, error: legacyError } = await db
+  // Compatibilidade bidirecional:
+  // 1. Linhas de grupo gravadas antes de 24/11/2026 com 4º segmento (`…_<stanza>_<participante>`).
+  // 2. Recibos após virada/rollback WAHA <-> AstraCalls (ID serializado vs ID nu).
+  if (isGroupStanzaId(wamid)) {
+    const { data: legacy, error: legacyError } = await db
+      .from('messages')
+      .select('id, conversation_id, status, conversations!inner(account_id)')
+      .like('message_id', `${escapeLike(wamid)}\\_%`)
+      .eq('conversations.account_id', accountId)
+
+    if (legacyError) {
+      console.error('[message-status] legacy id lookup failed:', legacyError.message)
+      return []
+    }
+    const legacyRows = (legacy ?? []) as AccountMessage[]
+    if (legacyRows.length > 0) return legacyRows
+  }
+
+  const bare = astraBareMessageId(wamid)
+  if (!bare || !/^[\w-]{6,200}$/.test(bare)) return []
+  const escaped = escapeLike(bare)
+  const { data: crossRows, error: crossError } = await db
     .from('messages')
-    .select('id, conversation_id, status, conversations!inner(account_id)')
-    .like('message_id', `${escapeLike(wamid)}\\_%`)
+    .select('id, message_id, conversation_id, status, conversations!inner(account_id)')
+    .or(`message_id.eq.${bare},message_id.like.%\\_${escaped},message_id.like.%\\_${escaped}\\_%`)
     .eq('conversations.account_id', accountId)
+    .limit(5)
 
-  if (legacyError) {
-    // Devolver vazio (e não `rows`) para o chamador parquear o status em vez
-    // de aplicá-lo: o parqueado é reaplicado quando o envio terminar, ao
-    // passo que um ack dado como aplicado sem ter encontrado a linha não
-    // volta mais.
-    console.error('[message-status] legacy id lookup failed:', legacyError.message)
+  if (crossError) {
+    console.error('[message-status] cross-gateway id lookup failed:', crossError.message)
     return []
   }
-  return (legacy ?? []) as AccountMessage[]
+  return ((crossRows ?? []) as Array<AccountMessage & { message_id?: string }>).filter(
+    (row) => typeof row.message_id === 'string' && astraBareMessageId(row.message_id) === bare,
+  )
 }
 
 async function advanceMessages(

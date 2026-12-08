@@ -9,9 +9,15 @@
  * instead of a runtime rejection from Meta.
  */
 
-import { isBusinessScopedUserId } from './wa-identity'
+import { isBusinessScopedUserId, resolveContactSendTarget } from './wa-identity'
 import { getT } from '@/lib/i18n/translate'
+import { gatewayDb, getWhatsAppGateway } from '@/adapto/whatsapp-gateways/server'
+import { AstraCallsError, astraBareMessageId, astraFetch, astraMediaPath, astraMediaReference, astraQuote, astraRecipient, astraRequest, astraSend, astraSessionPath } from '@/adapto/whatsapp-gateways/astracalls'
+import { astraSessionStatus } from '@/adapto/whatsapp-gateways/setup'
+import { clearInteractivePromptFor, markInteractivePromptSent } from '@/adapto/webhook-perf/open-prompt'
+import { pollPayloadFor } from '@/adapto/waha-interactive/strategy'
 import {
+  buildTextMenu,
   isWahaMode,
   wahaGetSession,
   wahaSendText,
@@ -136,6 +142,7 @@ async function throwMetaError(response: Response, fallback: string): Promise<nev
 // ============================================================
 
 export interface VerifyPhoneNumberArgs {
+  accountId?: string
   phoneNumberId: string
   accessToken: string
 }
@@ -148,7 +155,19 @@ export async function verifyPhoneNumber(
   args: VerifyPhoneNumberArgs
 ): Promise<MetaPhoneInfo> {
   const { phoneNumberId, accessToken } = args
-  if (isWahaMode()) {
+  const gateway = await getWhatsAppGateway(args.accountId)
+  if (gateway.kind === 'astracalls') {
+    const status = await astraSessionStatus(gateway.session)
+    if (!status.ready) {
+      throw new Error(`AstraCalls session "${gateway.session}" is not connected.`)
+    }
+    return {
+      id: phoneNumberId,
+      display_phone_number: status.phone ?? phoneNumberId,
+      verified_name: 'AstraCalls',
+    }
+  }
+  if (gateway.kind === 'waha') {
     const session = await wahaGetSession()
     if (session.status !== 'WORKING') {
       throw new Error(`WAHA session "${session.name}" is ${session.status}, expected WORKING.`)
@@ -173,7 +192,15 @@ export async function getPhoneNumberHealth(
   args: VerifyPhoneNumberArgs
 ): Promise<MetaPhoneHealth> {
   const { phoneNumberId, accessToken } = args
-  if (isWahaMode()) {
+  const gateway = await getWhatsAppGateway(args.accountId)
+  if (gateway.kind === 'astracalls') {
+    const status = await astraSessionStatus(gateway.session)
+    if (!status.ready) {
+      throw new Error(`AstraCalls session "${gateway.session}" is disconnected.`)
+    }
+    return { id: phoneNumberId, display_phone_number: status.phone ?? phoneNumberId }
+  }
+  if (gateway.kind === 'waha') {
     await wahaGetSession()
     return { id: phoneNumberId, display_phone_number: phoneNumberId }
   }
@@ -408,6 +435,7 @@ function recipientFields(to: string): Record<string, unknown> {
 }
 
 export interface SendTextMessageArgs {
+  accountId?: string
   phoneNumberId: string
   accessToken: string
   to: string
@@ -428,8 +456,14 @@ export async function sendTextMessage(
   args: SendTextMessageArgs
 ): Promise<MetaSendResult> {
   const { phoneNumberId, accessToken, to, text, contextMessageId, mentions } = args
-  if (isWahaMode()) {
-    return wahaSendText({ to, text, replyTo: contextMessageId, mentions })
+  const gateway = await getWhatsAppGateway(args.accountId)
+  if (gateway.kind === 'astracalls') {
+    const result = await astraSend(gateway.session, 'text', to, { text, ...astraQuote(contextMessageId), mentions: mentions?.map(astraRecipient) })
+    clearInteractivePromptFor(to, args.accountId)
+    return result
+  }
+  if (gateway.kind === 'waha') {
+    return wahaSendText({ to, text, replyTo: contextMessageId, mentions, accountId: args.accountId })
   }
   const url = `${META_API_BASE}/${phoneNumberId}/messages`
   const body: Record<string, unknown> = {
@@ -459,6 +493,7 @@ export async function sendTextMessage(
 export type MediaKind = 'image' | 'video' | 'document' | 'audio'
 
 export interface SendMediaMessageArgs {
+  accountId?: string
   phoneNumberId: string
   accessToken: string
   to: string
@@ -489,8 +524,18 @@ export async function sendMediaMessage(
 ): Promise<MetaSendResult> {
   const { phoneNumberId, accessToken, to, kind, link, caption, filename, contextMessageId } = args
   if (!link) throw new Error('sendMediaMessage requires a link.')
-  if (isWahaMode()) {
-    return wahaSendMedia({ to, kind, link, caption, filename, replyTo: contextMessageId })
+  const gateway = await getWhatsAppGateway(args.accountId)
+  if (gateway.kind === 'astracalls') {
+    const result = await astraSend(gateway.session, kind, to, {
+      url: link, ...astraQuote(contextMessageId),
+      ...(kind === 'audio' ? { ptt: true } : { caption }),
+      ...(kind === 'document' ? { filename } : {}),
+    })
+    clearInteractivePromptFor(to, args.accountId)
+    return result
+  }
+  if (gateway.kind === 'waha') {
+    return wahaSendMedia({ to, kind, link, caption, filename, replyTo: contextMessageId, accountId: args.accountId })
   }
   const url = `${META_API_BASE}/${phoneNumberId}/messages`
 
@@ -531,6 +576,7 @@ import {
 } from './template-send-builder'
 
 export interface SendTemplateMessageArgs {
+  accountId?: string
   phoneNumberId: string
   accessToken: string
   to: string
@@ -586,13 +632,18 @@ export async function sendTemplateMessage(
     messageParams,
     contextMessageId,
   } = args
-  if (isWahaMode()) {
-    // No template approval on WAHA: send the rendered body as plain text.
+  const gateway = await getWhatsAppGateway(args.accountId)
+  if (gateway.kind !== 'meta') {
     const bodyParams = messageParams?.body ?? params ?? []
     const text = template?.body_text
       ? renderTemplateBody(template.body_text, bodyParams)
       : [templateName, ...bodyParams].join(' ')
-    return wahaSendText({ to, text, replyTo: contextMessageId })
+    if (gateway.kind === 'astracalls') {
+      const result = await astraSend(gateway.session, 'text', to, { text, ...astraQuote(contextMessageId) })
+      clearInteractivePromptFor(to, args.accountId)
+      return result
+    }
+    return wahaSendText({ to, text, replyTo: contextMessageId, accountId: args.accountId })
   }
   const url = `${META_API_BASE}/${phoneNumberId}/messages`
 
@@ -870,6 +921,9 @@ export async function deleteMessageTemplate(
 // ============================================================
 
 export interface SendReactionMessageArgs {
+  accountId?: string
+  fromMe?: boolean
+  participant?: string
   phoneNumberId: string
   accessToken: string
   to: string
@@ -887,7 +941,22 @@ export async function sendReactionMessage(
   args: SendReactionMessageArgs
 ): Promise<MetaSendResult> {
   const { phoneNumberId, accessToken, to, targetMessageId, emoji } = args
-  if (isWahaMode()) {
+  const gateway = await getWhatsAppGateway(args.accountId)
+  if (gateway.kind === 'astracalls') {
+    const result = await astraRequest<{ id?: string }>(
+      'PUT',
+      `${astraSessionPath(gateway.session)}/messages/react`,
+      {
+        to: astraRecipient(to),
+        messageId: astraBareMessageId(targetMessageId),
+        reaction: emoji,
+        ...(args.fromMe !== undefined ? { fromMe: args.fromMe } : {}),
+        ...(args.participant ? { participant: astraRecipient(args.participant) } : {}),
+      },
+    )
+    return { messageId: result?.id || `astra-reaction-${astraBareMessageId(targetMessageId)}-${Date.now()}` }
+  }
+  if (gateway.kind === 'waha') {
     return wahaSendReaction({ targetMessageId, emoji })
   }
   const url = `${META_API_BASE}/${phoneNumberId}/messages`
@@ -916,6 +985,8 @@ export async function sendReactionMessage(
 // ============================================================
 
 export interface SendTypingIndicatorArgs {
+  accountId?: string
+  to?: string
   phoneNumberId: string
   accessToken: string
   /** Meta's wamid of the INBOUND message we're about to answer — must
@@ -941,7 +1012,34 @@ export async function sendTypingIndicator(
   args: SendTypingIndicatorArgs
 ): Promise<void> {
   const { phoneNumberId, accessToken, messageId } = args
-  if (isWahaMode()) {
+  const gateway = await getWhatsAppGateway(args.accountId)
+  if (gateway.kind === 'astracalls') {
+    let target = args.to?.trim() || null
+    if (!target && args.accountId) {
+      const db = gatewayDb()
+      const { data: rows } = await db
+        .from('messages')
+        .select('conversations!inner(account_id, contact:contacts(phone, wa_user_id))')
+        .eq('message_id', astraBareMessageId(messageId))
+        .eq('conversations.account_id', args.accountId)
+        .limit(1)
+      const first = (rows as Array<{ conversations?: unknown }> | null)?.[0]
+      const conv = Array.isArray(first?.conversations) ? first?.conversations[0] : first?.conversations
+      const rawContact = (conv as { contact?: unknown } | null)?.contact
+      const contact = Array.isArray(rawContact) ? rawContact[0] : rawContact
+      if (contact && typeof contact === 'object') {
+        target = resolveContactSendTarget(contact as { phone?: string | null; wa_user_id?: string | null })?.target ?? null
+      }
+    }
+    if (target) {
+      const path = `${astraSessionPath(gateway.session)}/messages`
+      const to = astraRecipient(target)
+      await astraRequest('POST', `${path}/seen`, { to, messageIds: [astraBareMessageId(messageId)] })
+      await astraRequest('POST', `${path}/typing`, { to, typing: true })
+    }
+    return
+  }
+  if (gateway.kind === 'waha') {
     await wahaTyping({ messageId })
     return
   }
@@ -1001,6 +1099,7 @@ export interface InteractiveButton {
 }
 
 export interface SendInteractiveButtonsArgs {
+  accountId?: string
   phoneNumberId: string
   accessToken: string
   to: string
@@ -1056,7 +1155,42 @@ export async function sendInteractiveButtons(
     }
   }
 
-  if (isWahaMode()) {
+  const gateway = await getWhatsAppGateway(args.accountId)
+  if (gateway.kind === 'astracalls') {
+    const flatOptions = buttons.map(({ id, title }) => ({ id, title }))
+    try {
+      const result = await astraSend(gateway.session, 'buttons', to, {
+        text: [headerText, bodyText].filter(Boolean).join('\n\n'),
+        ...(footerText ? { footer: footerText } : {}),
+        buttons: buttons.map(({ id, title }) => ({ id, text: title })),
+      })
+      markInteractivePromptSent(to, flatOptions, undefined, args.accountId)
+      return result
+    } catch (err) {
+      // Only fall back on explicit client/unsupported refusal — never on 502/timeout
+      // where WhatsApp may already have accepted the native message (prevents double delivery).
+      if (!(err instanceof AstraCallsError) || ![400, 422, 501].includes(err.status)) throw err
+      const poll = pollPayloadFor(headerText, bodyText, [{ options: buttons }])
+      if (poll) {
+        try {
+          const result = await astraSend(gateway.session, 'poll', to, {
+            name: poll.name, options: poll.options, multipleAnswers: false,
+          })
+          markInteractivePromptSent(to, flatOptions, undefined, args.accountId)
+          return result
+        } catch (pollErr) {
+          if (!(pollErr instanceof AstraCallsError) || ![400, 422, 501].includes(pollErr.status)) throw pollErr
+        }
+      }
+      const result = await astraSend(gateway.session, 'text', to, {
+        text: buildTextMenu({ to, bodyText, headerText, footerText }, [{ options: buttons }]),
+        ...astraQuote(contextMessageId),
+      })
+      markInteractivePromptSent(to, flatOptions, undefined, args.accountId)
+      return result
+    }
+  }
+  if (gateway.kind === 'waha') {
     return wahaSendButtons({
       to,
       bodyText,
@@ -1064,6 +1198,7 @@ export async function sendInteractiveButtons(
       footerText,
       replyTo: contextMessageId,
       buttons,
+      accountId: args.accountId,
     })
   }
 
@@ -1120,6 +1255,7 @@ export interface InteractiveListSection {
 }
 
 export interface SendInteractiveListArgs {
+  accountId?: string
   phoneNumberId: string
   accessToken: string
   to: string
@@ -1193,7 +1329,42 @@ export async function sendInteractiveList(
     }
   }
 
-  if (isWahaMode()) {
+  const gateway = await getWhatsAppGateway(args.accountId)
+  if (gateway.kind === 'astracalls') {
+    const flatOptions = sections.flatMap((s) => s.rows.map(({ id, title }) => ({ id, title })))
+    try {
+      const result = await astraSend(gateway.session, 'list', to, {
+        body: [headerText, bodyText].filter(Boolean).join('\n\n'),
+        ...(footerText ? { footer: footerText } : {}),
+        buttonText: buttonLabel,
+        sections,
+      })
+      markInteractivePromptSent(to, flatOptions, undefined, args.accountId)
+      return result
+    } catch (err) {
+      if (!(err instanceof AstraCallsError) || ![400, 422, 501].includes(err.status)) throw err
+      const groups = sections.map((s) => ({ title: s.title, options: s.rows }))
+      const poll = pollPayloadFor(headerText, bodyText, groups)
+      if (poll) {
+        try {
+          const result = await astraSend(gateway.session, 'poll', to, {
+            name: poll.name, options: poll.options, multipleAnswers: false,
+          })
+          markInteractivePromptSent(to, flatOptions, undefined, args.accountId)
+          return result
+        } catch (pollErr) {
+          if (!(pollErr instanceof AstraCallsError) || ![400, 422, 501].includes(pollErr.status)) throw pollErr
+        }
+      }
+      const result = await astraSend(gateway.session, 'text', to, {
+        text: buildTextMenu({ to, bodyText, headerText, footerText }, groups),
+        ...astraQuote(contextMessageId),
+      })
+      markInteractivePromptSent(to, flatOptions, undefined, args.accountId)
+      return result
+    }
+  }
+  if (gateway.kind === 'waha') {
     return wahaSendList({
       to,
       bodyText,
@@ -1202,6 +1373,7 @@ export async function sendInteractiveList(
       footerText,
       replyTo: contextMessageId,
       sections,
+      accountId: args.accountId,
     })
   }
 
@@ -1295,6 +1467,9 @@ export async function getMediaUrl(
   args: GetMediaUrlArgs
 ): Promise<{ url: string; mimeType: string; fileSize: number | null }> {
   const { mediaId, accessToken } = args
+  if (astraMediaReference(mediaId)) {
+    return { url: mediaId, mimeType: 'application/octet-stream', fileSize: null }
+  }
   if (isWahaMediaId(mediaId)) {
     const url = decodeWahaMediaUrl(mediaId)
     const head = await wahaHeadMedia(url)
@@ -1331,6 +1506,39 @@ export async function downloadMedia(
   args: DownloadMediaArgs
 ): Promise<{ buffer: Buffer; contentType: string }> {
   const { downloadUrl, accessToken } = args
+  const astraRef = astraMediaReference(downloadUrl)
+  if (astraRef) {
+    const response = await astraFetch(astraMediaPath(...astraRef))
+    if (!response.ok) throw new Error(`AstraCalls media download failed: ${response.status}`)
+    // Read at most what the CRM can store, even if Content-Length is missing.
+    const maxBytes = 50 * 1024 * 1024
+    if (Number(response.headers.get('content-length')) > maxBytes) {
+      await response.body?.cancel()
+      throw new Error('AstraCalls media exceeds the CRM download limit.')
+    }
+    const reader = response.body?.getReader()
+    if (!reader) throw new Error('AstraCalls media response had no body.')
+    const chunks: Uint8Array[] = []
+    let length = 0
+    try {
+      while (true) {
+        const { value, done } = await reader.read()
+        if (done) break
+        length += value.byteLength
+        if (length > maxBytes) {
+          await reader.cancel()
+          throw new Error('AstraCalls media exceeds the CRM download limit.')
+        }
+        chunks.push(value)
+      }
+    } finally {
+      reader.releaseLock()
+    }
+    return {
+      buffer: Buffer.concat(chunks, length),
+      contentType: response.headers.get('content-type') || 'application/octet-stream',
+    }
+  }
   if (isWahaMode() && downloadUrl.startsWith(process.env.WAHA_URL!.trim().replace(/\/+$/, ''))) {
     return wahaDownload(downloadUrl)
   }

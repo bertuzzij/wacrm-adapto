@@ -53,7 +53,7 @@ describe('GET /api/whatsapp/health', () => {
       whatsapp_business_manager_messaging_limit: 'TIER_2K',
     })
     const res = await GET()
-    expect(getPhoneNumberHealth).toHaveBeenCalledWith({ phoneNumberId: 'pn-1', accessToken: 'plain:enc' })
+    expect(getPhoneNumberHealth).toHaveBeenCalledWith({ accountId: 'acct-1', phoneNumberId: 'pn-1', accessToken: 'plain:enc' })
     expect(res.headers.get('Cache-Control')).toBe('private, max-age=300')
     expect(await res.json()).toEqual({
       state: 'connected',

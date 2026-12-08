@@ -257,6 +257,7 @@ describe('dispatchInboundToAiReply — typing indicator (#527)', () => {
     )
     expect(h.sendTypingIndicator).toHaveBeenCalledTimes(1)
     expect(h.sendTypingIndicator).toHaveBeenCalledWith({
+      accountId: 'acct-1',
       phoneNumberId: 'pn-1',
       accessToken: 'tok',
       messageId: 'wamid.inbound-1',

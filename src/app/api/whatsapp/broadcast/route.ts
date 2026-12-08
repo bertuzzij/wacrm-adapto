@@ -191,6 +191,7 @@ export async function POST(request: Request) {
       for (const variant of variants) {
         try {
           const result = await sendTemplateMessage({
+            accountId,
             phoneNumberId: config.phone_number_id,
             accessToken,
             to: variant,

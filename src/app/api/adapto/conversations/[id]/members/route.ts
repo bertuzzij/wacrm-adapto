@@ -17,6 +17,8 @@ import { requireRole, UnauthorizedError, ForbiddenError } from '@/lib/auth/accou
 import { getT } from '@/lib/i18n/translate';
 import { fetchGroupMembers } from '@/adapto/whatsapp-groups/server';
 import { groupChatIdFromPhoneKey } from '@/adapto/whatsapp-groups/identity';
+import { getWhatsAppGateway } from '@/adapto/whatsapp-gateways/server';
+import { astraPhone, astraRequest, astraSessionPath } from '@/adapto/whatsapp-gateways/astracalls';
 
 const t = getT('Api');
 
@@ -57,6 +59,17 @@ export async function GET(
     // Conversa individual: não há membros a mencionar.
     if (conversation.kind !== 'group' || !groupJid) {
       return NextResponse.json({ members: [] });
+    }
+    const gateway = await getWhatsAppGateway(ctx.accountId);
+    if (gateway.kind === 'meta') return NextResponse.json({ members: [] });
+    if (gateway.kind === 'astracalls') {
+      const participants = await astraRequest<Array<{ jid: string; phone?: string; name?: string; pushName?: string; admin?: boolean }>>(
+        'GET', `${astraSessionPath(gateway.session)}/groups/${encodeURIComponent(groupJid)}/participants`,
+      );
+      return NextResponse.json({ members: participants.map((member) => ({
+        waId: member.jid, phone: astraPhone(member.phone) ?? astraPhone(member.jid) ?? '',
+        name: member.name || member.pushName || '', avatarUrl: null, isAdmin: member.admin === true,
+      })) });
     }
 
     // Enriquecimento pelo CRM: nome e foto que o atendente cadastrou. Sem

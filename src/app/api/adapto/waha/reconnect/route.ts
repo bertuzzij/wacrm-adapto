@@ -25,11 +25,13 @@ import { requireRole, UnauthorizedError, ForbiddenError } from '@/lib/auth/accou
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit';
 import { getT } from '@/lib/i18n/translate';
 import {
+  fetchSession,
   forcePairing,
   reconnect,
   waitForStatus,
   WahaTransportError,
 } from '@/adapto/waha-connection/server';
+import { checkWahaSessionAccess, getWhatsAppGateway } from '@/adapto/whatsapp-gateways/server';
 
 const t = getT('Api');
 
@@ -46,6 +48,20 @@ export async function POST(request: Request) {
       RATE_LIMITS.whatsappAdmin
     );
     if (!limit.success) return rateLimitResponse(limit);
+
+    const gateway = await getWhatsAppGateway(ctx.accountId);
+    if (gateway.kind !== 'waha') {
+      return NextResponse.json(
+        { error: 'not_in_waha_mode', activeGateway: gateway.kind },
+        { status: 409 }
+      );
+    }
+
+    const currentSession = await fetchSession().catch(() => null);
+    const access = await checkWahaSessionAccess(ctx.accountId, currentSession?.meId);
+    if (!access.allowed) {
+      return NextResponse.json({ error: 'waha_session_owned_by_other_account' }, { status: 403 });
+    }
 
     // `mode: "pair"` descarta o pareamento e começa outro para exibir o QR.
     // Separado do reconnect comum porque apaga a sessão do aparelho — é a

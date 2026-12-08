@@ -62,6 +62,7 @@ interface PlannedRecipient {
 }
 
 export interface BroadcastPlan {
+  accountId: string;
   broadcastId: string;
   templateName: string;
   templateLanguage: string;
@@ -241,6 +242,7 @@ export async function createBroadcast(
     broadcastId,
     templateName,
     templateLanguage: resolvedTemplate.language,
+    accountId,
     phoneNumberId: config.phone_number_id,
     accessToken,
     templateRow,
@@ -275,6 +277,7 @@ export async function deliverBroadcast(
     for (const variant of variants) {
       try {
         const result = await sendTemplateMessage({
+          accountId: plan.accountId,
           phoneNumberId: plan.phoneNumberId,
           accessToken: plan.accessToken,
           to: variant,

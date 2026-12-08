@@ -152,7 +152,7 @@ describe('webhook-perf/open-prompt', () => {
     markInteractivePromptSent('5511999990000@c.us', [
       { id: 'opt_sim', title: 'Sim' },
       { id: 'opt_nao', title: 'Não' },
-    ])
+    ], undefined, 'acc-1')
 
     const picked = await matchOpenPromptFast({
       db,
@@ -182,8 +182,8 @@ describe('webhook-perf/open-prompt', () => {
     const { db } = makeColdStartDb(false)
     const fallbackLookup = vi.fn()
 
-    markInteractivePromptSent('5511999990000', [{ id: 'opt_1', title: 'Agendar' }])
-    clearInteractivePromptFor('5511999990000')
+    markInteractivePromptSent('5511999990000', [{ id: 'opt_1', title: 'Agendar' }], undefined, 'acc-1')
+    clearInteractivePromptFor('5511999990000', 'acc-1')
 
     const picked = await matchOpenPromptFast({
       db,

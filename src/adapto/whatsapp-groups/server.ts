@@ -20,6 +20,8 @@
 // ============================================================
 
 import { wahaBaseUrl, wahaSession } from '@/lib/whatsapp/waha';
+import { getWhatsAppGateway } from '@/adapto/whatsapp-gateways/server';
+import { astraPhone, astraRequest, astraSessionPath } from '@/adapto/whatsapp-gateways/astracalls';
 import { memberPhone, toGroupMembers, type GroupMember } from './members';
 import {
   applyCrmContact,
@@ -92,8 +94,48 @@ export async function fetchGroupMembers(
   groupId: string,
   options: { db?: SupabaseClient; accountId?: string } = {}
 ): Promise<GroupMember[]> {
-  const cached = membersCache.get(groupId);
+  const gateway = await getWhatsAppGateway(options.accountId).catch(() => ({ kind: 'waha' as const }));
+  const cacheKey = gateway.kind === 'astracalls'
+    ? `astra:${gateway.session}:${groupId}`
+    : `${gateway.kind}:${groupId}`;
+  const cached = membersCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.members;
+
+  if (gateway.kind === 'meta') return [];
+
+  if (gateway.kind === 'astracalls') {
+    try {
+      const participants = await astraRequest<
+        Array<{ jid: string; phone?: string; name?: string; pushName?: string; admin?: boolean }>
+      >('GET', `${astraSessionPath(gateway.session)}/groups/${encodeURIComponent(groupId)}/participants`);
+      const members: GroupMember[] = (participants ?? []).map((member) => ({
+        waId: member.jid,
+        phone: astraPhone(member.phone) ?? astraPhone(member.jid) ?? '',
+        name: (member.name || member.pushName || '').trim(),
+        avatarUrl: null,
+        isAdmin: member.admin === true,
+      }));
+      if (options.db && options.accountId) {
+        const crm = await loadCrmContactDirectory(options.db, options.accountId);
+        if (crm.size > 0) {
+          for (const member of members) applyCrmContact(member, crm);
+        }
+      }
+      members.sort((a, b) => {
+        if (a.name && b.name) return a.name.localeCompare(b.name);
+        if (a.name) return -1;
+        if (b.name) return 1;
+        return (a.phone || a.waId).localeCompare(b.phone || b.waId);
+      });
+      membersCache.set(cacheKey, {
+        members,
+        expiresAt: Date.now() + MEMBERS_TTL_MS,
+      });
+      return members;
+    } catch {
+      return [];
+    }
+  }
 
   const url = `${wahaBaseUrl()}/api/${encodeURIComponent(wahaSession())}/groups/${encodeURIComponent(groupId)}`;
 
@@ -135,7 +177,7 @@ export async function fetchGroupMembers(
       }
     }
 
-    membersCache.set(groupId, {
+    membersCache.set(cacheKey, {
       members,
       expiresAt: Date.now() + MEMBERS_TTL_MS,
     });

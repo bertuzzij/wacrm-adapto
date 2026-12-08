@@ -124,6 +124,7 @@ export async function wahaSendText(args: {
   replyTo?: string
   /** JIDs (`5516…@c.us`) a marcar como menção no texto. */
   mentions?: string[]
+  accountId?: string
 }): Promise<{ messageId: string }> {
   const data = await wahaRequest('POST', '/api/sendText', {
     session: wahaSession(),
@@ -139,7 +140,7 @@ export async function wahaSendText(args: {
   // Em grupo o WAHA pode devolver o id com um quarto segmento (o
   // participante), enquanto o eco do webhook traz outro. Reduzir ao stanza
   // nos dois caminhos é o que impede a mesma mensagem de virar duas linhas.
-  clearInteractivePromptFor(args.to)
+  clearInteractivePromptFor(args.to, args.accountId)
   return { messageId: stanzaMessageId(extractMessageId(data)) }
 }
 
@@ -150,6 +151,7 @@ export async function wahaSendMedia(args: {
   caption?: string
   filename?: string
   replyTo?: string
+  accountId?: string
 }): Promise<{ messageId: string }> {
   const endpoint = {
     image: '/api/sendImage',
@@ -170,7 +172,7 @@ export async function wahaSendMedia(args: {
     ...(args.caption && args.kind !== 'audio' ? { caption: args.caption } : {}),
     ...(args.replyTo ? { reply_to: args.replyTo } : {}),
   })
-  clearInteractivePromptFor(args.to)
+  clearInteractivePromptFor(args.to, args.accountId)
   return { messageId: stanzaMessageId(extractMessageId(data)) }
 }
 
@@ -247,6 +249,7 @@ interface WahaInteractiveBase {
   headerText?: string
   footerText?: string
   replyTo?: string
+  accountId?: string
 }
 
 type WahaGroup = { title?: string; options: WahaOption[] }
@@ -283,7 +286,7 @@ async function sendInteractiveWithFallback(
     try {
       if (strategy === 'native') {
         const data = await native()
-        markInteractivePromptSent(base.to, flatOptions)
+        markInteractivePromptSent(base.to, flatOptions, undefined, base.accountId)
         return { messageId: stanzaMessageId(extractMessageId(data)) }
       }
 
@@ -299,7 +302,7 @@ async function sendInteractiveWithFallback(
         poll: { name: poll.name, options: poll.options, multipleAnswers: false },
         ...(base.replyTo ? { reply_to: base.replyTo } : {}),
       })
-      markInteractivePromptSent(base.to, flatOptions)
+      markInteractivePromptSent(base.to, flatOptions, undefined, base.accountId)
       return { messageId: stanzaMessageId(extractMessageId(data)) }
     } catch (err) {
       if (!(err instanceof WahaApiError)) throw err
@@ -314,8 +317,9 @@ async function sendInteractiveWithFallback(
     to: base.to,
     text: buildTextMenu(base, groups),
     replyTo: base.replyTo,
+    accountId: base.accountId,
   })
-  markInteractivePromptSent(base.to, flatOptions)
+  markInteractivePromptSent(base.to, flatOptions, undefined, base.accountId)
   return result
 }
 
@@ -451,16 +455,19 @@ export async function wahaTyping(args: { messageId: string }): Promise<void> {
  */
 export async function wahaDeleteMessage(args: {
   messageId: string
+  chatId?: string
 }): Promise<void> {
   const parts = args.messageId.split('_')
-  const chatId = parts.length >= 3 ? parts[1] : null
-  if (!chatId) {
+  const embeddedChatId = parts.length >= 3 ? parts[1] : null
+  const chatId = embeddedChatId ?? (args.chatId ? toChatId(args.chatId) : null)
+  const serializedId = embeddedChatId ? args.messageId : (chatId ? `true_${chatId}_${args.messageId}` : null)
+  if (!chatId || !serializedId) {
     throw new WahaApiError('message id sem chatId embutido', 400)
   }
 
   await wahaRequest(
     'DELETE',
-    `/api/${encodeURIComponent(wahaSession())}/chats/${encodeURIComponent(chatId)}/messages/${encodeURIComponent(args.messageId)}`,
+    `/api/${encodeURIComponent(wahaSession())}/chats/${encodeURIComponent(chatId)}/messages/${encodeURIComponent(serializedId)}`,
   )
 }
 
@@ -478,16 +485,19 @@ export async function wahaDeleteMessage(args: {
 export async function wahaEditMessage(args: {
   messageId: string
   text: string
+  chatId?: string
 }): Promise<void> {
   const parts = args.messageId.split('_')
-  const chatId = parts.length >= 3 ? parts[1] : null
-  if (!chatId) {
+  const embeddedChatId = parts.length >= 3 ? parts[1] : null
+  const chatId = embeddedChatId ?? (args.chatId ? toChatId(args.chatId) : null)
+  const serializedId = embeddedChatId ? args.messageId : (chatId ? `true_${chatId}_${args.messageId}` : null)
+  if (!chatId || !serializedId) {
     throw new WahaApiError('message id sem chatId embutido', 400)
   }
 
   await wahaRequest(
     'PUT',
-    `/api/${encodeURIComponent(wahaSession())}/chats/${encodeURIComponent(chatId)}/messages/${encodeURIComponent(args.messageId)}`,
+    `/api/${encodeURIComponent(wahaSession())}/chats/${encodeURIComponent(chatId)}/messages/${encodeURIComponent(serializedId)}`,
     { text: args.text },
   )
 }

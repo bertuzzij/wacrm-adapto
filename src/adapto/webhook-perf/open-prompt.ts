@@ -63,16 +63,23 @@ function prunePrompts(nowMs: number): void {
   }
 }
 
+function promptKey(phoneOrChatId: string, accountId?: string | null): string {
+  const phone = phoneKey(phoneOrChatId)
+  if (!phone) return ''
+  return `${accountId?.trim() || '_default'}:${phone}`
+}
+
 /**
  * Registra que o CRM acabou de enviar um prompt interativo para `to`.
- * Chamado em `wahaSendButtons` e `wahaSendList`.
+ * Chamado em `wahaSendButtons`, `wahaSendList` e envios interativos AstraCalls.
  */
 export function markInteractivePromptSent(
   to: string,
   options: ReplyOption[],
   now: () => number = Date.now,
+  accountId?: string | null,
 ): void {
-  const key = phoneKey(to)
+  const key = promptKey(to, accountId)
   if (!key || options.length === 0) return
   const nowMs = now()
   if (activePrompts.size >= MAX_PROMPTS) {
@@ -88,8 +95,8 @@ export function markInteractivePromptSent(
  * Limpa o prompt aberto quando o CRM envia outra mensagem não-interativa
  * para o mesmo contato ou quando o contato já respondeu.
  */
-export function clearInteractivePromptFor(to: string): void {
-  const key = phoneKey(to)
+export function clearInteractivePromptFor(to: string, accountId?: string | null): void {
+  const key = promptKey(to, accountId)
   if (!key) return
   activePrompts.delete(key)
 }
@@ -101,8 +108,9 @@ export function clearInteractivePromptFor(to: string): void {
 export function getTrackedPromptOptions(
   phone: string,
   now: () => number = Date.now,
+  accountId?: string | null,
 ): ReplyOption[] | null {
-  const key = phoneKey(phone)
+  const key = promptKey(phone, accountId)
   if (!key) return null
   const entry = activePrompts.get(key)
   if (!entry) return null
@@ -173,10 +181,10 @@ export async function matchOpenPromptFast(args: {
   const trimmed = args.text.trim()
   if (!trimmed) return null
 
-  const tracked = getTrackedPromptOptions(args.phone, args.now)
+  const tracked = getTrackedPromptOptions(args.phone, args.now, args.accountId)
   // A chegada de qualquer mensagem do cliente encerra a condição "a última
   // mensagem da conversa é o nosso prompt", então limpamos a entrada.
-  clearInteractivePromptFor(args.phone)
+  clearInteractivePromptFor(args.phone, args.accountId)
 
   if (trimmed.length > MAX_INTERACTIVE_REPLY_CHARS) {
     return null

@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server';
 import { requireRole, toErrorResponse } from '@/lib/auth/account';
 import {
-  isWahaMode,
   wahaDeleteMessage,
   wahaEditMessage,
 } from '@/lib/whatsapp/waha';
+import { astraBareMessageId, astraRecipient, astraRequest, astraSessionPath } from '@/adapto/whatsapp-gateways/astracalls';
+import { getWhatsAppGateway } from '@/adapto/whatsapp-gateways/server';
+import { resolveContactSendTarget } from '@/lib/whatsapp/wa-identity';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   EDIT_MESSAGE_MAX_LENGTH,
   editMessageRejectReason,
@@ -17,6 +20,16 @@ import {
 import { getT } from '@/lib/i18n/translate';
 
 const t = getT('Api');
+
+async function getAstraMessageTarget(db: SupabaseClient, accountId: string, conversationId: string) {
+  const { data, error } = await db.from('conversations').select('contact:contacts(phone, wa_user_id)')
+    .eq('account_id', accountId).eq('id', conversationId).single();
+  if (error) throw new Error(t('common.conversationNotFound'));
+  const contact = Array.isArray(data.contact) ? data.contact[0] : data.contact;
+  const target = contact ? resolveContactSendTarget(contact) : null;
+  if (!target) throw new Error(t('send.contactNotFound'));
+  return astraRecipient(target.target);
+}
 
 /**
  * DELETE /api/whatsapp/message
@@ -37,14 +50,14 @@ const t = getT('Api');
  */
 export async function DELETE(request: Request) {
   try {
-    if (!isWahaMode()) {
+    const { supabase, userId, accountId } = await requireRole('agent');
+    const gateway = await getWhatsAppGateway(accountId);
+    if (gateway.kind === 'meta') {
       return NextResponse.json(
         { error: t('delete.wahaOnly') },
         { status: 400 },
       );
     }
-
-    const { supabase, userId } = await requireRole('agent');
 
     const limit = checkRateLimit(`delete-message:${userId}`, RATE_LIMITS.react);
     if (!limit.success) {
@@ -95,7 +108,20 @@ export async function DELETE(request: Request) {
     // usuário pode tentar de novo. O contrário deixaria uma "mensagem
     // apagada" no CRM que ainda existe no celular do cliente.
     try {
-      await wahaDeleteMessage({ messageId: target.message_id });
+      if (gateway.kind === 'astracalls') {
+        const to = await getAstraMessageTarget(supabase, accountId, target.conversation_id);
+        await astraRequest('DELETE', `${astraSessionPath(gateway.session)}/messages`, {
+          to, messageId: astraBareMessageId(target.message_id), fromMe: true,
+        });
+      } else {
+        const fallbackChat = target.message_id.includes('_')
+          ? undefined
+          : await getAstraMessageTarget(supabase, accountId, target.conversation_id).catch(() => undefined);
+        await wahaDeleteMessage({
+          messageId: target.message_id,
+          chatId: fallbackChat?.replace(/@s\.whatsapp\.net$/, '@c.us'),
+        });
+      }
     } catch (err) {
       const message =
         err instanceof Error ? err.message : t('delete.unknownWahaError');
@@ -149,14 +175,14 @@ export async function DELETE(request: Request) {
  */
 export async function PATCH(request: Request) {
   try {
-    if (!isWahaMode()) {
+    const { supabase, userId, accountId } = await requireRole('agent');
+    const gateway = await getWhatsAppGateway(accountId);
+    if (gateway.kind === 'meta') {
       return NextResponse.json(
         { error: t('edit.wahaOnly') },
         { status: 400 },
       );
     }
-
-    const { supabase, userId } = await requireRole('agent');
 
     const limit = checkRateLimit(`edit-message:${userId}`, RATE_LIMITS.react);
     if (!limit.success) {
@@ -229,10 +255,21 @@ export async function PATCH(request: Request) {
 
     // Edita no WhatsApp primeiro: se o WAHA recusar, o banco permanece intacto.
     try {
-      await wahaEditMessage({
-        messageId: target.message_id!,
-        text: newText,
-      });
+      if (gateway.kind === 'astracalls') {
+        const to = await getAstraMessageTarget(supabase, accountId, target.conversation_id);
+        await astraRequest('PUT', `${astraSessionPath(gateway.session)}/messages/edit`, {
+          to, messageId: astraBareMessageId(target.message_id!), text: newText,
+        });
+      } else {
+        const fallbackChat = target.message_id!.includes('_')
+          ? undefined
+          : await getAstraMessageTarget(supabase, accountId, target.conversation_id).catch(() => undefined);
+        await wahaEditMessage({
+          messageId: target.message_id!,
+          text: newText,
+          chatId: fallbackChat?.replace(/@s\.whatsapp\.net$/, '@c.us'),
+        });
+      }
     } catch (err) {
       const message =
         err instanceof Error ? err.message : t('edit.unknownWahaError');

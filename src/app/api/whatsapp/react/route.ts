@@ -54,7 +54,7 @@ export async function POST(request: Request) {
     // Resolve target message + its conversation; verify ownership.
     const { data: targetMessage, error: msgError } = await supabase
       .from('messages')
-      .select('id, message_id, conversation_id')
+      .select('id, message_id, conversation_id, sender_type, author_wa_id, author_phone')
       .eq('id', message_id)
       .maybeSingle();
 
@@ -116,6 +116,9 @@ export async function POST(request: Request) {
 
     try {
       await sendReactionMessage({
+        accountId,
+        fromMe: targetMessage.sender_type !== 'customer',
+        participant: targetMessage.author_wa_id ?? targetMessage.author_phone ?? undefined,
         phoneNumberId: config.phone_number_id,
         accessToken,
         to: sendTarget.target,

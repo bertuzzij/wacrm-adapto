@@ -19,7 +19,7 @@ import { NextResponse } from 'next/server';
 import { requireRole, UnauthorizedError, ForbiddenError } from '@/lib/auth/account';
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit';
 import { getT } from '@/lib/i18n/translate';
-import { isWahaMode } from '@/lib/whatsapp/waha';
+import { getWhatsAppGateway } from '@/adapto/whatsapp-gateways/server';
 import { syncContactProfiles } from '@/adapto/contact-sync/sync';
 
 const t = getT('Api');
@@ -36,9 +36,8 @@ export async function POST(request: Request) {
     );
     if (!limit.success) return rateLimitResponse(limit);
 
-    // Sem WAHA não há de onde importar. Dizer isso explicitamente é melhor
-    // que devolver zeros e deixar a pessoa achando que rodou e não achou nada.
-    if (!isWahaMode()) {
+    // Sem gateway de aparelho vinculado (WAHA ou AstraCalls) não há de onde importar.
+    if ((await getWhatsAppGateway(ctx.accountId)).kind === 'meta') {
       return NextResponse.json({ error: 'not_in_waha_mode' }, { status: 400 });
     }
 

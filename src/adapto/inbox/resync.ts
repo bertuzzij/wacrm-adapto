@@ -16,6 +16,7 @@
 
 import { stanzaMessageId } from '@/adapto/whatsapp-groups/message-key'
 import { groupChatIdFromPhoneKey, isGroupPhoneKey } from '@/adapto/whatsapp-groups/identity'
+import { astraBareMessageId } from '@/adapto/whatsapp-gateways/astracalls'
 import { toChatId, type WahaChatMessage } from '@/lib/whatsapp/waha'
 
 /** Resolve o `chatId` do WAHA a partir da chave salva em `contacts.phone`. */
@@ -44,6 +45,7 @@ export function selectMissingWahaMessages(
     if (!id) continue
     normalizedExisting.add(id)
     normalizedExisting.add(stanzaMessageId(id))
+    normalizedExisting.add(astraBareMessageId(id))
   }
 
   const seenInBatch = new Set<string>()
@@ -54,11 +56,17 @@ export function selectMissingWahaMessages(
     if (!rawId) continue
 
     const canonicalId = stanzaMessageId(rawId)
-    if (normalizedExisting.has(rawId) || normalizedExisting.has(canonicalId)) {
+    const bareId = astraBareMessageId(rawId)
+    if (
+      normalizedExisting.has(rawId) ||
+      normalizedExisting.has(canonicalId) ||
+      normalizedExisting.has(bareId)
+    ) {
       continue
     }
-    if (seenInBatch.has(canonicalId)) continue
+    if (seenInBatch.has(canonicalId) || seenInBatch.has(bareId)) continue
     seenInBatch.add(canonicalId)
+    seenInBatch.add(bareId)
 
     // Ignora entradas completamente vazias sem mídia/localização/texto.
     const hasContent =

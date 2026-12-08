@@ -18,6 +18,7 @@ import { isPublicSignupAllowedServer } from '@/adapto/super-admin/signup-policy'
 const PUBLIC_WEBHOOK_PATHS = [
   '/api/whatsapp/webhook',
   '/api/whatsapp/waha-webhook',
+  '/api/whatsapp/astracalls-webhook',
 ] as const
 
 function isPublicWebhookPath(pathname: string): boolean {

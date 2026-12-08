@@ -10,11 +10,13 @@ import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit'
 import {
-  isWahaMode,
   wahaListChatMessages,
   wahaSession,
 } from '@/lib/whatsapp/waha'
 import { POST as wahaWebhookPost } from '@/app/api/whatsapp/waha-webhook/route'
+import { astraBareMessageId, astraRecipient, astraRequest, astraSessionPath } from '@/adapto/whatsapp-gateways/astracalls'
+import { getWhatsAppGateway } from '@/adapto/whatsapp-gateways/server'
+import { processAstraEvent } from '@/adapto/whatsapp-gateways/events'
 import {
   resolveWahaChatIdForContact,
   runConversationResync,
@@ -27,14 +29,15 @@ export async function POST(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    if (!isWahaMode()) {
+    const ctx = await requireRole('agent')
+    const gateway = await getWhatsAppGateway(ctx.accountId)
+    if (gateway.kind === 'meta') {
       return NextResponse.json(
         { error: 'Reprocessamento direto do WhatsApp está disponível apenas no modo WAHA.' },
         { status: 400 },
       )
     }
 
-    const ctx = await requireRole('agent')
     const limitCheck = checkRateLimit(`resync:${ctx.userId}`, RESYNC_RATE_LIMIT)
     if (!limitCheck.success) {
       return rateLimitResponse(limitCheck)
@@ -64,6 +67,52 @@ export async function POST(
         { error: 'Este contato não possui um número de WhatsApp válido para sincronizar.' },
         { status: 400 },
       )
+    }
+    if (gateway.kind === 'astracalls') {
+      const session = gateway.session
+      const path = `${astraSessionPath(session)}/chats/${encodeURIComponent(astraRecipient(chatId))}/messages?raw=true&limit=${Math.floor(fetchLimit)}`
+      const rows = await astraRequest<Array<Record<string, unknown> & { id: string; timestamp: number }>>('GET', path)
+      const ids = rows.map(({ id }) => astraBareMessageId(id))
+      if (!ids.length) return NextResponse.json({ checked: 0, recovered: 0, skipped: 0, failed: 0 })
+      // New linked-device messages use the bare ID. Scan legacy rows as well
+      // because their IDs may contain the old WAHA chat and sender segments.
+      const { data: existingRows, error } = await ctx.supabase.from('messages')
+        .select('message_id').eq('conversation_id', conversationId).not('message_id', 'is', null)
+        .order('created_at', { ascending: false }).limit(300)
+      if (error) throw error
+      const existing = new Set((existingRows ?? []).map(({ message_id }) => astraBareMessageId(message_id)))
+      let recovered = 0
+      let failed = 0
+      let skipped = 0
+      for (const row of rows.sort((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0))) {
+        const id = astraBareMessageId(row.id)
+        if (!id || existing.has(id)) {
+          skipped++
+          continue
+        }
+        try {
+          const rawTs = typeof row.timestamp === 'number' && Number.isFinite(row.timestamp)
+            ? (row.timestamp > 1e12 ? row.timestamp : row.timestamp * 1000)
+            : Date.now()
+          await processAstraEvent({
+            type: 'message', timestamp: new Date(rawTs).toISOString(),
+            data: {
+              ...row,
+              id,
+              chat: astraRecipient(chatId),
+              text: row.text ?? row.body,
+              edited: false,
+              timestamp: rawTs,
+              session,
+            },
+          }, { account_id: ctx.accountId, active_gateway: 'astracalls', astra_session_id: session }, id, true)
+          existing.add(id)
+          recovered++
+        } catch {
+          failed++
+        }
+      }
+      return NextResponse.json({ checked: rows.length, recovered, skipped, failed })
     }
 
     const { data: cfg } = await ctx.supabase

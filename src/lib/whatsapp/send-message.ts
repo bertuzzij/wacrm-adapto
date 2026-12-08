@@ -334,7 +334,7 @@ export async function sendMessageToConversation(  db: SupabaseClient,
   ) {
     const groupJid = groupChatIdFromPhoneKey(contact?.phone)
     if (groupJid) {
-      const groupMembers = await fetchGroupMembers(groupJid)
+      const groupMembers = await fetchGroupMembers(groupJid, { db, accountId })
       const found = mentionedPhonesInText(contentText, groupMembers)
       if (found.length > 0) mentions = found.map(mentionJid)
     }
@@ -468,6 +468,7 @@ export async function sendMessageToConversation(  db: SupabaseClient,
   const attempt = async (phone: string): Promise<string> => {
     if (messageType === 'template') {
       const result = await sendTemplateMessage({
+        accountId,
         phoneNumberId: config.phone_number_id,
         accessToken,
         to: phone,
@@ -482,6 +483,7 @@ export async function sendMessageToConversation(  db: SupabaseClient,
     }
     if (isMediaKind) {
       const result = await sendMediaMessage({
+        accountId,
         phoneNumberId: config.phone_number_id,
         accessToken,
         to: phone,
@@ -497,6 +499,7 @@ export async function sendMessageToConversation(  db: SupabaseClient,
       const p = interactivePayload!;
       if (p.kind === 'buttons') {
         const result = await sendInteractiveButtons({
+          accountId,
           phoneNumberId: config.phone_number_id,
           accessToken,
           to: phone,
@@ -509,6 +512,7 @@ export async function sendMessageToConversation(  db: SupabaseClient,
         return result.messageId;
       }
       const result = await sendInteractiveList({
+        accountId,
         phoneNumberId: config.phone_number_id,
         accessToken,
         to: phone,
@@ -522,6 +526,7 @@ export async function sendMessageToConversation(  db: SupabaseClient,
       return result.messageId;
     }
     const result = await sendTextMessage({
+      accountId,
       phoneNumberId: config.phone_number_id,
       accessToken,
       to: phone,

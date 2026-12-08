@@ -19,7 +19,6 @@ import {
   RATE_LIMITS,
 } from '@/lib/rate-limit';
 import {
-  isWahaMode,
   wahaForwardMessage,
   wahaSendMedia,
   wahaSendText,
@@ -38,6 +37,8 @@ import {
   sortMessagesForForward,
 } from '@/adapto/inbox/forward/rules';
 import { getT } from '@/lib/i18n/translate';
+import { getWhatsAppGateway } from '@/adapto/whatsapp-gateways/server';
+import { AstraCallsError, astraBareMessageId, astraSend } from '@/adapto/whatsapp-gateways/astracalls';
 
 const t = getT('Api');
 
@@ -239,6 +240,28 @@ async function resolveTarget(
  * Tenta encaminhamento nativo pelo WAHA; se a mensagem for muito antiga e não
  * existir mais no store do WAHA, cai para reenvio direto (texto ou mídia pública).
  */
+async function deliverForwardToAstra(session: string, msg: SourceMessageRow, to: string) {
+  try {
+    if (msg.message_id) return await astraSend(session, 'forward', to, { messageId: astraBareMessageId(msg.message_id) });
+  } catch (error) {
+    if (!(error instanceof AstraCallsError) || ![400, 404].includes(error.status)) throw error;
+  }
+  if (msg.content_type === 'text' && msg.content_text?.trim()) {
+    return astraSend(session, 'text', to, { text: msg.content_text });
+  }
+  if (msg.media_url && /^https?:\/\//.test(msg.media_url) && ['image', 'video', 'document', 'audio'].includes(msg.content_type)) {
+    return astraSend(session, msg.content_type, to, {
+      url: msg.media_url,
+      ...(msg.content_type === 'audio'
+        ? { ptt: true }
+        : msg.content_text?.trim()
+          ? { caption: msg.content_text }
+          : {}),
+    });
+  }
+  throw new Error(t('forward.sendFailed'));
+}
+
 async function deliverForwardToWaha(
   msg: SourceMessageRow,
   chatId: string,
@@ -300,14 +323,15 @@ async function deliverForwardToWaha(
 
 export async function POST(request: Request) {
   try {
-    if (!isWahaMode()) {
+    const { supabase, accountId, userId } = await requireRole('agent');
+    const gateway = await getWhatsAppGateway(accountId);
+    if (gateway.kind === 'meta') {
       return NextResponse.json(
         { error: t('forward.wahaOnly') },
         { status: 400 },
       );
     }
 
-    const { supabase, accountId, userId } = await requireRole('agent');
 
     const limit = checkRateLimit(`forward-message:${userId}`, RATE_LIMITS.send);
     if (!limit.success) {
@@ -425,10 +449,9 @@ export async function POST(request: Request) {
 
       for (const msg of orderedMessages) {
         try {
-          const { messageId: newWaId } = await deliverForwardToWaha(
-            msg,
-            target.chatId,
-          );
+          const { messageId: newWaId } = gateway.kind === 'astracalls'
+            ? await deliverForwardToAstra(gateway.session, msg, target.chatId)
+            : await deliverForwardToWaha(msg, target.chatId);
           const now = new Date().toISOString();
 
           // Grava na conversa de destino com `ignoreDuplicates` para o eco do

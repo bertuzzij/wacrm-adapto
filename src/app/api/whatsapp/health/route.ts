@@ -40,6 +40,7 @@ export async function GET() {
 
     try {
       const info = await getPhoneNumberHealth({
+        accountId,
         phoneNumberId: config.phone_number_id,
         accessToken: decrypt(config.access_token),
       })

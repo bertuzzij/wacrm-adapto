@@ -258,6 +258,7 @@ async function showTypingIndicator(
       accountId,
     )
     await sendTypingIndicator({
+      accountId,
       phoneNumberId,
       accessToken,
       messageId: inboundMessageId,

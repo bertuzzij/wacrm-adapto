@@ -236,7 +236,7 @@ export async function POST(request: Request) {
     // ------------------------------------------------------------
     const { data: configs, error: configError } = await supabaseAdmin()
       .from('whatsapp_config')
-      .select('phone_number_id, access_token')
+      .select('account_id, phone_number_id, access_token')
       .order('created_at', { ascending: true })
       .limit(1)
 
@@ -260,6 +260,7 @@ export async function POST(request: Request) {
 
     const message = formatSmsRelayMessage(smsBody, decision.code);
     const result = await sendTextMessage({
+      accountId: configs?.[0]?.account_id,
       phoneNumberId: selfPhone,
       accessToken,
       to: selfChatId(selfPhone),

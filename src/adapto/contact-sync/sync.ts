@@ -25,6 +25,8 @@ import {
   wahaGetChatPicture,
   wahaListChats,
 } from '@/lib/whatsapp/waha';
+import { getWhatsAppGateway } from '@/adapto/whatsapp-gateways/server';
+import { AstraCallsError, astraRecipient, astraRequest, astraSessionPath } from '@/adapto/whatsapp-gateways/astracalls';
 import { chatIdFor, extFor, resolveName } from './rules';
 
 /**
@@ -96,17 +98,36 @@ export async function syncContactProfiles(
     result.firstError ??= message;
   };
 
-  // Nomes da agenda do WhatsApp, indexados por chat id. Uma chamada só,
-  // em vez de uma por contato. `contacts/all` não serve aqui: ele traz
-  // `pushname` (o nome que o contato escolheu), não o nome que você salvou.
+  const gateway = await getWhatsAppGateway(accountId);
+  const astraSession = gateway.kind === 'astracalls' ? gateway.session : null;
+
+  // Nomes da agenda do WhatsApp, indexados por chat id.
   let bookNames = new Map<string, string>();
   try {
-    const chats = await wahaListChats(200, 0);
-    bookNames = new Map(
-      chats
-        .filter((c) => typeof c.name === 'string' && c.name.trim())
-        .map((c) => [c.id, c.name!.trim()]),
-    );
+    if (astraSession) {
+      const contactsList = await astraRequest<
+        Array<{ id?: string; jid?: string; phone?: string; name?: string; fullName?: string; pushName?: string }>
+      >('GET', `${astraSessionPath(astraSession)}/contacts`);
+      for (const c of contactsList ?? []) {
+        const displayName = (c.fullName ?? c.name ?? c.pushName ?? '').trim();
+        if (!displayName) continue;
+        if (c.id) bookNames.set(c.id, displayName);
+        if (c.jid) {
+          bookNames.set(c.jid, displayName);
+          if (c.jid.endsWith('@s.whatsapp.net')) {
+            bookNames.set(c.jid.replace(/@s\.whatsapp\.net$/, '@c.us'), displayName);
+          }
+        }
+        if (c.phone) bookNames.set(`${c.phone}@c.us`, displayName);
+      }
+    } else {
+      const chats = await wahaListChats(200, 0);
+      bookNames = new Map(
+        chats
+          .filter((c) => typeof c.name === 'string' && c.name.trim())
+          .map((c) => [c.id, c.name!.trim()]),
+      );
+    }
   } catch (err) {
     // Sem a agenda ainda dá para atualizar fotos; só não dá para o nome.
     // Registramos e seguimos em vez de abortar tudo.
@@ -131,21 +152,40 @@ export async function syncContactProfiles(
     const patch: Record<string, unknown> = {};
 
     // ---- nome ----
+    const whatsappName = bookNames.get(chatId) ?? bookNames.get(astraRecipient(chatId)) ?? null;
     const decided = resolveName({
       currentName: raw.name,
       currentSource: raw.name_source,
-      whatsappName: bookNames.get(chatId) ?? null,
+      whatsappName,
     });
     if (decided) {
       patch.name = decided.name;
       patch.name_source = decided.source;
-    } else if (raw.name_source === 'manual' && bookNames.has(chatId)) {
+    } else if (raw.name_source === 'manual' && whatsappName !== null) {
       result.namePreserved += 1;
     }
 
     // ---- foto ----
     try {
-      const picture = await wahaGetChatPicture(chatId);
+      let picture: { url: string } | null = null;
+      if (astraSession) {
+        try {
+          const pic = await astraRequest<{ url?: string; profilePictureURL?: string }>(
+            'GET',
+            `${astraSessionPath(astraSession)}/contacts/${encodeURIComponent(astraRecipient(chatId))}/picture`,
+          );
+          const picUrl = (pic?.url ?? pic?.profilePictureURL ?? '').trim();
+          picture = picUrl ? { url: picUrl } : null;
+        } catch (picErr) {
+          if (picErr instanceof AstraCallsError && picErr.status === 404) {
+            picture = null;
+          } else {
+            throw picErr;
+          }
+        }
+      } else {
+        picture = await wahaGetChatPicture(chatId);
+      }
       if (!picture) {
         result.withoutPhoto += 1;
         // Marca a tentativa para o contato sair da frente da fila
@@ -153,7 +193,16 @@ export async function syncContactProfiles(
         // antes dos que nunca foram vistos.
         patch.avatar_synced_at = new Date().toISOString();
       } else {
-        const { buffer, contentType } = await wahaDownload(picture.url);
+        const { buffer, contentType } = astraSession
+          ? await (async () => {
+              const res = await fetch(picture.url, { signal: AbortSignal.timeout(10_000) });
+              if (!res.ok) throw new Error(`Media download failed: ${res.status}`);
+              return {
+                buffer: Buffer.from(await res.arrayBuffer()),
+                contentType: res.headers.get('content-type') || 'image/jpeg',
+              };
+            })()
+          : await wahaDownload(picture.url);
         if (buffer.byteLength > MAX_PHOTO_BYTES) {
           throw new Error(`imagem grande demais (${buffer.byteLength} bytes)`);
         }
