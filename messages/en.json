@@ -50,7 +50,8 @@
     "errors": "Errors",
     "openErrors": "{count, plural, one {# open error} other {# open errors}}",
     "pendingTasks": "{count, plural, one {# pending task} other {# pending tasks}}",
-    "pendingInstagram": "{count, plural, one {# pending Instagram item} other {# pending Instagram items}}"
+    "pendingInstagram": "{count, plural, one {# pending Instagram item} other {# pending Instagram items}}",
+    "calls": "Calls"
   },
   "Header": {
     "dashboard": "Dashboard",
@@ -3641,5 +3642,46 @@
     "lockedDescription": "Your organization is on the {currentPlan} plan. This module is included in the {minPlan} plan or higher.",
     "lockedContactAdmin": "Contact the platform administrator to enable this module.",
     "backToDashboard": "Back to Dashboard"
+  },
+  "Calls": {
+    "title": "Calls",
+    "description": "Complete history of WhatsApp voice and video calls.",
+    "refresh": "Refresh",
+    "loading": "Loading calls…",
+    "loadError": "Could not load the call history.",
+    "searchPlaceholder": "Search by name or number…",
+    "emptyTitle": "No calls found",
+    "emptyDesc": "Calls appear here as soon as they happen.",
+    "gatewayInactiveTitle": "Calls are not active on this account",
+    "gatewayInactiveDesc": "Enable the AstraCalls gateway under Settings → WhatsApp to make and receive calls from the CRM. The history of past calls stays visible below.",
+    "hasRecording": "This call has a recording",
+    "recordingBadge": "Recording",
+    "openConversation": "Open conversation",
+    "dayCount": "{count, plural, one {# call} other {# calls}}",
+    "kpi": {
+      "total": "Total",
+      "answered": "Answered",
+      "missed": "Missed",
+      "talkTime": "Talk time"
+    },
+    "status": {
+      "all": "All",
+      "answered": "Answered",
+      "missed": "Missed",
+      "rejected": "Rejected",
+      "auto_rejected": "Auto-rejected",
+      "ringing": "Ringing",
+      "dialing": "Dialing",
+      "active": "In progress",
+      "on_hold": "On hold",
+      "reconnecting": "Reconnecting",
+      "ended": "Answered",
+      "failed": "Failed"
+    },
+    "direction": {
+      "all": "All",
+      "inbound": "Inbound",
+      "outbound": "Outbound"
+    }
   }
 }

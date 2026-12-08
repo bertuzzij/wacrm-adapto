@@ -30,6 +30,7 @@ import {
   MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
+  Phone,
   Radio,
   Settings,
   Shield,
@@ -111,6 +112,10 @@ const navItems: NavItem[] = [
   { href: "/inbox", labelKey: "inbox", icon: MessageSquare },
   { href: "/instagram", labelKey: "instagram", icon: Camera },
   { href: "/notifications", labelKey: "notifications", icon: Bell },
+  // Histórico de ligações. Não recebe `module` de propósito: ligações são
+  // core do canal WhatsApp, e esconder a seção de um plano básico deixaria
+  // chamadas registradas sem lugar nenhum para consultar.
+  { href: "/calls", labelKey: "calls", icon: Phone },
   { href: "/contacts", labelKey: "contacts", icon: Users },
   { href: "/tasks", labelKey: "tasks", icon: ListChecks },
   { href: "/agenda", labelKey: "agenda", icon: CalendarDays },

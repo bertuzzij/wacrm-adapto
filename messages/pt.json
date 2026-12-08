@@ -50,7 +50,8 @@
     "errors": "Erros",
     "openErrors": "{count, plural, one {# erro em aberto} other {# erros em aberto}}",
     "pendingTasks": "{count, plural, one {# tarefa pendente} other {# tarefas pendentes}}",
-    "pendingInstagram": "{count, plural, one {# pendência no Instagram} other {# pendências no Instagram}}"
+    "pendingInstagram": "{count, plural, one {# pendência no Instagram} other {# pendências no Instagram}}",
+    "calls": "Ligações"
   },
   "Header": {
     "dashboard": "Painel",
@@ -3641,5 +3642,46 @@
     "lockedDescription": "Sua instituição está no plano {currentPlan}. Este módulo faz parte do plano {minPlan} ou superior.",
     "lockedContactAdmin": "Entre em contato com o administrador da plataforma para liberar este módulo.",
     "backToDashboard": "Voltar ao Painel"
+  },
+  "Calls": {
+    "title": "Ligações",
+    "description": "Histórico completo das ligações de voz e vídeo do WhatsApp.",
+    "refresh": "Atualizar",
+    "loading": "Carregando ligações…",
+    "loadError": "Não foi possível carregar o histórico de ligações.",
+    "searchPlaceholder": "Buscar por nome ou número…",
+    "emptyTitle": "Nenhuma ligação encontrada",
+    "emptyDesc": "As ligações aparecem aqui assim que acontecerem.",
+    "gatewayInactiveTitle": "As ligações não estão ativas nesta conta",
+    "gatewayInactiveDesc": "Ative o gateway AstraCalls em Configurações → WhatsApp para fazer e receber ligações pelo CRM. O histórico de ligações anteriores continua visível abaixo.",
+    "hasRecording": "Esta ligação tem gravação",
+    "recordingBadge": "Gravação",
+    "openConversation": "Abrir conversa",
+    "dayCount": "{count, plural, one {# ligação} other {# ligações}}",
+    "kpi": {
+      "total": "Total",
+      "answered": "Atendidas",
+      "missed": "Perdidas",
+      "talkTime": "Tempo falado"
+    },
+    "status": {
+      "all": "Todas",
+      "answered": "Atendidas",
+      "missed": "Perdidas",
+      "rejected": "Recusadas",
+      "auto_rejected": "Recusa automática",
+      "ringing": "Tocando",
+      "dialing": "Chamando",
+      "active": "Em andamento",
+      "on_hold": "Em espera",
+      "reconnecting": "Reconectando",
+      "ended": "Atendidas",
+      "failed": "Falharam"
+    },
+    "direction": {
+      "all": "Todas",
+      "inbound": "Recebidas",
+      "outbound": "Efetuadas"
+    }
   }
 }

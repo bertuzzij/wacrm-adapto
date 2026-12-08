@@ -50,7 +50,8 @@
     "errors": "오류",
     "openErrors": "미해결 오류 {count}건",
     "pendingTasks": "대기 중인 작업 {count}건",
-    "pendingInstagram": "Instagram 대기 {count}건"
+    "pendingInstagram": "Instagram 대기 {count}건",
+    "calls": "통화"
   },
   "Header": {
     "dashboard": "대시보드",
@@ -3641,5 +3642,46 @@
     "lockedDescription": "현재 기관은 {currentPlan} 플랜을 사용 중입니다. 이 모듈은 {minPlan} 플랜 이상에서 제공됩니다.",
     "lockedContactAdmin": "이 모듈을 활성화하려면 플랫폼 관리자에게 문의하세요.",
     "backToDashboard": "대시보드로 돌아가기"
+  },
+  "Calls": {
+    "title": "통화",
+    "description": "WhatsApp 음성 및 영상 통화의 전체 기록입니다.",
+    "refresh": "새로고침",
+    "loading": "통화를 불러오는 중…",
+    "loadError": "통화 기록을 불러오지 못했습니다.",
+    "searchPlaceholder": "이름 또는 번호로 검색…",
+    "emptyTitle": "통화가 없습니다",
+    "emptyDesc": "통화가 발생하면 여기에 표시됩니다.",
+    "gatewayInactiveTitle": "이 계정에서 통화가 활성화되지 않았습니다",
+    "gatewayInactiveDesc": "설정 → WhatsApp에서 AstraCalls 게이트웨이를 활성화하면 CRM에서 통화를 걸고 받을 수 있습니다. 이전 통화 기록은 아래에 계속 표시됩니다.",
+    "hasRecording": "이 통화에는 녹음이 있습니다",
+    "recordingBadge": "녹음",
+    "openConversation": "대화 열기",
+    "dayCount": "{count, plural, one {#건} other {#건}}",
+    "kpi": {
+      "total": "전체",
+      "answered": "응답",
+      "missed": "부재중",
+      "talkTime": "통화 시간"
+    },
+    "status": {
+      "all": "전체",
+      "answered": "응답",
+      "missed": "부재중",
+      "rejected": "거절됨",
+      "auto_rejected": "자동 거절",
+      "ringing": "수신 중",
+      "dialing": "발신 중",
+      "active": "진행 중",
+      "on_hold": "보류",
+      "reconnecting": "다시 연결 중",
+      "ended": "응답",
+      "failed": "실패"
+    },
+    "direction": {
+      "all": "전체",
+      "inbound": "수신",
+      "outbound": "발신"
+    }
   }
 }

@@ -50,7 +50,8 @@
     "errors": "Errores",
     "openErrors": "{count, plural, one {# error abierto} other {# errores abiertos}}",
     "pendingTasks": "{count, plural, one {# tarea pendiente} other {# tareas pendientes}}",
-    "pendingInstagram": "{count, plural, one {# pendiente en Instagram} other {# pendientes en Instagram}}"
+    "pendingInstagram": "{count, plural, one {# pendiente en Instagram} other {# pendientes en Instagram}}",
+    "calls": "Llamadas"
   },
   "Header": {
     "dashboard": "Panel",
@@ -3641,5 +3642,46 @@
     "lockedDescription": "Tu institución está en el plan {currentPlan}. Este módulo forma parte del plan {minPlan} o superior.",
     "lockedContactAdmin": "Contacta al administrador de la plataforma para habilitar este módulo.",
     "backToDashboard": "Volver al Panel"
+  },
+  "Calls": {
+    "title": "Llamadas",
+    "description": "Historial completo de las llamadas de voz y vídeo de WhatsApp.",
+    "refresh": "Actualizar",
+    "loading": "Cargando llamadas…",
+    "loadError": "No se pudo cargar el historial de llamadas.",
+    "searchPlaceholder": "Buscar por nombre o número…",
+    "emptyTitle": "No se encontraron llamadas",
+    "emptyDesc": "Las llamadas aparecen aquí en cuanto ocurren.",
+    "gatewayInactiveTitle": "Las llamadas no están activas en esta cuenta",
+    "gatewayInactiveDesc": "Activa el gateway AstraCalls en Configuración → WhatsApp para hacer y recibir llamadas desde el CRM. El historial de llamadas anteriores sigue visible abajo.",
+    "hasRecording": "Esta llamada tiene grabación",
+    "recordingBadge": "Grabación",
+    "openConversation": "Abrir conversación",
+    "dayCount": "{count, plural, one {# llamada} other {# llamadas}}",
+    "kpi": {
+      "total": "Total",
+      "answered": "Atendidas",
+      "missed": "Perdidas",
+      "talkTime": "Tiempo hablado"
+    },
+    "status": {
+      "all": "Todas",
+      "answered": "Atendidas",
+      "missed": "Perdidas",
+      "rejected": "Rechazadas",
+      "auto_rejected": "Rechazo automático",
+      "ringing": "Sonando",
+      "dialing": "Llamando",
+      "active": "En curso",
+      "on_hold": "En espera",
+      "reconnecting": "Reconectando",
+      "ended": "Atendidas",
+      "failed": "Fallaron"
+    },
+    "direction": {
+      "all": "Todas",
+      "inbound": "Recibidas",
+      "outbound": "Realizadas"
+    }
   }
 }
