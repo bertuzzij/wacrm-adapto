@@ -14,6 +14,7 @@ import { UnreadCountProvider } from "@/adapto/inbox/unread-count-context";
 import { NewMessageAlert } from "@/adapto/notifications/new-message-alert";
 import { OneSignalIdentity } from "@/adapto/onesignal/identity";
 import { RealtimeBusProvider } from "@/adapto/realtime/realtime-bus";
+import { WhatsAppCallProvider } from "@/adapto/whatsapp-calls/call-provider";
 import { EntitlementsProvider } from "@/adapto/entitlements/context";
 import { ModuleRouteGuard } from "@/adapto/entitlements/module-route-guard";
 
@@ -54,6 +55,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
     // Barramento único de Supabase Realtime por aba: inbox, contador de não-lidas,
     // notificações do navegador e toasts compartilham 1 único canal em vez de 4.
     <RealtimeBusProvider>
+      <WhatsAppCallProvider>
       {/* Provider único da contagem de não-lidas: o Header (sino) e a
           Sidebar (badge) leem o MESMO valor de UMA subscription. */}
       <UnreadCountProvider>
@@ -97,6 +99,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </UnreadCountProvider>
+      </WhatsAppCallProvider>
     </RealtimeBusProvider>
   );
 }

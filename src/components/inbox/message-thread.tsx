@@ -28,6 +28,8 @@ import {
   RotateCcw,
   PanelRightOpen,
   PanelRightClose,
+  Phone,
+  Video,
 } from "lucide-react";
 import { format, isToday, isYesterday } from "date-fns";
 import { useTranslations } from "next-intl";
@@ -43,6 +45,10 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { MessageBubble } from "./message-bubble";
 import { MessageActions } from "./message-actions";
 import { MediaLightbox } from "./media-lightbox";
+import { useRealtimeBus } from "@/adapto/realtime/realtime-bus";
+import { useWhatsAppCalls } from "@/adapto/whatsapp-calls/call-provider";
+import { CallTimelineCard } from "@/adapto/whatsapp-calls/call-timeline-card";
+import type { WhatsAppCallRecord } from "@/adapto/whatsapp-calls/types";
 import { ConversationScheduledBanner } from "@/adapto/agenda/components/conversation-scheduled-banner";
 import { collectMediaGallery } from "@/lib/media/gallery";
 import {
@@ -179,17 +185,34 @@ function formatDateSeparator(dateStr: string, t: ReturnType<typeof useTranslatio
   return format(date, "MMMM d, yyyy");
 }
 
-function groupMessagesByDate(messages: Message[]) {
-  const groups: { date: string; messages: Message[] }[] = [];
+type TimelineItem =
+  | { kind: "message"; sortAt: string; message: Message }
+  | { kind: "call"; sortAt: string; call: WhatsAppCallRecord };
+
+function groupTimelineByDate(messages: Message[], calls: WhatsAppCallRecord[]) {
+  const combined: TimelineItem[] = [
+    ...messages.map((message) => ({
+      kind: "message" as const,
+      sortAt: message.created_at,
+      message,
+    })),
+    ...calls.map((call) => ({
+      kind: "call" as const,
+      sortAt: call.started_at,
+      call,
+    })),
+  ].sort((a, b) => Date.parse(a.sortAt) - Date.parse(b.sortAt));
+
+  const groups: { date: string; items: TimelineItem[] }[] = [];
   let currentDate = "";
 
-  for (const msg of messages) {
-    const day = format(new Date(msg.created_at), "yyyy-MM-dd");
+  for (const item of combined) {
+    const day = format(new Date(item.sortAt), "yyyy-MM-dd");
     if (day !== currentDate) {
       currentDate = day;
-      groups.push({ date: msg.created_at, messages: [msg] });
+      groups.push({ date: item.sortAt, items: [item] });
     } else {
-      groups[groups.length - 1].messages.push(msg);
+      groups[groups.length - 1].items.push(item);
     }
   }
 
@@ -236,7 +259,10 @@ export function MessageThread({
   const tActions = useTranslations("Inbox.actions");
   const tForward = useTranslations("Inbox.forward");
 
-  const { user, accountId } = useAuth();
+  const { user, accountId, canSendMessages } = useAuth();
+  const realtimeBus = useRealtimeBus();
+  const whatsappCalls = useWhatsAppCalls();
+  const [conversationCalls, setConversationCalls] = useState<WhatsAppCallRecord[]>([]);
   const { hasModule } = useEntitlements();
   const aiEnabled = hasModule("ai_agents");
   const templatesEnabled = hasModule("templates");
@@ -1313,6 +1339,54 @@ export function MessageThread({
     [conversation, onAssignChange, t],
   );
 
+  useEffect(() => {
+    if (!conversation?.id || conversation.kind === "group") {
+      return;
+    }
+    const conversationId = conversation.id;
+    const requestedAt = Date.now();
+    const controller = new AbortController();
+    fetch(`/api/adapto/calls?conversationId=${encodeURIComponent(conversation.id)}&limit=50`, {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { calls?: WhatsAppCallRecord[] } | null) => {
+        if (!controller.signal.aborted && Array.isArray(data?.calls)) {
+          const snapshot = data.calls;
+          setConversationCalls((current) => {
+            const rows = new Map(snapshot.map((row) => [row.id, row]));
+            for (const row of current) {
+              if (row.conversation_id !== conversationId) continue;
+              const prior = rows.get(row.id);
+              if ((!prior && Date.parse(row.updated_at) >= requestedAt) || (prior && row.updated_at > prior.updated_at)) {
+                rows.set(row.id, row);
+              }
+            }
+            return [...rows.values()];
+          });
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [conversation?.id, conversation?.kind, resyncToken]);
+
+  useEffect(() => {
+    if (!realtimeBus || !conversation?.id || conversation.kind === "group") return;
+    return realtimeBus.subscribeCalls((event) => {
+      if (event.eventType === "DELETE") return;
+      const row = event.new;
+      if (!row?.id || row.conversation_id !== conversation.id) return;
+      setConversationCalls((prev) => {
+        const idx = prev.findIndex((c) => c.id === row.id);
+        if (idx === -1) return [row, ...prev];
+        const next = [...prev];
+        next[idx] = row;
+        return next;
+      });
+    });
+  }, [realtimeBus, conversation?.id, conversation?.kind]);
+
   // Empty state — same WhatsApp-style doodle background as the active
   // thread below, so swapping between empty/selected doesn't change the
   // pattern under the user's eye.
@@ -1333,7 +1407,17 @@ export function MessageThread({
   }
 
   const displayName = contact.name || contactHandle(contact);
-  const messageGroups = groupMessagesByDate(messages);
+  const threadCalls = conversationCalls.filter((call) => call.conversation_id === conversation.id);
+  const timelineGroups = groupTimelineByDate(messages, threadCalls);
+  const canStartCall = Boolean(
+    whatsappCalls?.callsEnabled &&
+      canSendMessages &&
+      conversation.kind !== "group" &&
+      contact.phone,
+  );
+  const callActionsDisabled = Boolean(
+    whatsappCalls?.isBusy || whatsappCalls?.activeCall,
+  );
   const currentStatus = STATUS_OPTIONS.find(
     (s) => s.value === conversation.status
   );
@@ -1393,6 +1477,44 @@ export function MessageThread({
         </div>
 
         <div className="flex items-center gap-2">
+          {canStartCall && (
+            <>
+              <button
+                type="button"
+                disabled={callActionsDisabled}
+                onClick={() =>
+                  void whatsappCalls?.startCall({
+                    conversationId: conversation.id,
+                    contactId: contact.id,
+                    phone: contact.phone,
+                    video: false,
+                  })
+                }
+                aria-label="Ligar pelo WhatsApp"
+                title="Ligar pelo WhatsApp (voz)"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-emerald-500 transition-colors hover:bg-emerald-500/15 disabled:opacity-50"
+              >
+                <Phone className="h-4 w-4" />
+              </button>
+              {whatsappCalls?.videoSupported && <button
+                type="button"
+                disabled={callActionsDisabled}
+                onClick={() =>
+                  void whatsappCalls?.startCall({
+                    conversationId: conversation.id,
+                    contactId: contact.id,
+                    phone: contact.phone,
+                    video: true,
+                  })
+                }
+                aria-label="Chamada de vídeo pelo WhatsApp"
+                title="Chamada de vídeo pelo WhatsApp"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-primary transition-colors hover:bg-primary/15 disabled:opacity-50"
+              >
+                <Video className="h-4 w-4" />
+              </button>}
+            </>
+          )}
           {/* Contact-panel toggle — desktop only. The contact sidebar
               eats a chunk of horizontal width that crowds the thread on
               smaller laptops; this lets agents reclaim it when they just
@@ -1557,7 +1679,7 @@ export function MessageThread({
           <div className="flex items-center justify-center py-12">
             <div className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
           </div>
-        ) : messages.length === 0 ? (
+        ) : messages.length === 0 && threadCalls.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12">
             <p className="text-sm text-muted-foreground">{t("noMessagesYet")}</p>
             <p className="text-xs text-muted-foreground">
@@ -1578,7 +1700,7 @@ export function MessageThread({
                 </Button>
               </div>
             )}
-            {messageGroups.map((group) => (
+            {timelineGroups.map((group) => (
               <div key={group.date}>
                 {/* Date separator */}
                 <div className="mb-4 flex items-center justify-center">
@@ -1586,9 +1708,27 @@ export function MessageThread({
                     {formatDateSeparator(group.date, t)}
                   </span>
                 </div>
-                {/* Messages */}
+                {/* Messages & Calls */}
                 <div className="space-y-2">
-                  {group.messages.map((msg) => {
+                  {group.items.map((item) => {
+                    if (item.kind === "call") {
+                      return (
+                        <CallTimelineCard
+                          key={`call-${item.call.id}`}
+                          call={item.call}
+                          canCallBack={canStartCall && !callActionsDisabled}
+                          onCallBack={() =>
+                            void whatsappCalls?.startCall({
+                              conversationId: conversation.id,
+                              contactId: contact.id,
+                              phone: contact.phone,
+                              video: item.call.call_type === "video" && Boolean(whatsappCalls?.videoSupported),
+                            })
+                          }
+                        />
+                      );
+                    }
+                    const msg = item.message;
                     const parent = msg.reply_to_message_id
                       ? messagesById.get(msg.reply_to_message_id)
                       : null;

@@ -5,24 +5,41 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { useWhatsAppCalls } from '@/adapto/whatsapp-calls/call-provider';
 
 type Gateway = 'waha' | 'astracalls';
 type ActiveGateway = Gateway | 'meta';
+interface AstraWarning {
+  code?: string;
+  level?: string;
+  title?: string;
+  detail?: string;
+}
 interface Snapshot {
   active: ActiveGateway;
   canManage: boolean;
   switchedAt?: string | null;
   available: Record<Gateway, boolean>;
-  astra: { prepared: boolean; ready: boolean; phone: string | null };
+  astra: {
+    prepared: boolean;
+    ready: boolean;
+    phone: string | null;
+    recording?: boolean;
+    linkedDevices?: number | null;
+    warnings?: AstraWarning[];
+  };
   phone: string | null;
 }
 
 export function WhatsAppGatewaySettings({ onActive }: { onActive: (gateway: ActiveGateway) => void }) {
+  const whatsappCalls = useWhatsAppCalls();
   const [data, setData] = useState<Snapshot | null>(null);
   const [selected, setSelected] = useState<Gateway | ''>('');
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const [recordingBusy, setRecordingBusy] = useState(false);
   const [error, setError] = useState('');
 
   const refresh = useCallback(async (signal?: AbortSignal) => {
@@ -65,13 +82,35 @@ export function WhatsAppGatewaySettings({ onActive }: { onActive: (gateway: Acti
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Falha ao atualizar o gateway.');
-      if (action === 'activate') onActive(gateway);
+      if (action === 'activate') {
+        onActive(gateway);
+        void whatsappCalls?.refreshCallState();
+      }
       if (typeof result.code === 'string') setCode(result.code);
       await refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Falha ao atualizar o gateway.');
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function toggleRecording(enabled: boolean) {
+    setRecordingBusy(true);
+    setError('');
+    try {
+      const response = await fetch('/api/adapto/calls/recording-config', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled }),
+      });
+      const result = (await response.json().catch(() => ({}))) as { enabled?: boolean; error?: string };
+      if (!response.ok) throw new Error(result.error || 'Falha ao atualizar gravação.');
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Falha ao atualizar gravação.');
+    } finally {
+      setRecordingBusy(false);
     }
   }
 
@@ -96,6 +135,31 @@ export function WhatsAppGatewaySettings({ onActive }: { onActive: (gateway: Acti
               <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
                 Sessão AstraCalls desconectada. A escolha do gateway permanece salva, mas envios e recebimentos exigem reconexão.
               </p>
+            )}
+            {data.active === 'astracalls' &&
+              data.astra.linkedDevices != null &&
+              data.astra.linkedDevices >= 4 && (
+                <p role="status" className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
+                  <strong>{data.astra.linkedDevices} aparelhos conectados no WhatsApp</strong> (limite recomendado: 4). Acima de 4 aparelhos, o WhatsApp deixa de tocar ligações recebidas no CRM.
+                </p>
+              )}
+            {data.active === 'astracalls' && data.canManage && data.astra.ready && (
+              <div className="flex items-center justify-between gap-4 rounded-lg border border-border/70 bg-muted/20 px-3.5 py-2.5">
+                <div className="space-y-0.5">
+                  <Label htmlFor="astracalls-recording" className="text-sm font-medium">
+                    Gravar chamadas automaticamente (MP3)
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    Salva o áudio de todas as chamadas em armazenamento privado e exibe o player na timeline da conversa.
+                  </p>
+                </div>
+                <Switch
+                  id="astracalls-recording"
+                  checked={Boolean(data.astra.recording)}
+                  disabled={recordingBusy}
+                  onCheckedChange={(checked) => void toggleRecording(checked)}
+                />
+              </div>
             )}
             {data.canManage && (
               <div className="space-y-3">

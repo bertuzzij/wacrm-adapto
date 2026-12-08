@@ -32,6 +32,7 @@ import {
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/hooks/use-auth';
 import type { Conversation, Message } from '@/types';
+import type { WhatsAppCallRecord } from '@/adapto/whatsapp-calls/types';
 
 export interface RealtimeRowEvent<T> {
   eventType: 'INSERT' | 'UPDATE' | 'DELETE';
@@ -47,11 +48,13 @@ export interface ConversationContactInfo {
 
 type MessageListener = (event: RealtimeRowEvent<Message>) => void;
 type ConversationListener = (event: RealtimeRowEvent<Conversation>) => void;
+type CallListener = (event: RealtimeRowEvent<WhatsAppCallRecord>) => void;
 
 export interface RealtimeBusValue {
   isConnected: boolean;
   subscribeMessages: (listener: MessageListener) => () => void;
   subscribeConversations: (listener: ConversationListener) => () => void;
+  subscribeCalls: (listener: CallListener) => () => void;
   resolveConversationContact: (
     conversationId: string,
   ) => Promise<ConversationContactInfo | null>;
@@ -73,6 +76,7 @@ export function RealtimeBusProvider({
 
   const messageListenersRef = useRef<Set<MessageListener>>(new Set());
   const conversationListenersRef = useRef<Set<ConversationListener>>(new Set());
+  const callListenersRef = useRef<Set<CallListener>>(new Set());
 
   const contactCacheRef = useRef<
     Map<string, { contact: ConversationContactInfo | null; expiresAt: number }>
@@ -92,6 +96,13 @@ export function RealtimeBusProvider({
     conversationListenersRef.current.add(listener);
     return () => {
       conversationListenersRef.current.delete(listener);
+    };
+  }, []);
+
+  const subscribeCalls = useCallback((listener: CallListener) => {
+    callListenersRef.current.add(listener);
+    return () => {
+      callListenersRef.current.delete(listener);
     };
   }, []);
 
@@ -190,10 +201,33 @@ export function RealtimeBusProvider({
             console.error('[RealtimeBus] conversation listener failed:', err);
           }
         }
-      })
-      .subscribe((status) => {
-        setIsConnected(status === 'SUBSCRIBED');
       });
+
+    for (const change of ['INSERT', 'UPDATE'] as const) {
+      if (!accountId) break;
+      channel.on('postgres_changes', {
+        event: change,
+        schema: 'public',
+        table: 'adapto_whatsapp_calls',
+        filter: `account_id=eq.${accountId}`,
+      }, (payload) => {
+        const event: RealtimeRowEvent<WhatsAppCallRecord> = {
+          eventType: payload.eventType as RealtimeRowEvent<WhatsAppCallRecord>['eventType'],
+          new: payload.new as WhatsAppCallRecord,
+          old: payload.old as Partial<WhatsAppCallRecord>,
+        };
+        for (const listener of callListenersRef.current) {
+          try {
+            listener(event);
+          } catch (err) {
+            console.error('[RealtimeBus] call listener failed:', err);
+          }
+        }
+      });
+    }
+    channel.subscribe((status) => {
+      setIsConnected(status === 'SUBSCRIBED');
+    });
 
     return () => {
       supabase.removeChannel(channel);
@@ -206,12 +240,14 @@ export function RealtimeBusProvider({
       isConnected,
       subscribeMessages,
       subscribeConversations,
+      subscribeCalls,
       resolveConversationContact,
     }),
     [
       isConnected,
       subscribeMessages,
       subscribeConversations,
+      subscribeCalls,
       resolveConversationContact,
     ],
   );

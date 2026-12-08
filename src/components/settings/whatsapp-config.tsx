@@ -571,6 +571,11 @@ export function WhatsAppConfig() {
         description={t("description")}
       />
       <WhatsAppGatewaySettings onActive={setActiveGateway} />
+      {activeGateway === 'astracalls' && (
+        <div className="mb-6">
+          <WahaCallRejectCard />
+        </div>
+      )}
       {activeGateway !== 'astracalls' && (
         <>
 
