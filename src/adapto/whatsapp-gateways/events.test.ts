@@ -299,6 +299,56 @@ describe('processAstraEvent — inbound messages, LID, groups, media, interactiv
     })
   })
 
+  it.each(['reaction', 'message'])(
+    'handles an unmapped LID for a %s without forwarding it to the inbox',
+    async (type) => {
+      h.dbFrom.mockImplementation((table: string) => makeChain({
+        data: table === 'whatsapp_config' ? { phone_number_id: '5511999990000' } : null,
+        error: null,
+      }))
+
+      const delivery = processAstraEvent({
+        type,
+        timestamp: '2026-12-07T12:00:00Z',
+        data: {
+          session: 'sess-1',
+          chat: '60838698344603@lid',
+          id: '3EB0EVENT1',
+          messageId: '3EB0ORIG',
+        },
+      }, BINDING, 'deliv-unmapped-lid')
+
+      if (type === 'reaction') {
+        await expect(delivery).resolves.toBeUndefined()
+      } else {
+        await expect(delivery).rejects.toThrow('Evento sem vínculo com um telefone do WhatsApp.')
+      }
+      expect(h.dbFrom).toHaveBeenCalledWith('waha_lid_map')
+      expect(h.webhookPost).not.toHaveBeenCalled()
+    },
+  )
+
+  it('forwards a reaction when the chat LID maps to a phone', async () => {
+    await processAstraEvent({
+      type: 'reaction',
+      timestamp: '2026-12-07T12:00:00Z',
+      data: {
+        session: 'sess-1',
+        chat: '60838698344603@lid',
+        id: '3EB0REACTION1',
+        messageId: '3EB0ORIG',
+        emoji: '👍',
+      },
+    }, BINDING, 'deliv-mapped-reaction')
+
+    const { value } = await forwardedBody()
+    expect(value.messages[0]).toMatchObject({
+      from: '5511988887777',
+      type: 'reaction',
+      reaction: { message_id: '3EB0ORIG', emoji: '👍' },
+    })
+  })
+
   it('forwards receipts (delivered/read) and ignores self reactions', async () => {
     await processAstraEvent({
       type: 'receipt',

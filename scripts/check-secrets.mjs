@@ -86,7 +86,12 @@ const PERSONAL_PATTERNS = [
   { name: 'operator Supabase project ref', re: /jktdevacmcfviaizkepz/gi },
   { name: 'homelab hostname', re: /\bbrtznote\b/gi },
   { name: 'private LAN address', re: /\b192\.168\.\d{1,3}\.\d{1,3}\b/g },
-  { name: 'Cloudflare tunnel id', re: /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/g },
+  // Cloudflare tunnel IDs are 32 hex chars with no hyphens (the UUID-looking
+  // ones in Cloudflare's UI are unrelated object IDs). Matching the generic
+  // UUID shape flagged every test that needed a fixture id — account ids,
+  // user ids, call ids — so the hook blocked ordinary unit tests and the
+  // obvious workaround was `--no-verify`, which disables every check.
+  { name: 'Cloudflare tunnel id', re: /\b[0-9a-f]{32}\b/g },
   { name: 'operator name/email', re: /\b(?:jhonatan|jbertuzzi|bertuzzi|suporte\s*j?bertuzzi|jhonatanbertuzzi|suportejbertuzzi)\b/gi },
 ]
 

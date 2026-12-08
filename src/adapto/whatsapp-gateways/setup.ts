@@ -2,12 +2,22 @@ import { astraPhone, astraRequest, AstraCallsError, astraSessionPath } from './a
 import { astraWebhookSecret } from './signature'
 import { gatewayDb, getGatewayBinding } from './server'
 
+export interface AstraSessionWarning {
+  code?: string
+  level?: string
+  title?: string
+  detail?: string
+}
+
 interface AstraSession {
   id: string
   name: string
   jid?: string
   paired: boolean
   state: string
+  recording?: boolean
+  linkedDevices?: number
+  warnings?: AstraSessionWarning[]
 }
 
 async function listSessions(): Promise<AstraSession[]> {
@@ -19,6 +29,9 @@ export async function astraSessionStatus(sessionId: string) {
   return {
     ready: session?.state === 'open' && session.paired === true,
     phone: astraPhone(session?.jid),
+    recording: Boolean(session?.recording),
+    linkedDevices: typeof session?.linkedDevices === 'number' ? session.linkedDevices : null,
+    warnings: Array.isArray(session?.warnings) ? session.warnings : [],
   }
 }
 

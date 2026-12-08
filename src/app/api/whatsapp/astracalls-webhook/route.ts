@@ -19,7 +19,9 @@ export async function POST(request: Request) {
     const binding = await getGatewayBinding('astra_session_id', session)
     if (!binding) return Response.json({ error: 'Sessão desconhecida.' }, { status: 404 })
     if (event.type === 'test') return Response.json({ status: 'verified' })
-    if (binding.active_gateway !== 'astracalls') return Response.json({ status: 'inactive' })
+    if (binding.active_gateway !== 'astracalls' && event.type !== 'recording') {
+      return Response.json({ status: 'inactive' })
+    }
     const { error } = await gatewayDb().from('astracalls_webhook_deliveries').upsert({
       session_id: session, delivery_id: id, payload: event,
     }, { onConflict: 'session_id,delivery_id', ignoreDuplicates: true })

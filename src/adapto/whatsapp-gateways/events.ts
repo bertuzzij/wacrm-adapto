@@ -8,6 +8,7 @@ import { matchOption, optionsOf, type ReplyOption } from '@/lib/whatsapp/waha-re
 import { matchOpenPromptFast } from '@/adapto/webhook-perf/open-prompt'
 import { parseAppSecrets } from '@/lib/whatsapp/webhook-signature'
 import { astraBareMessageId, astraMediaId, astraPhone, fetchAstraGroupName } from './astracalls'
+import { syncCallRecordingFromWebhook } from '@/adapto/whatsapp-calls/server'
 import { gatewayDb, type GatewayBinding } from './server'
 import { normalizeLid } from '@/adapto/waha-lid/extract'
 
@@ -44,7 +45,7 @@ function timestamp(event: AstraEvent): string {
   return String(Math.floor(ms / 1000))
 }
 
-async function conversationPhone(accountId: string, chat: string, phone: unknown): Promise<string> {
+async function conversationPhone(accountId: string, chat: string, phone: unknown): Promise<string | null> {
   if (isGroupChatId(chat)) return groupPhoneKey(chat)
   const lid = normalizeLid(chat)
   const identified = astraPhone(string(phone)) ?? astraPhone(chat)
@@ -62,7 +63,7 @@ async function conversationPhone(accountId: string, chat: string, phone: unknown
     if (error) throw error
     if (data?.phone) return data.phone
   }
-  throw new Error('Evento sem vínculo com um telefone do WhatsApp.')
+  return null
 }
 
 function unwrapRawMessage(raw: Record<string, unknown>): Record<string, unknown> {
@@ -258,6 +259,12 @@ export async function processAstraEvent(event: AstraEvent, binding: GatewayBindi
     })
     return
   }
+  if (type === 'recording') {
+    if (binding.astra_session_id) {
+      await syncCallRecordingFromWebhook(binding.account_id, binding.astra_session_id, data)
+    }
+    return
+  }
   if (!['message', 'receipt', 'reaction', 'deleted', 'poll_vote'].includes(type)) return
   const chat = string(data.chat)
   if (!chat || chat.startsWith('status@') || chat.endsWith('@newsletter')) return
@@ -290,6 +297,10 @@ export async function processAstraEvent(event: AstraEvent, binding: GatewayBindi
       ?? astraPhone(actor)
     if ((type === 'reaction' || type === 'poll_vote') && (data.fromMe === true || actorPhone === ownPhone)) return
     const phone = await conversationPhone(accountId, chat, data.chatPhone ?? (data.fromMe ? undefined : actorPhone))
+    if (!phone) {
+      if (type === 'reaction') return
+      throw new Error('Evento sem vínculo com um telefone do WhatsApp.')
+    }
     const group = isGroupChatId(chat)
     const name = string(data.pushName) ?? string(data.reactorName)
     let profile: Record<string, string> = !group && !data.fromMe && name ? { name } : {}

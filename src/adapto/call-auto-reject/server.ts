@@ -1,4 +1,5 @@
 import { rejectWahaCall, wahaSendText } from '@/lib/whatsapp/waha'
+import { astraRequest, astraSend, astraSessionPath } from '@/adapto/whatsapp-gateways/astracalls'
 import {
   DEFAULT_CALL_AUTO_REJECT_CONFIG,
   isCooldownActive,
@@ -172,6 +173,97 @@ export async function handleWahaCallReceived(
     return { action: 'rejected', reason: decision.reason, replied: true, cooldownSkipped: false }
   } catch (err) {
     console.warn('[waha-call] auto-reply send failed:', err)
+    return { action: 'rejected', reason: decision.reason, replied: false, cooldownSkipped: false }
+  }
+}
+
+export interface HandleAstraCallInput {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  db: any
+  accountId: string
+  sessionId: string
+  callId: string
+  /** Número normalizado ou JID do chamador (ex.: 5516999999999 ou ...@lid). */
+  callerTarget: string
+  isGroup?: boolean
+  now?: Date
+  /** Overrides opcionais para testes unitários. */
+  rejectCall?: (sessionId: string, callId: string) => Promise<void>
+  sendAutoReply?: (sessionId: string, to: string, text: string) => Promise<void>
+}
+
+export async function handleAstraCallReceived(
+  input: HandleAstraCallInput,
+): Promise<HandleCallResult> {
+  const {
+    db,
+    accountId,
+    sessionId,
+    callId,
+    callerTarget,
+    isGroup,
+    now = new Date(),
+    rejectCall,
+    sendAutoReply,
+  } = input
+
+  if (!callId || !sessionId || !accountId || isGroup) {
+    return { action: 'ignored' }
+  }
+
+  const { data: account, error } = await db
+    .from('accounts')
+    .select('call_auto_reject')
+    .eq('id', accountId)
+    .maybeSingle()
+  if (error) throw error
+
+  const config = normalizeCallAutoRejectConfig(account?.call_auto_reject)
+  const decision = shouldRejectCall(config, now)
+
+  if (!decision.reject) {
+    return { action: 'allowed', reason: decision.reason }
+  }
+
+  try {
+    if (rejectCall) {
+      await rejectCall(sessionId, callId)
+    } else {
+      await astraRequest('POST', `${astraSessionPath(sessionId)}/calls/${encodeURIComponent(callId)}/reject`, {})
+    }
+  } catch (err) {
+    console.warn('[astracalls-call] auto-reject failed:', err)
+    return { action: 'ignored' }
+  }
+
+  const text = config.autoReplyText.trim()
+  if (!text || !callerTarget.trim()) {
+    return { action: 'rejected', reason: decision.reason, replied: false, cooldownSkipped: false }
+  }
+
+  const target = callerTarget.trim()
+  const cooldown = await checkAndStampCooldown({
+    db,
+    accountId,
+    callerKey: target,
+    cooldownMinutes: config.cooldownMinutes,
+    now,
+  })
+
+  if (!cooldown.canReply) {
+    return { action: 'rejected', reason: decision.reason, replied: false, cooldownSkipped: true }
+  }
+
+  try {
+    if (sendAutoReply) {
+      await sendAutoReply(sessionId, target, text)
+    } else {
+      await astraSend(sessionId, 'text', target, { text })
+    }
+    await cooldown.markSent()
+    return { action: 'rejected', reason: decision.reason, replied: true, cooldownSkipped: false }
+  } catch (err) {
+    console.warn('[astracalls-call] auto-reply send failed:', err)
     return { action: 'rejected', reason: decision.reason, replied: false, cooldownSkipped: false }
   }
 }
