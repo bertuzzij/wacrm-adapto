@@ -27,7 +27,14 @@ export async function GET() {
       active, canManage,
       switchedAt: binding?.switched_at ?? null,
       available: { waha: isWahaMode(), astracalls: astraConfigured() },
-      astra: { prepared: Boolean(sessionId), ready: status?.ready ?? false, phone: status?.phone ?? null },
+      astra: {
+        prepared: Boolean(sessionId),
+        ready: status?.ready ?? false,
+        phone: status?.phone ?? null,
+        recording: status?.recording ?? false,
+        linkedDevices: status?.linkedDevices ?? null,
+        warnings: status?.warnings ?? [],
+      },
       phone: data?.phone_number_id ?? null,
     }, { headers })
   } catch (error) {
