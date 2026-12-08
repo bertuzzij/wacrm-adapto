@@ -712,6 +712,31 @@
         "reopen": "Reopen",
         "addProductPlaceholder": "+ Link product...",
         "productAdded": "Product linked to deal"
+      },
+      "leadFields": {
+        "tabContact": "Contact",
+        "tabLead": "Lead data",
+        "progress": "{filled} of {total} filled",
+        "missingRequired": "{count, plural, =1 {1 required} other {# required}}",
+        "loading": "Loading fields...",
+        "loadFailed": "Could not load the lead data.",
+        "retry": "Try again",
+        "empty": "No lead fields configured yet.",
+        "configure": "Configure fields",
+        "readOnly": "Read-only for your role.",
+        "sharedAcrossTeam": "Visible to everyone on this account.",
+        "saveFailed": "Could not save the field. Check your connection and try again.",
+        "errors": {
+          "required": "Required field",
+          "number": "Numbers only",
+          "money": "Invalid amount",
+          "date": "Invalid date",
+          "datetime": "Invalid date and time",
+          "email": "Invalid email",
+          "url": "Invalid link",
+          "choice": "Pick one of the options",
+          "too_long": "Text is too long"
+        }
       }
     },
     "aiBanner": {
@@ -2043,7 +2068,8 @@
         "blue": "Blue",
         "violet": "Violet",
         "pink": "Pink"
-      }
+      },
+      "openLeadFieldsEditor": "Open the lead data editor"
     },
     "templates": {
       "title": "Message templates",
@@ -2295,6 +2321,7 @@
       "members": "Team members",
       "api": "API keys",
       "messaging-window": "Messaging window",
+      "lead-fields": "Lead data",
       "notifications": "Notifications"
     },
     "groups": {
@@ -2773,6 +2800,73 @@
       "createFailed": "Could not create the member",
       "emailTaken": "This email is already registered",
       "networkError": "Network error"
+    },
+    "leadFields": {
+      "title": "Lead data",
+      "description": "Fields the team fills in during the conversation: qualification, finance, procedure — whatever fits your process. They show up in the “Lead data” tab of the chat sidebar and on the contact record.",
+      "newField": "New field",
+      "loading": "Loading fields...",
+      "loadFailed": "Could not load the fields.",
+      "noAccount": "Your profile is not linked to an account.",
+      "adminOnly": "Only administrators can configure lead data.",
+      "emptyTitle": "No fields configured yet",
+      "emptyDescription": "Create the first field so agents can start filling in lead information right inside the chat.",
+      "activeFields": "{count, plural, =1 {1 active field} other {# active fields}}",
+      "archivedFields": "{count, plural, =1 {1 archived} other {# archived}}",
+      "archivedHint": "Archived fields disappear from the form, but values already filled in are kept.",
+      "dragHint": "Drag to reorder",
+      "dragToReorder": "Drag to reorder",
+      "requiredBadge": "required",
+      "hiddenInInbox": "Hidden in Inbox",
+      "edit": "Edit field",
+      "archive": "Archive field",
+      "restore": "Restore",
+      "show": "Show",
+      "hide": "Hide",
+      "cancel": "Cancel",
+      "deleteForever": "Delete forever",
+      "deleteForeverTitle": "Delete “{name}” forever?",
+      "counting": "Counting values...",
+      "deleteNoValues": "No contact has a value in this field. Deleting only removes the definition.",
+      "deleteValuesCount": "{count, plural, =1 {This permanently deletes 1 filled value.} other {This permanently deletes # filled values.}} It cannot be undone.",
+      "created": "“{name}” created.",
+      "updated": "“{name}” updated.",
+      "archived": "“{name}” archived.",
+      "restored": "“{name}” restored.",
+      "deleted": "“{name}” deleted.",
+      "reordered": "Order updated.",
+      "saveFailed": "Could not save the field.",
+      "archiveFailed": "Could not archive the field.",
+      "restoreFailed": "Could not restore the field.",
+      "deleteFailed": "Could not delete the field.",
+      "reorderFailed": "Could not save the order.",
+      "editor": {
+        "createTitle": "New lead field",
+        "editTitle": "Edit “{name}”",
+        "description": "The field appears to agents in the “Lead data” tab of the conversation.",
+        "name": "Field name",
+        "namePlaceholder": "e.g. Procedure of interest",
+        "nameRequired": "Enter the field name.",
+        "nameDuplicate": "A field named “{name}” already exists.",
+        "type": "Type",
+        "section": "Section",
+        "sectionPlaceholder": "e.g. Qualification",
+        "choices": "Options",
+        "addChoice": "Add option",
+        "choicePlaceholder": "Option {n}",
+        "removeChoice": "Remove option",
+        "noChoices": "No options yet. Add at least one for agents to pick.",
+        "placeholder": "Example text",
+        "placeholderExample": "e.g. Type the procedure",
+        "helpText": "Field help",
+        "helpTextExample": "e.g. Use the commercial procedure name",
+        "required": "Required",
+        "requiredHint": "Agents see a warning while the field is empty.",
+        "showInInbox": "Show in Inbox",
+        "showInInboxHint": "Turn off to use the field only on the contact record.",
+        "cancel": "Cancel",
+        "save": "Save"
+      }
     }
   },
   "SignupPage": {

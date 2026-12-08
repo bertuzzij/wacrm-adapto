@@ -712,6 +712,31 @@
         "reopen": "다시 열기",
         "addProductPlaceholder": "+ 상품 연결...",
         "productAdded": "거래에 상품이 연결되었습니다"
+      },
+      "leadFields": {
+        "tabContact": "연락처",
+        "tabLead": "리드 데이터",
+        "progress": "{filled}/{total} 입력됨",
+        "missingRequired": "{count, plural, =1 {필수 1개} other {필수 #개}}",
+        "loading": "필드를 불러오는 중...",
+        "loadFailed": "리드 데이터를 불러오지 못했습니다.",
+        "retry": "다시 시도",
+        "empty": "아직 설정된 리드 필드가 없습니다.",
+        "configure": "필드 설정",
+        "readOnly": "권한상 읽기 전용입니다.",
+        "sharedAcrossTeam": "이 계정의 모든 팀원에게 표시됩니다.",
+        "saveFailed": "필드를 저장하지 못했습니다. 연결을 확인하고 다시 시도하세요.",
+        "errors": {
+          "required": "필수 항목",
+          "number": "숫자만 입력",
+          "money": "잘못된 금액",
+          "date": "잘못된 날짜",
+          "datetime": "잘못된 날짜/시간",
+          "email": "잘못된 이메일",
+          "url": "잘못된 링크",
+          "choice": "옵션 중 하나를 선택하세요",
+          "too_long": "텍스트가 너무 깁니다"
+        }
       }
     },
     "aiBanner": {
@@ -2043,7 +2068,8 @@
         "blue": "파랑",
         "violet": "보라",
         "pink": "분홍"
-      }
+      },
+      "openLeadFieldsEditor": "리드 데이터 편집기 열기"
     },
     "templates": {
       "title": "메시지 템플릿",
@@ -2295,6 +2321,7 @@
       "members": "팀원",
       "api": "API 키",
       "messaging-window": "메시지 전송 가능 시간",
+      "lead-fields": "리드 데이터",
       "notifications": "알림"
     },
     "groups": {
@@ -2773,6 +2800,73 @@
       "createFailed": "구성원을 생성할 수 없습니다",
       "emailTaken": "이 이메일은 이미 등록되어 있습니다",
       "networkError": "네트워크 오류"
+    },
+    "leadFields": {
+      "title": "리드 데이터",
+      "description": "대화 중에 팀이 입력하는 필드입니다. 자격 조건, 재무, 시술 등 프로세스에 맞게 만드세요. 채팅 사이드바의 “리드 데이터” 탭과 연락처 정보에 표시됩니다.",
+      "newField": "새 필드",
+      "loading": "필드를 불러오는 중...",
+      "loadFailed": "필드를 불러오지 못했습니다.",
+      "noAccount": "프로필이 계정에 연결되어 있지 않습니다.",
+      "adminOnly": "관리자만 리드 데이터를 설정할 수 있습니다.",
+      "emptyTitle": "아직 설정된 필드가 없습니다",
+      "emptyDescription": "첫 필드를 만들어 상담원이 채팅에서 바로 리드 정보를 입력할 수 있게 하세요.",
+      "activeFields": "{count, plural, =1 {활성 필드 1개} other {활성 필드 #개}}",
+      "archivedFields": "{count, plural, =1 {보관 1개} other {보관 #개}}",
+      "archivedHint": "보관된 필드는 양식에서 사라지지만 이미 입력된 값은 유지됩니다.",
+      "dragHint": "끌어서 순서 변경",
+      "dragToReorder": "끌어서 순서 변경",
+      "requiredBadge": "필수",
+      "hiddenInInbox": "인박스에서 숨김",
+      "edit": "필드 편집",
+      "archive": "필드 보관",
+      "restore": "복원",
+      "show": "표시",
+      "hide": "숨기기",
+      "cancel": "취소",
+      "deleteForever": "영구 삭제",
+      "deleteForeverTitle": "“{name}”을(를) 영구 삭제할까요?",
+      "counting": "값을 세는 중...",
+      "deleteNoValues": "이 필드에 값이 있는 연락처가 없습니다. 삭제 시 정의만 제거됩니다.",
+      "deleteValuesCount": "{count, plural, =1 {입력된 값 1개가 영구 삭제됩니다.} other {입력된 값 #개가 영구 삭제됩니다.}} 되돌릴 수 없습니다.",
+      "created": "“{name}” 생성됨.",
+      "updated": "“{name}” 업데이트됨.",
+      "archived": "“{name}” 보관됨.",
+      "restored": "“{name}” 복원됨.",
+      "deleted": "“{name}” 삭제됨.",
+      "reordered": "순서가 업데이트되었습니다.",
+      "saveFailed": "필드를 저장하지 못했습니다.",
+      "archiveFailed": "필드를 보관하지 못했습니다.",
+      "restoreFailed": "필드를 복원하지 못했습니다.",
+      "deleteFailed": "필드를 삭제하지 못했습니다.",
+      "reorderFailed": "순서를 저장하지 못했습니다.",
+      "editor": {
+        "createTitle": "새 리드 필드",
+        "editTitle": "“{name}” 편집",
+        "description": "이 필드는 대화의 “리드 데이터” 탭에 상담원에게 표시됩니다.",
+        "name": "필드 이름",
+        "namePlaceholder": "예: 관심 시술",
+        "nameRequired": "필드 이름을 입력하세요.",
+        "nameDuplicate": "“{name}”이라는 필드가 이미 있습니다.",
+        "type": "유형",
+        "section": "섹션",
+        "sectionPlaceholder": "예: 자격 조건",
+        "choices": "옵션",
+        "addChoice": "옵션 추가",
+        "choicePlaceholder": "옵션 {n}",
+        "removeChoice": "옵션 삭제",
+        "noChoices": "아직 옵션이 없습니다. 상담원이 선택할 옵션을 하나 이상 추가하세요.",
+        "placeholder": "예시 텍스트",
+        "placeholderExample": "예: 시술명을 입력하세요",
+        "helpText": "필드 도움말",
+        "helpTextExample": "예: 시술의 상용 명칭을 사용하세요",
+        "required": "필수",
+        "requiredHint": "필드가 비어 있으면 상담원에게 경고가 표시됩니다.",
+        "showInInbox": "인박스에 표시",
+        "showInInboxHint": "끄면 연락처 정보에서만 이 필드를 사용합니다.",
+        "cancel": "취소",
+        "save": "저장"
+      }
     }
   },
   "SignupPage": {

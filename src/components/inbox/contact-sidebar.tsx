@@ -21,6 +21,9 @@ import { ContactAgendaPanel } from "@/adapto/agenda/components/contact-agenda-pa
 import { ContactTasksPanel } from "@/adapto/tasks/components/contact-tasks-panel";
 import { ConversationSummaryPanel } from "@/adapto/inbox/conversation-summary/conversation-summary-panel";
 import { ContactNotesPanel } from "@/adapto/inbox/contact-notes-panel";
+import { ContactSidebarTabs } from "@/adapto/lead-fields/components/sidebar-tabs";
+import { LeadFieldsPanel } from "@/adapto/lead-fields/components/lead-fields-panel";
+import { useLeadFieldsCatalog } from "@/adapto/lead-fields/use-lead-fields-catalog";
 
 interface ContactSidebarProps {
   contact: Contact | null;
@@ -44,6 +47,7 @@ export function ContactSidebar({
   const { hasModule } = useEntitlements();
   const pipelinesEnabled = hasModule("pipelines");
   const aiAgentsEnabled = hasModule("ai_agents");
+  const leadFieldsCatalog = useLeadFieldsCatalog();
   const [copied, setCopied] = useState(false);
   const [deals, setDeals] = useState<Deal[]>([]);
   const [notes, setNotes] = useState<ContactNote[]>([]);
@@ -120,10 +124,24 @@ export function ContactSidebar({
   const displayName = contact.name || contactHandle(contact);
   const initials = displayName.charAt(0).toUpperCase();
 
+  // Casca de abas: quando a conta não tem catálogo de campos, a
+  // `ContactSidebarTabs` devolve só `contactTab` e a barra continua
+  // exatamente como era (sem abas, sem altura a mais).
   return (
     <div className="flex h-full min-h-0 w-72 shrink-0 flex-col overflow-hidden border-l border-border bg-card xl:w-80">
-      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-        <div className="min-w-0 p-4">
+      {/* Abas "Contato" / "Dados do lead". A casca vive em
+          `src/adapto/lead-fields/` para que este arquivo do upstream
+          ganhe só um import e um wrapper. */}
+      <ContactSidebarTabs
+        showContactTabLabel={leadFieldsCatalog.loading || leadFieldsCatalog.total > 0}
+        leadBadge={leadFieldsCatalog.total > 0 ? String(leadFieldsCatalog.total) : null}
+        leadTab={
+          leadFieldsCatalog.total > 0 ? (
+            <LeadFieldsPanel contactId={contact.id} contactName={displayName} />
+          ) : null
+        }
+        contactTab={
+          <div className="min-w-0 p-4">
           {/* Contact Info */}
           <div className="flex flex-col items-center text-center">
             <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted text-lg font-semibold text-foreground">
@@ -279,8 +297,9 @@ export function ContactSidebar({
               </p>
             </div>
           ) : null}
-        </div>
-      </div>
+          </div>
+        }
+      />
     </div>
   );
 }

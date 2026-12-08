@@ -61,6 +61,10 @@ estiver, ou o código deveria estar aqui, ou a lista está desatualizada.
 | `Dockerfile` | `ARG`/`ENV` trocados de `NEXT_PUBLIC_VAPID_PUBLIC_KEY` para `NEXT_PUBLIC_ONESIGNAL_APP_ID` | `NEXT_PUBLIC_*` é inlinado em build time |
 | `docker-compose.yml` | mesmo build arg, idem | idem |
 | `.env.local.example` | bloco VAPID substituído pelo bloco OneSignal | documenta as variáveis novas sem valores reais |
+| `src/components/inbox/contact-sidebar.tsx` | `<ContactSidebarTabs>` envolvendo o conteúdo existente + `useLeadFieldsCatalog` | abas "Contato" / "Dados do lead" na barra lateral; sem catálogo cadastrado, devolve o layout antigo |
+| `src/components/contacts/contact-detail-view.tsx` | a aba "Campos personalizados" delega ao `<LeadFieldsPanel>`; o formulário de texto livre foi removido | um único controle por tipo nos dois lugares, em vez de texto livre aqui e lista/data na Inbox |
+| `src/components/settings/custom-fields-settings.tsx` | o cartão renderiza `<LeadFieldsSettings>` | um só editor de catálogo (Contatos, Campos e tags e Dados do lead) |
+| `src/components/settings/settings-sections.ts`, `src/app/(dashboard)/settings/page.tsx` | seção `lead-fields` + import + entrada no mapa `panel` | registra Configurações → Dados do lead (grupo `workspace`, admin/owner) |
 
 Total: **~25 linhas**. Vale conferir com:
 
@@ -101,6 +105,7 @@ e a chave `Inbox.sessionTimer.noWindow`.
 | `ai-orchestration/` | orquestração multi-agente de IA na aba **Roteamento & Agentes** (`/agents`): especialistas com prompt/modelo/KB filtrada próprios, regras priorizadas (intenção IA, palavras-chave, tags) para IA ou humano, política de fallback em 4 níveis (sem match, handoff, limite e erro com modelo reserva), Playground com trace e seletor na Inbox |
 | `channels/` & `instagram/` | fundação multi-channel via Composio OAuth (`adapto_channel_connections`, `adapto_contact_identities`) e seção dedicada `/instagram` para DMs e comentários com atendimento humano, 100% isolada das tabelas e fluxos do WhatsApp |
 | `whatsapp-gateways/` | seleção e operação de gateways de WhatsApp por conta (`WAHA` e `AstraCalls` lado a lado), cliente AstraCalls, verificação Standard Webhooks HMAC-SHA256, deduplicação durável, normalização de eventos e painel de seleção em Configurações → WhatsApp |
+| `lead-fields/` | "Dados do lead": campos personalizados tipados (texto, número, moeda, data, lista, múltipla escolha, sim/não, telefone, e-mail, link) com seção, ordem e arquivamento; aba na barra lateral da Inbox, ficha do contato e editor em Configurações → Dados do lead |
 
 ## Servidor e cliente
 

@@ -17,6 +17,7 @@ import { ChannelsSettingsPanel } from '@/adapto/channels/components/channels-set
 import { TemplateManager } from '@/components/settings/template-manager';
 import { QuickRepliesManager } from '@/components/settings/quick-replies-manager';
 import { FieldsAndTagsPanel } from '@/components/settings/fields-and-tags-panel';
+import { LeadFieldsSettings } from '@/adapto/lead-fields/components/lead-fields-settings';
 import { DealsSettings } from '@/components/settings/deals-settings';
 import { InboxSettings } from '@/components/settings/inbox-settings';
 import { MessagingWindowPanel } from '@/adapto/messaging-window/panel';
@@ -96,6 +97,7 @@ function SettingsPageInner() {
     templates: <TemplateManager />,
     'quick-replies': <QuickRepliesManager />,
     fields: <FieldsAndTagsPanel />,
+    'lead-fields': <LeadFieldsSettings />,
     inbox: <InboxSettings />,
     'messaging-window': <MessagingWindowPanel />,
     deals: <DealsSettings />,

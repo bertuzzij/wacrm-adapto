@@ -712,6 +712,31 @@
         "reopen": "Reabrir",
         "addProductPlaceholder": "+ Vincular producto...",
         "productAdded": "Producto vinculado al negocio"
+      },
+      "leadFields": {
+        "tabContact": "Contacto",
+        "tabLead": "Datos del lead",
+        "progress": "{filled} de {total} completados",
+        "missingRequired": "{count, plural, =1 {1 obligatorio} other {# obligatorios}}",
+        "loading": "Cargando campos...",
+        "loadFailed": "No se pudieron cargar los datos del lead.",
+        "retry": "Reintentar",
+        "empty": "Aún no hay campos de lead configurados.",
+        "configure": "Configurar campos",
+        "readOnly": "Solo lectura para tu perfil.",
+        "sharedAcrossTeam": "Visible para todo el equipo de esta cuenta.",
+        "saveFailed": "No se pudo guardar el campo. Revisa la conexión e inténtalo de nuevo.",
+        "errors": {
+          "required": "Campo obligatorio",
+          "number": "Solo números",
+          "money": "Importe inválido",
+          "date": "Fecha inválida",
+          "datetime": "Fecha y hora inválidas",
+          "email": "Correo inválido",
+          "url": "Enlace inválido",
+          "choice": "Elige una de las opciones",
+          "too_long": "Texto demasiado largo"
+        }
       }
     },
     "aiBanner": {
@@ -2043,7 +2068,8 @@
         "blue": "Azul",
         "violet": "Violeta",
         "pink": "Rosa"
-      }
+      },
+      "openLeadFieldsEditor": "Abrir el editor de Datos del lead"
     },
     "templates": {
       "title": "Plantillas de mensaje",
@@ -2295,6 +2321,7 @@
       "members": "Miembros del equipo",
       "api": "Claves de API",
       "messaging-window": "Ventana de mensajes",
+      "lead-fields": "Datos del lead",
       "notifications": "Notificaciones"
     },
     "groups": {
@@ -2773,6 +2800,73 @@
       "createFailed": "No se pudo crear el miembro",
       "emailTaken": "Este email ya está registrado",
       "networkError": "Error de red"
+    },
+    "leadFields": {
+      "title": "Datos del lead",
+      "description": "Campos que el equipo completa en la conversación: calificación, finanzas, procedimiento — lo que encaje en tu proceso. Aparecen en la pestaña “Datos del lead” de la barra lateral del chat y en la ficha del contacto.",
+      "newField": "Nuevo campo",
+      "loading": "Cargando campos...",
+      "loadFailed": "No se pudieron cargar los campos.",
+      "noAccount": "Tu perfil no está vinculado a una cuenta.",
+      "adminOnly": "Solo los administradores pueden configurar los datos del lead.",
+      "emptyTitle": "Aún no hay campos configurados",
+      "emptyDescription": "Crea el primer campo para que los agentes empiecen a completar la información del lead dentro del chat.",
+      "activeFields": "{count, plural, =1 {1 campo activo} other {# campos activos}}",
+      "archivedFields": "{count, plural, =1 {1 archivado} other {# archivados}}",
+      "archivedHint": "Los campos archivados desaparecen del formulario, pero los valores ya completados se conservan.",
+      "dragHint": "Arrastra para reordenar",
+      "dragToReorder": "Arrastra para reordenar",
+      "requiredBadge": "obligatorio",
+      "hiddenInInbox": "Oculto en la Inbox",
+      "edit": "Editar campo",
+      "archive": "Archivar campo",
+      "restore": "Restaurar",
+      "show": "Mostrar",
+      "hide": "Ocultar",
+      "cancel": "Cancelar",
+      "deleteForever": "Eliminar para siempre",
+      "deleteForeverTitle": "¿Eliminar “{name}” para siempre?",
+      "counting": "Contando valores...",
+      "deleteNoValues": "Ningún contacto tiene valor en este campo. La eliminación solo quita la definición.",
+      "deleteValuesCount": "{count, plural, =1 {Esto elimina permanentemente 1 valor completado.} other {Esto elimina permanentemente # valores completados.}} No se puede deshacer.",
+      "created": "“{name}” creado.",
+      "updated": "“{name}” actualizado.",
+      "archived": "“{name}” archivado.",
+      "restored": "“{name}” restaurado.",
+      "deleted": "“{name}” eliminado.",
+      "reordered": "Orden actualizado.",
+      "saveFailed": "No se pudo guardar el campo.",
+      "archiveFailed": "No se pudo archivar el campo.",
+      "restoreFailed": "No se pudo restaurar el campo.",
+      "deleteFailed": "No se pudo eliminar el campo.",
+      "reorderFailed": "No se pudo guardar el orden.",
+      "editor": {
+        "createTitle": "Nuevo campo del lead",
+        "editTitle": "Editar “{name}”",
+        "description": "El campo aparece para los agentes en la pestaña “Datos del lead” de la conversación.",
+        "name": "Nombre del campo",
+        "namePlaceholder": "ej.: Procedimiento de interés",
+        "nameRequired": "Indica el nombre del campo.",
+        "nameDuplicate": "Ya existe un campo llamado “{name}”.",
+        "type": "Tipo",
+        "section": "Sección",
+        "sectionPlaceholder": "ej.: Calificación",
+        "choices": "Opciones",
+        "addChoice": "Añadir opción",
+        "choicePlaceholder": "Opción {n}",
+        "removeChoice": "Quitar opción",
+        "noChoices": "Aún no hay opciones. Añade al menos una para que el agente elija.",
+        "placeholder": "Texto de ejemplo",
+        "placeholderExample": "ej.: Escribe el procedimiento",
+        "helpText": "Ayuda del campo",
+        "helpTextExample": "ej.: Usar el nombre comercial del procedimiento",
+        "required": "Obligatorio",
+        "requiredHint": "El agente ve un aviso cuando el campo está vacío.",
+        "showInInbox": "Mostrar en la Inbox",
+        "showInInboxHint": "Desactívalo para usar el campo solo en la ficha del contacto.",
+        "cancel": "Cancelar",
+        "save": "Guardar"
+      }
     }
   },
   "SignupPage": {
