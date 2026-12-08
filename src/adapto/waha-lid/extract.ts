@@ -109,8 +109,13 @@ export function extractPhoneFromPayload(
   for (const candidate of candidates) {
     const phone = sanitizeJidToPhone(candidate.value);
     if (!phone) continue;
-    // Evita associar a conversa ao próprio número da sessão.
-    if (myDigits && phone === myDigits) continue;
+    // Evita associar a conversa ao próprio número da sessão quando o `chatId`
+    // veio como `@lid` e um campo auxiliar (SenderAlt/RecipientAlt) trouxe o
+    // próprio número por engano. Quando o próprio `chatId` JÁ é o JID
+    // telefônico da sessão (conversa consigo mesmo / "Mensagens salvas", usada
+    // pelo sms-relay de códigos 2FA), permitimos para que chegue na caixa de
+    // entrada normalmente.
+    if (myDigits && phone === myDigits && candidate.source !== 'chatId') continue;
     return { phone, source: candidate.source };
   }
 

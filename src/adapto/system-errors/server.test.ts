@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   buildMessagePreview,
+  isIgnoredSystemErrorEvent,
+  recordSystemError,
   retrySystemErrorRecord,
   sanitizeRawPayload,
 } from './server';
@@ -48,6 +50,58 @@ describe('buildMessagePreview', () => {
       buildMessagePreview({ hasMedia: true, media: { mimetype: 'audio/ogg' } }),
     ).toBe('[Áudio]');
     expect(buildMessagePreview({ reaction: { text: '👍' } })).toBe('Reação: 👍');
+  });
+});
+
+describe('recordSystemError', () => {
+  it('ignora eventos de reação para não poluir a Central de Erros', async () => {
+    const from = vi.fn();
+    const db = { from } as unknown as SupabaseClient;
+
+    expect(isIgnoredSystemErrorEvent('message.reaction')).toBe(true);
+    expect(isIgnoredSystemErrorEvent('reaction')).toBe(true);
+    expect(isIgnoredSystemErrorEvent('message')).toBe(false);
+    expect(isIgnoredSystemErrorEvent(null)).toBe(false);
+
+    const res1 = await recordSystemError(db, {
+      accountId: 'acc-1',
+      category: 'lid_resolution',
+      eventType: 'message.reaction',
+      senderRef: '5516997222644-1612366296@g.us',
+      errorCode: 'missing_sender_id',
+      errorMessage: 'Evento sem telefone válido e sem identificador LID para conversão.',
+    });
+    const res2 = await recordSystemError(db, {
+      accountId: 'acc-1',
+      category: 'webhook_processing',
+      eventType: 'reaction',
+      errorCode: 'message_insert_failed',
+      errorMessage: 'Falha ao gravar reação',
+    });
+
+    expect(res1).toBeNull();
+    expect(res2).toBeNull();
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it('registra normalmente eventos que não são reação', async () => {
+    const single = vi.fn().mockResolvedValue({ data: { id: 'err-42' }, error: null });
+    const select = vi.fn().mockReturnValue({ single });
+    const insert = vi.fn().mockReturnValue({ select });
+    const from = vi.fn().mockReturnValue({ insert });
+    const db = { from } as unknown as SupabaseClient;
+
+    const id = await recordSystemError(db, {
+      accountId: 'acc-1',
+      category: 'lid_resolution',
+      eventType: 'message',
+      senderRef: '123@lid',
+      errorCode: 'lid_not_found',
+      errorMessage: 'LID não encontrado',
+    });
+
+    expect(id).toBe('err-42');
+    expect(from).toHaveBeenCalledWith('adapto_system_errors');
   });
 });
 

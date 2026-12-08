@@ -94,7 +94,7 @@ describe('extractPhoneFromPayload', () => {
     });
   });
 
-  it('nunca devolve o próprio número (myPhone)', () => {
+  it('nunca devolve o próprio número (myPhone) via campo alternativo quando chatId é @lid', () => {
     const res = extractPhoneFromPayload(
       '25229342556178@lid',
       {
@@ -108,6 +108,33 @@ describe('extractPhoneFromPayload', () => {
       { direction: 'inbound', myPhone: '5511000000009' },
     );
     expect(res).toBeNull();
+  });
+
+  it('permite o próprio número quando chatId já é o JID telefônico (conversa consigo mesmo / sms-relay)', () => {
+    const inboundSelf = extractPhoneFromPayload(
+      '5516996066156@s.whatsapp.net',
+      {
+        from: '5516996066156@s.whatsapp.net',
+      },
+      { direction: 'inbound', myPhone: '5516996066156' },
+    );
+    expect(inboundSelf).toEqual({
+      phone: '5516996066156',
+      source: 'chatId',
+    });
+
+    const outboundSelf = extractPhoneFromPayload(
+      '5516996066156@s.whatsapp.net',
+      {
+        from: '89288276484171@lid',
+        to: '5516996066156@s.whatsapp.net',
+      },
+      { direction: 'outbound', myPhone: '5516996066156' },
+    );
+    expect(outboundSelf).toEqual({
+      phone: '5516996066156',
+      source: 'chatId',
+    });
   });
 });
 

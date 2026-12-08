@@ -605,7 +605,7 @@ async function toMetaBody(
   }
 
   if (event.event === 'message.reaction') {
-    if (payload.fromMe || isIgnoredChat(payload.from)) return null
+    if (payload.fromMe || isIgnoredChat(payload.from) || isGroupChatId(payload.from)) return null
     const target = payload.reaction?.messageId
     if (!target) return null
     const resolved = await phoneFor(payload.from!, payload, {
@@ -613,11 +613,10 @@ async function toMetaBody(
       accountId,
       myPhone,
     })
-    if (!resolved.phone) {
-      return resolved.failure
-        ? { kind: 'failure', failure: resolved.failure, senderRef: payload.from ?? null }
-        : null
-    }
+    // Reações não são críticas: se o remetente/LID não puder ser resolvido,
+    // ignoramos silenciosamente (como em `message.ack`) para não poluir a
+    // Central de Erros.
+    if (!resolved.phone) return null
     const phone = resolved.phone
     return wrap({
       contacts: [{ profile: {}, wa_id: phone }],
@@ -838,7 +837,7 @@ export async function POST(request: Request) {
         { status: 500 },
       )
     }
-    if (accountId) {
+    if (accountId && event.event !== 'message.reaction') {
       await recordSystemError(supabaseAdmin(), {
         accountId,
         source: 'waha_webhook',
@@ -883,7 +882,7 @@ export async function POST(request: Request) {
       null
 
     let errorId: string | null = null
-    if (accountId) {
+    if (accountId && event.event !== 'message.reaction') {
       errorId = await recordSystemError(supabaseAdmin(), {
         accountId,
         source: 'waha_webhook',

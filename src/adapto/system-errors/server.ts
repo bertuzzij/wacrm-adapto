@@ -168,6 +168,18 @@ export function buildMessagePreview(payload: {
   return null;
 }
 
+const IGNORED_ERROR_EVENT_TYPES = new Set(['message.reaction', 'reaction']);
+
+/**
+ * Eventos que não devem gerar alertas na Central de Erros.
+ * Reações (inclusive em grupos ou de LIDs ainda sem mapeamento) são
+ * best-effort e não justificam poluir o painel de erros de LID.
+ */
+export function isIgnoredSystemErrorEvent(eventType?: string | null): boolean {
+  if (!eventType) return false;
+  return IGNORED_ERROR_EVENT_TYPES.has(eventType.trim().toLowerCase());
+}
+
 /**
  * Grava um erro na tabela `adapto_system_errors`.
  * Best-effort: nunca lança exceção para não quebrar o fluxo chamador.
@@ -176,6 +188,9 @@ export async function recordSystemError(
   db: SupabaseClient,
   input: RecordSystemErrorInput,
 ): Promise<string | null> {
+  if (isIgnoredSystemErrorEvent(input.eventType)) {
+    return null;
+  }
   try {
     const { data, error } = await db
       .from('adapto_system_errors')
