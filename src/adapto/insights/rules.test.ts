@@ -150,6 +150,26 @@ describe('stepChange', () => {
     expect(c.comparable).toBe(false)
   })
 
+  it('não publica percentual quando a base anterior é minúscula', () => {
+    // 1 lead no período anterior e 281 agora daria "+28.000%", que não é
+    // leitura — só a direção.
+    const c = stepChange(
+      { key: 'arrived', count: 281, previousCount: 1 },
+      { group: 'all', custom: false },
+    )
+    expect(c.percent).toBeNull()
+    expect(c.trend).toBe('up')
+    expect(c.comparable).toBe(true)
+  })
+
+  it('publica percentual quando a base anterior é representativa', () => {
+    const c = stepChange(
+      { key: 'arrived', count: 120, previousCount: 100 },
+      { group: 'all', custom: false },
+    )
+    expect(c.percent).toBe(20)
+  })
+
   it('só o primeiro degrau tem comparação — os demais são do mesmo coorte, não do período', () => {
     const c = stepChange(
       { key: 'replied', count: 143, previousCount: 140 },

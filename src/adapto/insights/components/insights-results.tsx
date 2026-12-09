@@ -230,7 +230,7 @@ export function InsightsResults() {
             aria-live="polite"
           >
             {period}
-            {arrivedChange?.comparable && arrivedChange.percent != null ? (
+            {arrivedChange?.comparable ? (
               <span
                 className={cn(
                   'rounded px-1 py-0.5 text-[10px] font-medium',
@@ -241,12 +241,12 @@ export function InsightsResults() {
                       : 'bg-muted text-muted-foreground',
                 )}
               >
-                {arrivedChange.percent > 0 ? '+' : ''}
-                {format.number(arrivedChange.percent, {
-                  signDisplay: 'exceptZero',
-                  style: 'percent',
-                  maximumFractionDigits: 0,
-                })}
+                {/* `stepChange.percent` já está em pontos percentuais
+                    (20 = +20%). Passar `style: 'percent'` de novo
+                    multiplicava por 100 e mostrava "+826.700%". */}
+                {arrivedChange.percent == null
+                  ? t('trendOnly')
+                  : `${arrivedChange.percent > 0 ? '+' : ''}${format.number(arrivedChange.percent)}%`}
               </span>
             ) : null}
           </span>

@@ -181,6 +181,15 @@ export function stepChange(
   if (!comparable || step.previousCount <= 0) {
     return { percent: null, trend: 'flat', comparable: false }
   }
+  // Base pequena mentindo: com 1 lead no período anterior e 281 agora o
+  // selo diria "+28.000%", que não é informação — é aritmética de
+  // denominador minúsculo. Abaixo de 10 o número é ruído; a tela mostra
+  // só a direção.
+  if (step.previousCount < 10) {
+    const trend =
+      step.count > step.previousCount ? 'up' : step.count < step.previousCount ? 'down' : 'flat'
+    return { percent: null, trend, comparable: trend !== 'flat' }
+  }
   const percent = Math.round(((step.count - step.previousCount) / step.previousCount) * 100)
   return {
     percent,

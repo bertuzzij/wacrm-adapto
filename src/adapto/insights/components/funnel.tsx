@@ -44,8 +44,19 @@ export function Funnel({
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
 
   const max = Math.max(1, ...steps.map((s) => s.count))
-  const widthFor = (count: number) =>
-    Math.max(MIN_W, Math.round((count / max) * VIEW_W))
+
+  // Largura proporcional ao topo, com uma redução mínima por degrau.
+  // Sem ela, um funil em que os quatro primeiros degraus têm a mesma
+  // contagem (caso real do grupo "em acompanhamento": 4/4/4/4) desenha
+  // quatro retângulos idênticos e deixa de parecer um funil. A queda
+  // mínima é visual — o número dentro de cada faixa continua sendo a
+  // verdade.
+  const STEP_TAPER = 0.035
+  const widthFor = (count: number, index: number) => {
+    const proportional = (count / max) * VIEW_W
+    const tapered = proportional * (1 - index * STEP_TAPER)
+    return Math.max(MIN_W, Math.round(tapered))
+  }
 
   // O path do trapézio: topo e base com larguras diferentes, centrados.
   const trapezoid = (top: number, bottom: number, y: number, h: number) => {
@@ -54,7 +65,10 @@ export function Funnel({
     return `M${tx},${y} L${tx + top},${y} L${bx + bottom},${y + h} L${bx},${y + h} Z`
   }
 
-  const height = steps.length * (ROW_H + GAP) - GAP
+  // `-GAP` removia a folga depois da última linha; com zero degraus
+  // (estado de carregamento ou plano sem pipelines) dava altura
+  // negativa e o SVG logava "A negative value is not valid".
+  const height = Math.max(ROW_H, steps.length * (ROW_H + GAP) - GAP)
 
   const ariaLabel = steps
     .map((s) => `${t(`label.${s.key}`)}: ${s.count}`)
@@ -80,11 +94,13 @@ export function Funnel({
         </defs>
 
         {steps.map((step, index) => {
-          const top = widthFor(step.count)
+          const top = widthFor(step.count, index)
           // A base encolhe em direção ao próximo degrau, mas nunca
           // abaixo do mínimo — o trapézio não pode virar triângulo.
           const next = steps[index + 1]
-          const bottom = next ? Math.max(MIN_W, widthFor(next.count)) : Math.max(MIN_W, top * 0.86)
+          const bottom = next
+            ? widthFor(next.count, index + 1)
+            : Math.max(MIN_W, top * 0.86)
           const y = index * (ROW_H + GAP)
           const filled = index % 2 === 0 ? `url(#funnel-${uid}-even)` : `url(#funnel-${uid}-odd)`
           const isSelected = selected === step.key
@@ -193,37 +209,63 @@ export function FunnelLegend({
         const rate = conversion(previous.count, step.count)
         const dropped = Math.max(0, previous.count - step.count)
 
+        // Os rótulos são frases nominais ("Receberam a 1ª mensagem",
+        // "Viraram orçamento") — encaixadas depois de "145" elas
+        // precisam de minúscula inicial, senão a legenda lê
+        // "145 Receberam a 1ª mensagem".
+        const stepLabel = t(`label.${step.key}`)
+        const inlineLabel = stepLabel.charAt(0).toLowerCase() + stepLabel.slice(1)
+
+        // Degrau anterior vazio: "Desses 0, 0 venda (—)" com selo verde
+        // "Todos avançaram" é leitura falsa — não havia ninguém para
+        // avançar. O degrau existe na escala, mas a explicação é que
+        // não há base.
+        const hasBase = previous.count > 0
+
         return (
           <li key={step.key} className="border-t border-border/60 pt-3 text-sm first:border-0">
-            <p className="text-muted-foreground">
-              {t('legendOf', {
-                total: format.number(previous.count),
-                count: format.number(step.count),
-                step: t(`label.${step.key}`),
-                percent: percent(rate),
-              })}
-            </p>
-            <button
-              type="button"
-              onClick={() => onSelectStep(step.key)}
-              className={cn(
-                'mt-1 flex items-center gap-1.5 text-xs transition-colors',
-                dropped > 0
-                  ? 'text-muted-foreground hover:text-foreground'
-                  : 'text-status-good hover:text-status-good/80',
-              )}
-            >
-              <span
-                aria-hidden
-                className={cn(
-                  'size-1.5 shrink-0 rounded-full',
-                  dropped > 0 ? 'bg-status-serious' : 'bg-status-good',
-                )}
-              />
-              {dropped > 0
-                ? t('legendDropped', { count: format.number(dropped) })
-                : t('legendAll')}
-            </button>
+            {hasBase ? (
+              <>
+                <p className="text-muted-foreground">
+                  {/* "Receberam" é plural e não flexiona por número
+                      dentro de uma frase nominal interpolada. Com 1, a
+                      mesma frase usa o rótulo singular, que é uma chave
+                      própria em cada idioma. */}
+                  {t(step.count === 1 ? 'legendOfOne' : 'legendOf', {
+                    total: format.number(previous.count),
+                    count: format.number(step.count),
+                    step: step.count === 1 ? t(`labelOne.${step.key}`) : inlineLabel,
+                    percent: percent(rate),
+                  })}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onSelectStep(step.key)}
+                  className={cn(
+                    'mt-1 flex items-center gap-1.5 text-xs transition-colors',
+                    dropped > 0
+                      ? 'text-muted-foreground hover:text-foreground'
+                      : 'text-status-good hover:text-status-good/80',
+                  )}
+                >
+                  <span
+                    aria-hidden
+                    className={cn(
+                      'size-1.5 shrink-0 rounded-full',
+                      dropped > 0 ? 'bg-status-serious' : 'bg-status-good',
+                    )}
+                  />
+                  {dropped > 0
+                    ? t('legendDropped', { count: format.number(dropped) })
+                    : t('legendAll')}
+                </button>
+              </>
+            ) : (
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-muted-foreground/40" />
+                {t('legendNoBase')}
+              </p>
+            )}
           </li>
         )
       })}

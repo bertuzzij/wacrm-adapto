@@ -205,7 +205,15 @@
         "noteWithOutbound": "Cuenta los {arrived} leads del período. De ellos, {outbound} fueron conversaciones iniciadas por el equipo que el cliente nunca respondió.",
         "noteInstagram": "Cuenta las {arrived} conversaciones de Instagram en el período.",
         "noInstagramContacts": "Ninguna conversación de Instagram tiene contacto vinculado todavía — vincula uno en la pestaña Instagram para que entren al embudo.",
-        "groupBreakdown": "{new} nuevos y {active} en seguimiento."
+        "groupBreakdown": "{new} nuevos y {active} en seguimiento.",
+        "legendOfOne": "De esos {total}, {count} {step} ({percent})",
+        "legendNoBase": "Ningún lead llegó a la etapa anterior",
+        "labelOne": {
+          "firstMessage": "recibió el 1er mensaje",
+          "replied": "respondió",
+          "quote": "se volvió presupuesto",
+          "won": "venta"
+        }
       },
       "leads": {
         "title": "Leads en “{step}”",

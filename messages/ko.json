@@ -205,7 +205,15 @@
         "noteWithOutbound": "해당 기간 리드 {arrived}명을 셉니다. 그중 {outbound}명은 팀이 먼저 시작했고 고객이 응답하지 않은 대화입니다.",
         "noteInstagram": "해당 기간 Instagram 대화 {arrived}건을 셉니다.",
         "noInstagramContacts": "아직 Instagram 대화에 연결된 연락처가 없습니다 — Instagram 탭에서 연결하면 퍼널에 들어옵니다.",
-        "groupBreakdown": "신규 {new}명, 팔로업 중 {active}명."
+        "groupBreakdown": "신규 {new}명, 팔로업 중 {active}명.",
+        "legendOfOne": "{total}명 중 {count}명이 {step} ({percent})",
+        "legendNoBase": "이전 단계에 도달한 리드가 없습니다",
+        "labelOne": {
+          "firstMessage": "첫 메시지 수신",
+          "replied": "응답",
+          "quote": "견적 전환",
+          "won": "판매"
+        }
       },
       "leads": {
         "title": "“{step}” 단계의 리드",

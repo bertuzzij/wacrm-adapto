@@ -205,7 +205,15 @@
         "noteWithOutbound": "Counts the {arrived} leads in the period. Of those, {outbound} were conversations started by the team that the customer never answered.",
         "noteInstagram": "Counts the {arrived} Instagram conversations in the period.",
         "noInstagramContacts": "No Instagram conversation has a linked contact yet — link one on the Instagram tab for them to enter the funnel.",
-        "groupBreakdown": "{new} new and {active} in follow-up."
+        "groupBreakdown": "{new} new and {active} in follow-up.",
+        "legendOfOne": "Of those {total}, {count} {step} ({percent})",
+        "legendNoBase": "No leads reached the previous step",
+        "labelOne": {
+          "firstMessage": "received the 1st message",
+          "replied": "replied",
+          "quote": "became a quote",
+          "won": "sale"
+        }
       },
       "leads": {
         "title": "Leads in “{step}”",
