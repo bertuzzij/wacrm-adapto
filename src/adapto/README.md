@@ -73,6 +73,8 @@ estiver, ou o código deveria estar aqui, ou a lista está desatualizada.
 | `supabase/ci/verify-schema.sql`, `src/lib/auth/redeem-invitation-migration.test.ts` | asserções da 097 + allowlist da tabela derivada | CI pega migração que aplica limpo e não faz nada |
 | `src/app/(dashboard)/dashboard/page.tsx` | `<Tabs>` em volta do conteúdo existente + `<InsightsResults />` na aba Resultados | expõe a aba de indicadores estratégicos sem montar o funil em toda visita ao Painel |
 | `src/components/inbox/message-composer.tsx` | `<FlowRunPicker />` no menu "+" (chave i18n `runFlow`), condicionado a `hasModule("flows")` | dispara um fluxo pronto (pacote de texto + áudio + vídeo) na conversa aberta, em vez de anexar arquivo por arquivo |
+| `src/components/flows/flow-canvas.tsx`, `flow-builder.tsx` | o painel Gatilho + Nó de entrada e a seção "Mostrar avançado" saem de `flow-builder.tsx` para `<FlowTriggerPanel>`/`<FlowEntryPicker>` (`flow-level-panels.tsx`) e `<NodeAdvancedSection>` (`forms/advanced-section.tsx`); o canvas monta os dois (painel flutuante + dentro do side-sheet) e o side-sheet vira não-modal | paridade real entre Canvas e Lista: dá para trocar o gatilho e ver o erro do nó sem alternar de aba, e dá para clicar em outro nó com o painel aberto (antes o backdrop modal engolia o clique) |
+| `src/components/ui/sheet.tsx` | prop aditiva `showOverlay` (default `true`) | um painel lado-a-lado que deve ficar aberto enquanto o usuário trabalha atrás dele não pode ter backdrop modal |
 
 Total: **~25 linhas**. Vale conferir com:
 

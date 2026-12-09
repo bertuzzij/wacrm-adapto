@@ -57,7 +57,14 @@ import {
   type OnNodeDrag,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { Plus, Trash2 } from 'lucide-react';
+import {
+  CircleAlert,
+  ChevronDown,
+  ChevronUp,
+  Plus,
+  SlidersHorizontal,
+  Trash2,
+} from 'lucide-react';
 
 import { useTranslations } from 'next-intl';
 
@@ -97,6 +104,10 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useFlowEditor } from './flow-editor-state';
 import { NodeConfigForm } from './forms/node-config-form';
+import { NodeAdvancedSection } from './forms/advanced-section';
+import { FlowEntryPicker, FlowTriggerPanel } from './flow-level-panels';
+import { IssueLine } from './validation-panel';
+import type { ValidationIssue } from '@/lib/flows/validate';
 
 // React-Flow node `data` payload — the bits our custom renderer needs.
 interface NodeData extends Record<string, unknown> {
@@ -278,6 +289,8 @@ function FlowCanvasInner() {
   const {
     state,
     setState,
+    issues,
+    updateNode,
     updateNodeConfig,
     updateNodePosition,
     updateNodePositions,
@@ -499,6 +512,21 @@ function FlowCanvasInner() {
     [selectedNodeKey, updateNodeConfig]
   );
 
+  // Non-config fields (the node_key rename in the advanced section).
+  const onSelectedUpdate = useCallback(
+    (patch: Partial<BuilderNode>) => {
+      if (selectedNodeKey) updateNode(selectedNodeKey, patch);
+    },
+    [selectedNodeKey, updateNode]
+  );
+
+  // Same per-node issue list the list view renders inside its
+  // expanded card, so a broken node reads the same in both views.
+  const selectedNodeIssues = useMemo(() => {
+    if (!selectedNodeKey) return [];
+    return issues.filter((i) => i.node_key === selectedNodeKey);
+  }, [issues, selectedNodeKey]);
+
   const handleDeleteSelected = useCallback(() => {
     if (!selectedNodeKey) return;
     removeNode(selectedNodeKey);
@@ -572,6 +600,14 @@ function FlowCanvasInner() {
           <Panel position="top-left" className="!top-4 !left-4">
             <CanvasAddNodeButton t={t} />
           </Panel>
+          {/* Trigger + entry, on the canvas. They used to be list-only,
+              which meant changing a flow's trigger required switching
+              views — and the trigger is the field that decides whether
+              the flow ever runs. Collapsed by default so it doesn't
+              cover the graph. */}
+          <Panel position="top-right" className="!top-4 !right-4 !m-0">
+            <CanvasFlowSettings t={t} />
+          </Panel>
         </ReactFlow>
       </div>
 
@@ -579,7 +615,9 @@ function FlowCanvasInner() {
         node={selectedNode}
         isEntry={selectedNode?.node_key === entryNodeId}
         allNodes={builderNodes}
+        nodeIssues={selectedNodeIssues}
         onClose={() => setSelectedNodeKey(null)}
+        onUpdate={onSelectedUpdate}
         onUpdateConfig={onSelectedUpdateConfig}
         onDelete={handleDeleteSelected}
         onSetEntry={handleSetEntry}
@@ -599,7 +637,9 @@ function NodeEditSheet({
   node,
   isEntry,
   allNodes,
+  nodeIssues,
   onClose,
+  onUpdate,
   onUpdateConfig,
   onDelete,
   onSetEntry,
@@ -608,29 +648,47 @@ function NodeEditSheet({
   node: BuilderNode | null;
   isEntry: boolean;
   allNodes: BuilderNode[];
+  /** Validation issues scoped to the open node — same list the list
+   *  view renders inside its expanded card. */
+  nodeIssues: ValidationIssue[];
   onClose: () => void;
+  onUpdate: (patch: Partial<BuilderNode>) => void;
   onUpdateConfig: (patch: Record<string, unknown>) => void;
   onDelete: () => void;
   onSetEntry: () => void;
   t: ReturnType<typeof useTranslations>;
 }) {
-  // Sheet is controlled — opens when a node is selected, closes via
-  // Esc / overlay / close button (all delegated to onClose).
+  // "Show advanced" state lives here (not inside the section) because
+  // `NodeConfigForm` needs the same flag to reveal the reply-id hints
+  // inline — exactly the wiring the list view uses.
+  const [showAdvanced, setShowAdvanced] = useState(false);
+
+  // Non-modal: the panel stays open while the user clicks another
+  // node on the canvas behind it. A modal Sheet traps focus and its
+  // backdrop swallows pointer events — which made the canvas feel
+  // like it "didn't show node settings": clicking a second node did
+  // nothing until the panel was dismissed first.
   const open = node !== null;
   if (!node) {
     return (
-      <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
-        <SheetContent side="right" className="w-full sm:max-w-md" />
+      <Sheet open={open} modal={false} onOpenChange={(v) => !v && onClose()}>
+        <SheetContent
+          side="right"
+          showOverlay={false}
+          showCloseButton={false}
+          className="w-full sm:max-w-md"
+        />
       </Sheet>
     );
   }
   const meta = NODE_META[node.node_type];
   const c = nodeColors(node.node_type);
   return (
-    <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
+    <Sheet open={open} modal={false} onOpenChange={(v) => !v && onClose()}>
       <SheetContent
         side="right"
-        className="border-border bg-popover flex w-full flex-col gap-0 border-l p-0 sm:max-w-md"
+        showOverlay={false}
+        className="border-border bg-popover flex w-full flex-col gap-0 border-l p-0 shadow-2xl sm:max-w-md"
       >
         <SheetHeader className="border-border flex-row items-center gap-3 space-y-0 border-b px-5 py-4">
           <NodeIconChip type={node.node_type} size={36} iconSize={18} />
@@ -656,8 +714,22 @@ function NodeEditSheet({
           <NodeConfigForm
             node={node}
             allNodes={allNodes}
-            showAdvanced={false}
+            showAdvanced={showAdvanced}
             onUpdateConfig={onUpdateConfig}
+          />
+          {nodeIssues.length > 0 && (
+            <div className="flex flex-col gap-1 rounded-md bg-red-500/5 p-2">
+              {nodeIssues.map((issue, ix) => (
+                <IssueLine key={ix} issue={issue} />
+              ))}
+            </div>
+          )}
+          <NodeAdvancedSection
+            node={node}
+            showAdvanced={showAdvanced}
+            onToggle={() => setShowAdvanced((v) => !v)}
+            onUpdate={onUpdate}
+            t={t}
           />
         </div>
 
@@ -690,6 +762,69 @@ function NodeEditSheet({
 // list, same icons via NODE_META) but drops the new node into the
 // center of the visible viewport rather than appending to a list.
 // ============================================================
+
+/**
+ * Collapsible "flow settings" panel: trigger + entry node, on the
+ * canvas itself. Reads and writes the same `BuilderState` fields the
+ * list view's two cards do, so switching views never shows a
+ * different trigger.
+ *
+ * Collapsed by default — the graph is the reason someone is on this
+ * view; the settings are a side errand. The summary button names the
+ * current trigger so it's readable without expanding.
+ */
+function CanvasFlowSettings({ t }: { t: ReturnType<typeof useTranslations> }) {
+  const { state, setState, issues } = useFlowEditor();
+  const [open, setOpen] = useState(false);
+  const triggerIssues = issues.filter((i) => i.scope === "trigger");
+
+  const triggerSummary =
+    state.trigger_type === "keyword"
+      ? t("triggerKeywordTitle")
+      : state.trigger_type === "first_inbound_message"
+        ? t("triggerFirstInboundTitle")
+        : t("triggerManualTitle");
+
+  return (
+    <div className="bg-card border-border w-[300px] overflow-hidden rounded-xl border shadow-[0_6px_20px_-8px_rgba(0,0,0,0.5)]">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-2 px-3 py-2.5 text-left"
+      >
+        <SlidersHorizontal className="text-primary h-3.5 w-3.5 shrink-0" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[11px] font-semibold tracking-wider uppercase">
+            {t("triggerTitle")}
+          </span>
+          <span className="text-muted-foreground block truncate text-[11px]">
+            {triggerSummary}
+          </span>
+        </span>
+        {triggerIssues.length > 0 && (
+          <CircleAlert className="h-3.5 w-3.5 shrink-0 text-red-400" />
+        )}
+        {open ? (
+          <ChevronUp className="text-muted-foreground h-3.5 w-3.5 shrink-0" />
+        ) : (
+          <ChevronDown className="text-muted-foreground h-3.5 w-3.5 shrink-0" />
+        )}
+      </button>
+      {open && (
+        <div className="border-border flex flex-col gap-2 border-t p-3">
+          <FlowTriggerPanel
+            state={state}
+            setState={setState}
+            triggerIssues={triggerIssues}
+            t={t}
+          />
+          <FlowEntryPicker state={state} setState={setState} t={t} />
+        </div>
+      )}
+    </div>
+  );
+}
 
 const ADD_NODE_TYPES: NodeType[] = [
   'start',

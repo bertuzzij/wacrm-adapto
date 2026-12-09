@@ -48,14 +48,24 @@ function SheetContent({
   children,
   side = "right",
   showCloseButton = true,
+  showOverlay = true,
   ...props
 }: SheetPrimitive.Popup.Props & {
   side?: "top" | "right" | "bottom" | "left"
   showCloseButton?: boolean
+  /**
+   * Set `false` for a non-modal, side-by-side panel (paired with
+   * `modal={false}` on the root): the dimming backdrop covers the
+   * whole viewport and swallows pointer events, so a surface that is
+   * meant to stay open while the user works behind it — the flow
+   * canvas's node editor — has to skip it. Defaults to true, so every
+   * other call site is unchanged.
+   */
+  showOverlay?: boolean
 }) {
   return (
     <SheetPortal>
-      <SheetOverlay />
+      {showOverlay && <SheetOverlay />}
       <SheetPrimitive.Popup
         data-slot="sheet-content"
         data-side={side}

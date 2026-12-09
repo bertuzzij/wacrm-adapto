@@ -25,18 +25,9 @@ import {
   Trash2,
   ChevronDown,
   ChevronUp,
-  CornerDownRight,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -53,15 +44,18 @@ import {
   NodeIconChip,
   groupNodeTypesByCategory,
   nodeColors,
-  slugify,
   summarizeNode,
   type BuilderNode,
   type NodeType,
 } from './shared';
 import { NodeConfigForm } from './forms/node-config-form';
-import { NodeKeySelect } from './forms/fields';
+import { NodeAdvancedSection } from './forms/advanced-section';
+import {
+  FlowEntryPicker,
+  FlowTriggerPanel,
+} from './flow-level-panels';
 import { IssueLine } from './validation-panel';
-import { useFlowEditor, type BuilderState } from './flow-editor-state';
+import { useFlowEditor } from './flow-editor-state';
 
 // ============================================================
 // Local state shape — mirrors the DB but the configs are typed
@@ -156,14 +150,14 @@ export function FlowBuilder() {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-7">
-      <TriggerPanel
+      <FlowTriggerPanel
         state={state}
         setState={setState}
         triggerIssues={issues.filter((i) => i.scope === 'trigger')}
         t={t}
       />
 
-      <EntryPicker state={state} setState={setState} t={t} />
+      <FlowEntryPicker state={state} setState={setState} t={t} />
 
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
@@ -206,168 +200,6 @@ export function FlowBuilder() {
   );
 }
 
-// ============================================================
-// Keyword trigger input
-// ============================================================
-
-/**
- * Comma-separated keyword entry. Keeps a local draft string so the
- * comma (and trailing space) the user types survive until they're done
- * — parsing into the keywords array on every keystroke stripped the
- * trailing comma the instant it was typed, making it impossible to
- * start a second keyword (issue #234). We commit on blur / Enter, then
- * re-display the cleaned, rejoined form. Seeded once on mount; the
- * component unmounts/remounts when the trigger type changes, so the
- * seed stays in sync. Mirrors the automations builder's KeywordMatchConfig.
- */
-function KeywordsInput({
-  keywords,
-  onChange,
-  t,
-}: {
-  keywords: string[];
-  onChange: (keywords: string[]) => void;
-  t: ReturnType<typeof useTranslations>;
-}) {
-  const [draft, setDraft] = useState(keywords.join(', '));
-
-  function commit() {
-    const parsed = draft
-      .split(',')
-      .map((k) => k.trim())
-      .filter(Boolean);
-    setDraft(parsed.join(', '));
-    onChange(parsed);
-  }
-
-  return (
-    <Input
-      value={draft}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          commit();
-        }
-      }}
-      placeholder={t('keywordsPlaceholder')}
-      className="bg-muted"
-    />
-  );
-}
-
-// ============================================================
-// Trigger panel
-// ============================================================
-
-function TriggerPanel({
-  state,
-  setState,
-  triggerIssues,
-  t,
-}: {
-  state: BuilderState;
-  setState: React.Dispatch<React.SetStateAction<BuilderState>>;
-  triggerIssues: ValidationIssue[];
-  t: ReturnType<typeof useTranslations>;
-}) {
-  return (
-    <section className="border-border bg-card rounded-lg border p-4">
-      <h2 className="text-foreground mb-3 text-sm font-semibold">{t('triggerTitle')}</h2>
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        <div>
-          <label className="text-muted-foreground mb-1 block text-xs">
-            {t('whenLabel')}
-          </label>
-          <Select
-            value={state.trigger_type}
-            onValueChange={(v) =>
-              setState((s) => ({
-                ...s,
-                trigger_type: v as BuilderState['trigger_type'],
-                trigger_config:
-                  v === 'keyword' ? { keywords: [] } : v === 'manual' ? {} : {},
-              }))
-            }
-          >
-            <SelectTrigger className="bg-muted">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="keyword">
-                {t('triggerKeywordTitle')}
-              </SelectItem>
-              <SelectItem value="first_inbound_message">
-                {t('triggerFirstInboundTitle')}
-              </SelectItem>
-              <SelectItem value="manual">
-                {t('triggerManualTitle')}
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        {state.trigger_type === 'keyword' && (
-          <div>
-            <label className="text-muted-foreground mb-1 block text-xs">
-              {t('keywordsLabel')}
-            </label>
-            <KeywordsInput
-              keywords={
-                Array.isArray(state.trigger_config.keywords)
-                  ? (state.trigger_config.keywords as string[])
-                  : []
-              }
-              onChange={(keywords) =>
-                setState((s) => ({
-                  ...s,
-                  trigger_config: { ...s.trigger_config, keywords },
-                }))
-              }
-              t={t}
-            />
-          </div>
-        )}
-      </div>
-      {triggerIssues.length > 0 && (
-        <div className="mt-3 flex flex-col gap-1">
-          {triggerIssues.map((i, ix) => (
-            <IssueLine key={ix} issue={i} />
-          ))}
-        </div>
-      )}
-    </section>
-  );
-}
-
-// ============================================================
-// Entry-node picker
-// ============================================================
-
-function EntryPicker({
-  state,
-  setState,
-  t,
-}: {
-  state: BuilderState;
-  setState: React.Dispatch<React.SetStateAction<BuilderState>>;
-  t: ReturnType<typeof useTranslations>;
-}) {
-  if (state.nodes.length === 0) return null;
-  return (
-    <section className="border-border bg-card flex items-center gap-3 rounded-lg border p-3">
-      <CornerDownRight className="text-primary h-4 w-4 shrink-0" />
-      <span className="text-muted-foreground text-xs">{t('entryNodeTitle')}</span>
-      <NodeKeySelect
-        value={state.entry_node_id}
-        nodes={state.nodes}
-        onChange={(key) => setState((s) => ({ ...s, entry_node_id: key }))}
-        placeholder={t('entryNodePlaceholder')}
-        className="max-w-xs flex-1"
-      />
-    </section>
-  );
-}
 
 // ============================================================
 // Node card — collapsed summary + expanded config form
@@ -525,9 +357,12 @@ function NodeConfigWithAdvanced({
   onUpdateConfig: (patch: Record<string, unknown>) => void;
   t: ReturnType<typeof useTranslations>;
 }) {
+  // The advanced disclosure moved to `forms/advanced-section.tsx` so
+  // the canvas side-sheet can mount the same one. The list passes
+  // `showAdvanced` into the form itself so its reply-id hint appears
+  // inline with the interactive fields; the canvas form gets the same
+  // flag from the same component now.
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const hasReplyIds =
-    node.node_type === 'send_buttons' || node.node_type === 'send_list';
   return (
     <div className="flex flex-col gap-3">
       <NodeConfigForm
@@ -536,41 +371,13 @@ function NodeConfigWithAdvanced({
         showAdvanced={showAdvanced}
         onUpdateConfig={onUpdateConfig}
       />
-      <div className="border-border border-t pt-3">
-        <button
-          type="button"
-          onClick={() => setShowAdvanced((v) => !v)}
-          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs"
-        >
-          {showAdvanced ? (
-            <ChevronUp className="h-3 w-3" />
-          ) : (
-            <ChevronDown className="h-3 w-3" />
-          )}
-          {showAdvanced ? t('hideAdvanced') : t('showAdvanced')}
-        </button>
-        {showAdvanced && (
-          <div className="mt-3 flex flex-col gap-3">
-            <div>
-              <label className="text-muted-foreground mb-1 block text-xs">
-                {t('nodeKeyLabel')}
-              </label>
-              <Input
-                value={node.node_key}
-                onChange={(e) =>
-                  onUpdate({ node_key: slugify(e.target.value, node.node_key) })
-                }
-                className="bg-muted font-mono text-xs"
-              />
-            </div>
-            {hasReplyIds && (
-              <p className="text-muted-foreground text-[10px]">
-                {t('replyIdsHint')}
-              </p>
-            )}
-          </div>
-        )}
-      </div>
+      <NodeAdvancedSection
+        node={node}
+        showAdvanced={showAdvanced}
+        onToggle={() => setShowAdvanced((v) => !v)}
+        onUpdate={onUpdate}
+        t={t}
+      />
     </div>
   );
 }
