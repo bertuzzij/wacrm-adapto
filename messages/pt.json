@@ -128,7 +128,104 @@
     "emptyState": {
       "title": "Ainda não há dados suficientes"
     },
+    "insights": {
+      "title": "Indicadores estratégicos",
+      "subtitle": "O caminho dos leads que chegaram até a venda.",
+      "loadFailed": "Não foi possível carregar os indicadores.",
+      "retry": "Tentar novamente",
+      "none": "—",
+      "range": {
+        "7": "7 dias",
+        "30": "30 dias",
+        "90": "90 dias"
+      },
+      "rangeLabel": "Período",
+      "channelLabel": "Origem",
+      "channel": {
+        "all": "Todas as origens",
+        "whatsapp": "WhatsApp",
+        "instagram": "Instagram"
+      },
+      "groupLabel": "Grupo de leads",
+      "group": {
+        "all": "Todos",
+        "new": "Novos",
+        "active": "Em acompanhamento"
+      },
+      "custom": "Personalizado",
+      "customActive": "Personalizado",
+      "customTitle": "Escolher período",
+      "customFrom": "De",
+      "customTo": "Até",
+      "customApply": "Aplicar",
+      "customClear": "Limpar",
+      "customInvalid": "A data final precisa ser depois da inicial.",
+      "pipelinesDisabled": "Sem o módulo de negócios, o funil termina em “Responderam”.",
+      "cards": {
+        "vsPrevious": "vs. período anterior",
+        "replyRateTitle": "Taxa de resposta",
+        "replyRateInfo": "Dos leads que receberam a primeira mensagem, quantos responderam.",
+        "replyRateFootnote": "{replied} dos {total} leads responderam.",
+        "conversationsPerQuoteTitle": "Conversas por orçamento",
+        "conversationsPerQuoteInfo": "Quantas conversas responderam para cada orçamento montado.",
+        "conversationsPerQuoteUnit": "conversas",
+        "conversationsPerQuoteFootnote": "A cada {ratio} conversas que responderam, uma virou orçamento ({quotes} de {replied}).",
+        "conversationsPerQuoteEmpty": "Nenhum orçamento montado no período.",
+        "quotesPerSaleTitle": "Orçamentos por venda",
+        "quotesPerSaleInfo": "Quantos orçamentos foram necessários para cada venda fechada.",
+        "quotesPerSaleUnit": "orçamentos",
+        "quotesPerSaleFootnote": "{quotes} orçamentos viraram {won} venda.",
+        "quotesPerSaleEmpty": "Nenhuma venda fechada no período.",
+        "wonTitle": "Vendas fechadas",
+        "wonInfo": "Negócios marcados como ganhos entre os leads do período.",
+        "wonUnit": "vendas",
+        "wonFootnote": "{rate} dos leads que chegaram viraram venda.",
+        "wonEmpty": "Nenhuma venda fechada no período."
+      },
+      "funnel": {
+        "title": "Do lead à venda",
+        "description": "Cada etapa conta só quem passou pela anterior.",
+        "viewLeads": "Ver leads",
+        "label": {
+          "arrived": "Chegaram",
+          "firstMessage": "Receberam a 1ª mensagem",
+          "replied": "Responderam",
+          "quote": "Viraram orçamento",
+          "won": "Venda"
+        },
+        "selectStep": "Ver leads de {step} ({count})",
+        "legendArrived": "leads chegaram no período",
+        "legendOf": "Desses {total}, {count} {step} ({percent})",
+        "legendDropped": "{count} ainda não",
+        "legendAll": "Todos avançaram",
+        "none": "—",
+        "note": "Conta os {arrived} leads que chegaram no período, até onde cada um foi.",
+        "noteWithOutbound": "Conta os {arrived} leads do período. Desses, {outbound} foram conversas que a equipe iniciou e o cliente não respondeu.",
+        "noteInstagram": "Conta as {arrived} conversas do Instagram no período.",
+        "noInstagramContacts": "Nenhuma conversa do Instagram tem contato vinculado ainda — vincule na aba Instagram para elas entrarem no funil.",
+        "groupBreakdown": "{new} novos e {active} em acompanhamento."
+      },
+      "leads": {
+        "title": "Leads em “{step}”",
+        "description": "Quem chegou ao degrau “{step}” no período e grupo selecionados.",
+        "loading": "Carregando leads…",
+        "empty": "Nenhum lead neste degrau.",
+        "emptyHint": "Mude o período, a origem ou o grupo para ver outros leads.",
+        "loadFailed": "Não foi possível carregar os leads.",
+        "unnamed": "Sem nome",
+        "noPhone": "Sem telefone",
+        "arrivedAt": "Chegou em {date}",
+        "initiatedByUs": "Iniciada por nós",
+        "capped": "Mostrando os {count} mais recentes.",
+        "hint": "Abra a conversa para responder ou mover no funil."
+      }
+    },
     "overview": {
+      "tabsLabel": "Visões do painel",
+      "tabs": {
+        "operacao": "Operação",
+        "resultados": "Resultados"
+      },
       "loadFailed": "Não foi possível carregar o painel.",
       "retry": "Tentar novamente",
       "header": {

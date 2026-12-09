@@ -65,6 +65,7 @@ estiver, ou o código deveria estar aqui, ou a lista está desatualizada.
 | `src/components/contacts/contact-detail-view.tsx` | a aba "Campos personalizados" delega ao `<LeadFieldsPanel>`; o formulário de texto livre foi removido | um único controle por tipo nos dois lugares, em vez de texto livre aqui e lista/data na Inbox |
 | `src/components/settings/custom-fields-settings.tsx` | o cartão renderiza `<LeadFieldsSettings>` | um só editor de catálogo (Contatos, Campos e tags e Dados do lead) |
 | `src/components/settings/settings-sections.ts`, `src/app/(dashboard)/settings/page.tsx` | seção `lead-fields` + import + entrada no mapa `panel` | registra Configurações → Dados do lead (grupo `workspace`, admin/owner) |
+| `src/app/(dashboard)/dashboard/page.tsx` | `<Tabs>` em volta do conteúdo existente + `<InsightsResults />` na aba Resultados | expõe a aba de indicadores estratégicos sem montar o funil em toda visita ao Painel |
 
 Total: **~25 linhas**. Vale conferir com:
 

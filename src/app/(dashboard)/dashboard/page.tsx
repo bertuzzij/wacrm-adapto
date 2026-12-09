@@ -31,6 +31,9 @@ import { ReplyQueueCard } from '@/components/dashboard/reply-queue-card'
 import { SetupChecklist } from '@/components/dashboard/setup-checklist'
 import { TeamCard } from '@/components/dashboard/team-card'
 import { useEntitlements } from '@/adapto/entitlements/context'
+import { InsightsResults } from '@/adapto/insights/components/insights-results'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import { BarChart3, LayoutDashboard } from 'lucide-react'
 
 const POLL_MS = 60_000
 const REALTIME_DEBOUNCE_MS = 2_000
@@ -47,6 +50,7 @@ function DashboardPageInner() {
   const t = useTranslations('Dashboard.overview')
   const router = useRouter()
   const searchParams = useSearchParams()
+  const tab = searchParams.get('tab') === 'resultados' ? 'resultados' : 'operacao'
   const range = parseOverviewRange(searchParams.get('range'))
   const { defaultCurrency, profile } = useAuth()
   const { hasModule } = useEntitlements()
@@ -146,48 +150,86 @@ function DashboardPageInner() {
   }
 
   return (
-    <div className="space-y-4">
-      <OverviewHeader
-        data={data}
-        now={now}
-        name={profile?.full_name ?? null}
-        range={range}
-        onRangeChange={handleRangeChange}
-      />
+    <Tabs
+      value={tab}
+      onValueChange={(value) => {
+        const params = new URLSearchParams(searchParams.toString())
+        if (value === 'resultados') params.set('tab', 'resultados')
+        else params.delete('tab')
+        router.replace(`/dashboard?${params.toString()}`, { scroll: false })
+      }}
+      className="space-y-4"
+    >
+      {/* Duas abas: o Painel operacional que já existia e os
+          indicadores estratégicos. A aba nova só monta quando aberta —
+          o RPC do funil não roda em toda visita ao Painel. */}
+      <TabsList variant="line" aria-label={t('tabsLabel')}>
+        <TabsTrigger value="operacao" className="gap-1.5 px-3">
+          <LayoutDashboard className="size-3.5" aria-hidden />
+          {t('tabs.operacao')}
+          {data && data.attention.waiting > 0 ? (
+            <span className="rounded-full bg-status-serious/15 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-status-serious">
+              {data.attention.waiting}
+            </span>
+          ) : null}
+        </TabsTrigger>
+        <TabsTrigger value="resultados" className="gap-1.5 px-3">
+          <BarChart3 className="size-3.5" aria-hidden />
+          {t('tabs.resultados')}
+        </TabsTrigger>
+      </TabsList>
 
-      {data && needsSetup(data.setup) ? (
-        <SetupChecklist setup={data.setup} />
-      ) : (
-        <>
-          <AttentionRow data={data} now={now} onlineCount={onlineCount} />
-          <KpiRow data={data} currency={defaultCurrency} />
+      <TabsContent value="operacao" className="space-y-4">
+        <OverviewHeader
+          data={data}
+          now={now}
+          name={profile?.full_name ?? null}
+          range={range}
+          onRangeChange={handleRangeChange}
+        />
 
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-            <MessageVolumeCard data={data} />
-            <ReplyQueueCard data={data} now={now} />
-          </div>
+        {data && needsSetup(data.setup) ? (
+          <SetupChecklist setup={data.setup} />
+        ) : (
+          <>
+            <AttentionRow data={data} now={now} onlineCount={onlineCount} />
+            <KpiRow data={data} currency={defaultCurrency} />
 
-          <div
-            className={
-              showPipelines && showBroadcasts
-                ? 'grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3'
-                : showPipelines || showBroadcasts
-                  ? 'grid grid-cols-1 gap-4 lg:grid-cols-2'
-                  : 'grid grid-cols-1 gap-4'
-            }
-          >
-            {showPipelines ? <PipelineCard data={data} currency={defaultCurrency} /> : null}
-            <TeamCard data={data} now={now} />
-            {showBroadcasts ? (
-              <div className={showPipelines ? 'lg:col-span-2 2xl:col-span-1' : undefined}>
-                <CampaignsCard data={data} />
-              </div>
-            ) : null}
-          </div>
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+              <MessageVolumeCard data={data} />
+              <ReplyQueueCard data={data} now={now} />
+            </div>
 
-          <ActivityFeed items={activity} loading={activityLoading} />
-        </>
-      )}
-    </div>
+            <div
+              className={
+                showPipelines && showBroadcasts
+                  ? 'grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3'
+                  : showPipelines || showBroadcasts
+                    ? 'grid grid-cols-1 gap-4 lg:grid-cols-2'
+                    : 'grid grid-cols-1 gap-4'
+              }
+            >
+              {showPipelines ? <PipelineCard data={data} currency={defaultCurrency} /> : null}
+              <TeamCard data={data} now={now} />
+              {showBroadcasts ? (
+                <div className={showPipelines ? 'lg:col-span-2 2xl:col-span-1' : undefined}>
+                  <CampaignsCard data={data} />
+                </div>
+              ) : null}
+            </div>
+
+            <ActivityFeed items={activity} loading={activityLoading} />
+          </>
+        )}
+      </TabsContent>
+
+      {/* Montado sob demanda: sem `forceMount`, o painel de
+          Resultados só existe enquanto a aba está aberta. */}
+      {tab === 'resultados' ? (
+        <TabsContent value="resultados">
+          <InsightsResults />
+        </TabsContent>
+      ) : null}
+    </Tabs>
   )
 }

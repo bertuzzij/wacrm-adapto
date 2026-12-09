@@ -128,7 +128,104 @@
     "emptyState": {
       "title": "Aún no hay datos suficientes"
     },
+    "insights": {
+      "title": "Indicadores estratégicos",
+      "subtitle": "El camino de los leads que llegaron hasta la venta.",
+      "loadFailed": "No fue posible cargar los indicadores.",
+      "retry": "Intentar de nuevo",
+      "none": "—",
+      "range": {
+        "7": "7 días",
+        "30": "30 días",
+        "90": "90 días"
+      },
+      "rangeLabel": "Período",
+      "channelLabel": "Origen",
+      "channel": {
+        "all": "Todos los orígenes",
+        "whatsapp": "WhatsApp",
+        "instagram": "Instagram"
+      },
+      "groupLabel": "Grupo de leads",
+      "group": {
+        "all": "Todos",
+        "new": "Nuevos",
+        "active": "En seguimiento"
+      },
+      "custom": "Personalizado",
+      "customActive": "Personalizado",
+      "customTitle": "Elegir período",
+      "customFrom": "Desde",
+      "customTo": "Hasta",
+      "customApply": "Aplicar",
+      "customClear": "Limpiar",
+      "customInvalid": "La fecha final debe ser posterior a la inicial.",
+      "pipelinesDisabled": "Sin el módulo de negocios, el embudo termina en “Respondieron”.",
+      "cards": {
+        "vsPrevious": "vs. período anterior",
+        "replyRateTitle": "Tasa de respuesta",
+        "replyRateInfo": "De los leads que recibieron el primer mensaje, cuántos respondieron.",
+        "replyRateFootnote": "{replied} de {total} leads respondieron.",
+        "conversationsPerQuoteTitle": "Conversaciones por presupuesto",
+        "conversationsPerQuoteInfo": "Cuántas conversaciones respondieron por cada presupuesto preparado.",
+        "conversationsPerQuoteUnit": "conversaciones",
+        "conversationsPerQuoteFootnote": "Cada {ratio} conversaciones que respondieron produjeron un presupuesto ({quotes} de {replied}).",
+        "conversationsPerQuoteEmpty": "Ningún presupuesto preparado en el período.",
+        "quotesPerSaleTitle": "Presupuestos por venta",
+        "quotesPerSaleInfo": "Cuántos presupuestos hicieron falta por cada venta cerrada.",
+        "quotesPerSaleUnit": "presupuestos",
+        "quotesPerSaleFootnote": "{quotes} presupuestos se convirtieron en {won} venta(s).",
+        "quotesPerSaleEmpty": "Ninguna venta cerrada en el período.",
+        "wonTitle": "Ventas cerradas",
+        "wonInfo": "Negocios marcados como ganados entre los leads del período.",
+        "wonUnit": "ventas",
+        "wonFootnote": "{rate} de los leads que llegaron se convirtieron en venta.",
+        "wonEmpty": "Ninguna venta cerrada en el período."
+      },
+      "funnel": {
+        "title": "Del lead a la venta",
+        "description": "Cada etapa solo cuenta a quien pasó por la anterior.",
+        "viewLeads": "Ver leads",
+        "label": {
+          "arrived": "Llegaron",
+          "firstMessage": "Recibieron el 1er mensaje",
+          "replied": "Respondieron",
+          "quote": "Se volvieron presupuesto",
+          "won": "Venta"
+        },
+        "selectStep": "Ver leads en {step} ({count})",
+        "legendArrived": "leads llegaron en el período",
+        "legendOf": "De esos {total}, {count} {step} ({percent})",
+        "legendDropped": "{count} aún no",
+        "legendAll": "Todos avanzaron",
+        "none": "—",
+        "note": "Cuenta los {arrived} leads que llegaron en el período y hasta dónde llegó cada uno.",
+        "noteWithOutbound": "Cuenta los {arrived} leads del período. De ellos, {outbound} fueron conversaciones iniciadas por el equipo que el cliente nunca respondió.",
+        "noteInstagram": "Cuenta las {arrived} conversaciones de Instagram en el período.",
+        "noInstagramContacts": "Ninguna conversación de Instagram tiene contacto vinculado todavía — vincula uno en la pestaña Instagram para que entren al embudo.",
+        "groupBreakdown": "{new} nuevos y {active} en seguimiento."
+      },
+      "leads": {
+        "title": "Leads en “{step}”",
+        "description": "Quién llegó a la etapa “{step}” en el período y grupo seleccionados.",
+        "loading": "Cargando leads…",
+        "empty": "Ningún lead en esta etapa.",
+        "emptyHint": "Cambia el período, el origen o el grupo para ver otros leads.",
+        "loadFailed": "No fue posible cargar los leads.",
+        "unnamed": "Sin nombre",
+        "noPhone": "Sin teléfono",
+        "arrivedAt": "Llegó el {date}",
+        "initiatedByUs": "Iniciada por nosotros",
+        "capped": "Mostrando los {count} más recientes.",
+        "hint": "Abre la conversación para responder o moverla en el embudo."
+      }
+    },
     "overview": {
+      "tabsLabel": "Vistas del panel",
+      "tabs": {
+        "operacao": "Operación",
+        "resultados": "Resultados"
+      },
       "loadFailed": "No se pudo cargar el panel.",
       "retry": "Reintentar",
       "header": {

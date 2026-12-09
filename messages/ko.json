@@ -128,7 +128,104 @@
     "emptyState": {
       "title": "아직 데이터가 충분하지 않습니다"
     },
+    "insights": {
+      "title": "전략 지표",
+      "subtitle": "유입된 리드가 판매까지 어떻게 이동했는지.",
+      "loadFailed": "지표를 불러오지 못했습니다.",
+      "retry": "다시 시도",
+      "none": "—",
+      "range": {
+        "7": "7일",
+        "30": "30일",
+        "90": "90일"
+      },
+      "rangeLabel": "기간",
+      "channelLabel": "유입 경로",
+      "channel": {
+        "all": "모든 경로",
+        "whatsapp": "WhatsApp",
+        "instagram": "Instagram"
+      },
+      "groupLabel": "리드 그룹",
+      "group": {
+        "all": "전체",
+        "new": "신규",
+        "active": "팔로업 중"
+      },
+      "custom": "사용자 지정",
+      "customActive": "사용자 지정",
+      "customTitle": "기간 선택",
+      "customFrom": "시작",
+      "customTo": "종료",
+      "customApply": "적용",
+      "customClear": "지우기",
+      "customInvalid": "종료일은 시작일 이후여야 합니다.",
+      "pipelinesDisabled": "딜 모듈이 없으면 퍼널은 “응답함”에서 끝납니다.",
+      "cards": {
+        "vsPrevious": "이전 기간 대비",
+        "replyRateTitle": "응답률",
+        "replyRateInfo": "첫 메시지를 받은 리드 중 응답한 비율.",
+        "replyRateFootnote": "{total}명 중 {replied}명이 응답했습니다.",
+        "conversationsPerQuoteTitle": "견적당 대화 수",
+        "conversationsPerQuoteInfo": "견적 하나당 응답한 대화 수.",
+        "conversationsPerQuoteUnit": "대화",
+        "conversationsPerQuoteFootnote": "응답한 대화 {ratio}건마다 견적 하나가 나왔습니다 ({replied}건 중 {quotes}건).",
+        "conversationsPerQuoteEmpty": "해당 기간에 작성된 견적이 없습니다.",
+        "quotesPerSaleTitle": "판매당 견적 수",
+        "quotesPerSaleInfo": "판매 한 건에 필요했던 견적 수.",
+        "quotesPerSaleUnit": "견적",
+        "quotesPerSaleFootnote": "견적 {quotes}건이 판매 {won}건으로 이어졌습니다.",
+        "quotesPerSaleEmpty": "해당 기간에 성사된 판매가 없습니다.",
+        "wonTitle": "성사된 판매",
+        "wonInfo": "해당 기간 리드 중 성사된 딜.",
+        "wonUnit": "판매",
+        "wonFootnote": "유입된 리드의 {rate}가 판매로 이어졌습니다.",
+        "wonEmpty": "해당 기간에 성사된 판매가 없습니다."
+      },
+      "funnel": {
+        "title": "리드에서 판매까지",
+        "description": "각 단계는 이전 단계를 통과한 리드만 셉니다.",
+        "viewLeads": "리드 보기",
+        "label": {
+          "arrived": "유입",
+          "firstMessage": "첫 메시지 수신",
+          "replied": "응답함",
+          "quote": "견적 전환",
+          "won": "판매"
+        },
+        "selectStep": "{step} 리드 보기 ({count})",
+        "legendArrived": "명이 기간 중 유입되었습니다",
+        "legendOf": "{total}명 중 {count}명이 {step} ({percent})",
+        "legendDropped": "{count}명은 아직",
+        "legendAll": "모두 통과",
+        "none": "—",
+        "note": "기간 중 유입된 리드 {arrived}명이 어디까지 갔는지 셉니다.",
+        "noteWithOutbound": "해당 기간 리드 {arrived}명을 셉니다. 그중 {outbound}명은 팀이 먼저 시작했고 고객이 응답하지 않은 대화입니다.",
+        "noteInstagram": "해당 기간 Instagram 대화 {arrived}건을 셉니다.",
+        "noInstagramContacts": "아직 Instagram 대화에 연결된 연락처가 없습니다 — Instagram 탭에서 연결하면 퍼널에 들어옵니다.",
+        "groupBreakdown": "신규 {new}명, 팔로업 중 {active}명."
+      },
+      "leads": {
+        "title": "“{step}” 단계의 리드",
+        "description": "선택한 기간과 그룹에서 “{step}” 단계에 도달한 리드입니다.",
+        "loading": "리드를 불러오는 중…",
+        "empty": "이 단계에 리드가 없습니다.",
+        "emptyHint": "기간, 경로 또는 그룹을 바꿔 다른 리드를 확인하세요.",
+        "loadFailed": "리드를 불러오지 못했습니다.",
+        "unnamed": "이름 없음",
+        "noPhone": "전화번호 없음",
+        "arrivedAt": "{date} 유입",
+        "initiatedByUs": "당사 시작",
+        "capped": "최근 {count}건만 표시합니다.",
+        "hint": "대화를 열어 응답하거나 퍼널에서 이동하세요."
+      }
+    },
     "overview": {
+      "tabsLabel": "대시보드 보기",
+      "tabs": {
+        "operacao": "운영",
+        "resultados": "결과"
+      },
       "loadFailed": "대시보드를 불러오지 못했습니다.",
       "retry": "다시 시도",
       "header": {
