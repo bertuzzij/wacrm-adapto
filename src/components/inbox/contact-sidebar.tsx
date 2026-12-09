@@ -67,6 +67,7 @@ export function ContactSidebar({
               "*, stage:pipeline_stages(*), products:deal_products(id, product_id, product_name, quantity, unit_price)",
             )
             .eq("contact_id", contact.id)
+            .is("archived_at", null)
             .order("created_at", { ascending: false })
         : Promise.resolve({ data: [] as Deal[] }),
       supabase

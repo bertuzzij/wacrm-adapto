@@ -440,6 +440,10 @@ export interface Pipeline {
   auto_advance_on_reply_stage_id?: string | null;
   /** Defaults to true: WhatsApp group chats do not auto-create deals. */
   auto_intake_ignore_groups?: boolean;
+  /** Horas que um card pode ficar em `auto_archive_stage_id` antes de sair do quadro. NULL = desligado. (Migration 097) */
+  auto_archive_after_hours?: number | null;
+  /** Etapa cujos cards são arquivados automaticamente após `auto_archive_after_hours`. (Migration 097) */
+  auto_archive_stage_id?: string | null;
   created_at: string;
 }
 
@@ -505,6 +509,15 @@ export interface Deal {
   status?: DealStatus;
   created_at: string;
   updated_at?: string;
+  /**
+   * Quando preenchido, o card saiu do Kanban sem ser won/lost —
+   * arquivado pela limpeza diária (`pipelines.auto_archive_*`) ou
+   * manualmente. A linha continua existindo e aparece no relatório.
+   * (Migration 097.)
+   */
+  archived_at?: string | null;
+  /** Etapa em que o card estava ao ser arquivado; é para onde ele volta ao reabrir. */
+  archived_from_stage_id?: string | null;
   contact?: Contact;
   stage?: PipelineStage;
   assignee?: Profile;

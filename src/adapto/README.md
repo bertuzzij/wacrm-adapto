@@ -65,6 +65,12 @@ estiver, ou o código deveria estar aqui, ou a lista está desatualizada.
 | `src/components/contacts/contact-detail-view.tsx` | a aba "Campos personalizados" delega ao `<LeadFieldsPanel>`; o formulário de texto livre foi removido | um único controle por tipo nos dois lugares, em vez de texto livre aqui e lista/data na Inbox |
 | `src/components/settings/custom-fields-settings.tsx` | o cartão renderiza `<LeadFieldsSettings>` | um só editor de catálogo (Contatos, Campos e tags e Dados do lead) |
 | `src/components/settings/settings-sections.ts`, `src/app/(dashboard)/settings/page.tsx` | seção `lead-fields` + import + entrada no mapa `panel` | registra Configurações → Dados do lead (grupo `workspace`, admin/owner) |
+| `src/app/(dashboard)/pipelines/page.tsx`, `src/components/inbox/contact-sidebar.tsx`, `src/components/contacts/contact-detail-view.tsx`, `src/lib/dashboard/queries.ts` | filtro `.is('archived_at', null)` em toda leitura de quadro | card arquivado pela limpeza diária some do Kanban e das listas — é isso que faz a coluna "Atendidos" amanhecer limpa |
+| `src/components/pipelines/pipeline-settings.tsx` | `<CleanupSettings>` + `cleanupDraft` no `update` do pipeline | liga a limpeza diária por pipeline (etapa + horas) |
+| `src/components/layout/sidebar.tsx`, `header.tsx`, `src/middleware.ts`, `src/adapto/entitlements/modules.ts` | rota `/reports` (nav + título + protectedPaths + prefixo de módulo `pipelines`) | expõe e protege a aba de Relatórios, herdando o gate do funil |
+| `src/instrumentation.ts` | `startPipelineArchiveScheduler()` | inicia a varredura de arquivamento junto da Agenda |
+| `src/types/index.ts` | `deals.archived_at` / `archived_from_stage_id` e `pipelines.auto_archive_*` | espelha as colunas da 097 |
+| `supabase/ci/verify-schema.sql`, `src/lib/auth/redeem-invitation-migration.test.ts` | asserções da 097 + allowlist da tabela derivada | CI pega migração que aplica limpo e não faz nada |
 | `src/app/(dashboard)/dashboard/page.tsx` | `<Tabs>` em volta do conteúdo existente + `<InsightsResults />` na aba Resultados | expõe a aba de indicadores estratégicos sem montar o funil em toda visita ao Painel |
 
 Total: **~25 linhas**. Vale conferir com:
@@ -107,6 +113,7 @@ e a chave `Inbox.sessionTimer.noWindow`.
 | `channels/` & `instagram/` | fundação multi-channel via Composio OAuth (`adapto_channel_connections`, `adapto_contact_identities`) e seção dedicada `/instagram` para DMs e comentários com atendimento humano, 100% isolada das tabelas e fluxos do WhatsApp |
 | `whatsapp-gateways/` | seleção e operação de gateways de WhatsApp por conta (`WAHA` e `AstraCalls` lado a lado), cliente AstraCalls, verificação Standard Webhooks HMAC-SHA256, deduplicação durável, normalização de eventos e painel de seleção em Configurações → WhatsApp |
 | `lead-fields/` | "Dados do lead": campos personalizados tipados (texto, número, moeda, data, lista, múltipla escolha, sim/não, telefone, e-mail, link) com seção, ordem e arquivamento; aba na barra lateral da Inbox, ficha do contato e editor em Configurações → Dados do lead |
+| `pipeline-reports/` | Relatórios do pipeline (`/reports`): histórico de etapas por negócio (`adapto_deal_stage_events`, migration 097), volume e tempo por etapa, ranking por atendente, desfecho e lista exportável em CSV; a limpeza diária arquiva cards parados na etapa escolhida e eles continuam no relatório |
 
 ## Servidor e cliente
 

@@ -174,6 +174,33 @@ BEGIN
     RAISE EXCEPTION 'anon can execute dashboard_insights — migration 098 grants are wrong';
   END IF;
 
+  -- 097. The stage-event log is the only history the reports have; if
+  -- the table or its trigger silently failed to build, every report
+  -- would show zeros while looking perfectly healthy. And the archive
+  -- sweep is intentionally service-role only — an `authenticated`
+  -- grant there would let any agent wipe the board of the whole account.
+  IF to_regclass('public.adapto_deal_stage_events') IS NULL THEN
+    RAISE EXCEPTION 'public.adapto_deal_stage_events is missing — migration 097 did not apply';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'adapto_deal_stage_changes') THEN
+    RAISE EXCEPTION 'adapto_deal_stage_changes trigger is missing — migration 097 did not apply';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'deals' AND column_name = 'archived_at'
+  ) THEN
+    RAISE EXCEPTION 'deals.archived_at is missing — migration 097 did not apply';
+  END IF;
+  IF to_regprocedure('public.adapto_pipeline_report(uuid,timestamp with time zone,timestamp with time zone,text)') IS NULL THEN
+    RAISE EXCEPTION 'public.adapto_pipeline_report(...) is missing — migration 097 did not apply';
+  END IF;
+  IF has_function_privilege('authenticated', 'public.adapto_archive_stale_deals(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated can execute adapto_archive_stale_deals — it must be service-role only (097)';
+  END IF;
+  IF NOT has_function_privilege('authenticated', 'public.adapto_pipeline_report(uuid,timestamp with time zone,timestamp with time zone,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated cannot execute adapto_pipeline_report — 097 grants are wrong';
+  END IF;
+
   RAISE NOTICE 'schema verification passed';
 END
 $$;

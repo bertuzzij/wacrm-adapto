@@ -51,7 +51,8 @@
     "openErrors": "미해결 오류 {count}건",
     "pendingTasks": "대기 중인 작업 {count}건",
     "pendingInstagram": "Instagram 대기 {count}건",
-    "calls": "통화"
+    "calls": "통화",
+    "reports": "보고서"
   },
   "Header": {
     "dashboard": "대시보드",
@@ -79,7 +80,8 @@
       "inboxHint": "답장을 기다리는 고객 메시지",
       "assignment": "나에게 배정됨",
       "assignmentHint": "다른 사람이 넘겨준 대화"
-    }
+    },
+    "reports": "보고서"
   },
   "ModeToggle": {
     "switchMode": "{mode} 모드로 전환"
@@ -218,7 +220,8 @@
         "initiatedByUs": "당사 시작",
         "capped": "최근 {count}건만 표시합니다.",
         "hint": "대화를 열어 응답하거나 퍼널에서 이동하세요."
-      }
+      },
+      "trendOnly": "변동"
     },
     "overview": {
       "tabsLabel": "대시보드 보기",
@@ -3873,6 +3876,123 @@
       "all": "전체",
       "inbound": "수신",
       "outbound": "발신"
+    }
+  },
+  "PipelineReports": {
+    "title": "파이프라인 보고서",
+    "description": "리드의 단계별 물량, 체류 시간, 결과입니다. 처리된 카드는 보드에서 사라지고 여기에 남습니다.",
+    "refresh": "새로고침",
+    "export": "CSV 내보내기",
+    "retry": "다시 시도",
+    "loadFailed": "보고서를 불러오지 못했습니다.",
+    "allPipelines": "모든 파이프라인",
+    "periodLabel": "{from} ~ {to}",
+    "searchPlaceholder": "리드, 연락처, 전화번호 검색",
+    "leadsCount": "{count, plural, =1 {# 리드} other {# 리드}}",
+    "range": {
+      "1": "오늘",
+      "7": "7일",
+      "30": "30일",
+      "90": "90일"
+    },
+    "sections": {
+      "stages": "단계별 물량과 시간",
+      "agents": "상담원 순위",
+      "leads": "리드"
+    },
+    "leadFilters": {
+      "board": "보드",
+      "attended": "처리됨",
+      "all": "전체"
+    },
+    "cleanupOff": {
+      "title": "일일 정리가 꺼져 있습니다",
+      "description": "\"처리됨\" 단계의 카드가 자동으로 빠지지 않습니다. 파이프라인 → 파이프라인 설정에서 규칙을 켜세요."
+    },
+    "toast": {
+      "reopened": "리드를 보드로 되돌렸습니다.",
+      "reopenFailed": "리드를 되돌리지 못했습니다.",
+      "archived": "리드를 보관했습니다.",
+      "archiveFailed": "리드를 보관하지 못했습니다."
+    },
+    "metrics": {
+      "inProgress": "보드",
+      "inProgressHint": "현재 활성",
+      "entered": "진입",
+      "enteredHint": "기간 내",
+      "attended": "처리됨",
+      "attendedHint": "보드에서 나감",
+      "avgToAttend": "처리까지",
+      "avgToAttendHint": "유입에서 처리까지",
+      "exited": "이탈",
+      "exitedHint": "단계 이동",
+      "wonValue": "성사",
+      "wonValueHint": "{count, plural, =1 {# 건} other {# 건}}",
+      "lost": "실패",
+      "lostHint": "기간 내"
+    },
+    "stages": {
+      "empty": "파이프라인에 단계가 없습니다.",
+      "stage": "단계",
+      "now": "현재",
+      "entered": "진입",
+      "exited": "이탈",
+      "avgTime": "평균 시간",
+      "medianTime": "중앙값",
+      "openWaiting": "대기 중",
+      "archiveStageBadge": "일일 정리",
+      "oldestHint": "가장 오래된 카드는 {duration}째 여기 있습니다"
+    },
+    "agents": {
+      "empty": "기간 내 담당자가 있는 리드가 없습니다.",
+      "agent": "상담원",
+      "deals": "리드",
+      "attended": "처리",
+      "won": "성사",
+      "avgTime": "평균 시간"
+    },
+    "outcomes": {
+      "title": "리드 결과",
+      "description": "기간 내 리드가 어디로 갔는지.",
+      "barLabel": "{won} 성사, {archived} 처리, {lost} 실패, {open} 보드",
+      "empty": "기간 내 데이터가 없습니다.",
+      "won": "성사",
+      "archived": "처리됨",
+      "archivedHint": "보드에서 나감",
+      "lost": "실패",
+      "open": "보드",
+      "openHint": "진행 중"
+    },
+    "leads": {
+      "empty": "이 필터에 해당하는 리드가 없습니다.",
+      "lead": "리드",
+      "noContact": "연락처 없음",
+      "stage": "단계",
+      "inStage": "단계 체류",
+      "inPipeline": "파이프라인 체류",
+      "enteredStage": "단계 진입",
+      "situationColumn": "상태",
+      "situation": {
+        "open": "보드",
+        "archived": "처리됨",
+        "won": "성사",
+        "lost": "실패"
+      },
+      "actions": "작업",
+      "inStageLive": "시간이 흐르는 중: 카드가 지금 이 단계에 있습니다",
+      "inStageFrozen": "카드가 보드에서 나갈 때 멈춘 시간",
+      "openChat": "대화 열기",
+      "reopen": "되돌리기",
+      "archive": "보관"
+    },
+    "cleanup": {
+      "title": "단계 일일 정리",
+      "description": "이 단계에 머문 카드는 자동으로 보드에서 빠지고 보고서에 남습니다.",
+      "on": "켜짐",
+      "off": "꺼짐",
+      "stageLabel": "단계",
+      "hoursLabel": "체류 시간(시)",
+      "hint": "{stage}에 {hours}시간 넘게 있는 카드는 보관됩니다. 성사나 실패로 표시되지 않습니다."
     }
   }
 }

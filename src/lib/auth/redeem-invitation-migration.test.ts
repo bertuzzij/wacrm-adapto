@@ -42,6 +42,10 @@ const tablesWithoutDomainData = new Set([
   "adapto_agenda_events",
   "adapto_scheduled_messages",
   "adapto_tasks",
+  // Histórico de etapas do negócio (ON DELETE CASCADE): é dado DERIVADO de
+  // `deals` (que já é verificado antes da exclusão), não uma entidade de
+  // negócio independente. Um evento sem o negócio não tem significado.
+  "adapto_deal_stage_events",
 ]);
 
 function accountScopedTables(): Set<string> {

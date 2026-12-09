@@ -32,6 +32,7 @@ import {
   PanelLeftOpen,
   Phone,
   Radio,
+  BarChart3,
   Settings,
   Shield,
   User,
@@ -120,6 +121,10 @@ const navItems: NavItem[] = [
   { href: "/tasks", labelKey: "tasks", icon: ListChecks },
   { href: "/agenda", labelKey: "agenda", icon: CalendarDays },
   { href: "/pipelines", labelKey: "pipelines", icon: GitBranch, module: "pipelines" },
+  // Relatórios do funil: não é módulo separado de propósito — quem
+  // enxerga o Kanban precisa enxergar o histórico dele. Herda o gate
+  // de `pipelines` (ver ROUTE_MODULE_PREFIXES).
+  { href: "/reports", labelKey: "reports", icon: BarChart3, module: "pipelines" },
   { href: "/broadcasts", labelKey: "broadcasts", icon: Radio, module: "broadcasts" },
   { href: "/automations", labelKey: "automations", icon: Zap, module: "automations" },
   { href: "/flows", labelKey: "flows", icon: Workflow, beta: true, module: "flows" },

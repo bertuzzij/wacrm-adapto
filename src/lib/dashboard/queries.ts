@@ -23,6 +23,9 @@ export async function loadActivity(db: DB, limit = 20): Promise<ActivityItem[]> 
     db
       .from('deals')
       .select('id, title, updated_at, stage:pipeline_stages(name)')
+      // Um card arquivado pela limpeza diária não é "atividade
+      // recente" do funil — ele já saiu do quadro.
+      .is('archived_at', null)
       .order('updated_at', { ascending: false })
       .limit(10),
     db

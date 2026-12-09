@@ -30,6 +30,11 @@ import {
   type PipelineIntakeDraft,
 } from "@/adapto/pipeline-intake/pipeline-intake-settings";
 import {
+  CleanupSettings,
+  cleanupDraftFrom,
+  type CleanupDraft,
+} from "@/adapto/pipeline-reports/cleanup-settings";
+import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -88,6 +93,9 @@ export function PipelineSettings({
   const [intakeDraft, setIntakeDraft] = useState<PipelineIntakeDraft>(() =>
     pipelineIntakeDraftFrom(pipeline),
   );
+  const [cleanupDraft, setCleanupDraft] = useState<CleanupDraft>(() =>
+    cleanupDraftFrom(pipeline),
+  );
   const [newStageName, setNewStageName] = useState("");
   const [newStageColor, setNewStageColor] = useState(STAGE_COLORS[0]);
   const [saving, setSaving] = useState(false);
@@ -111,6 +119,7 @@ export function PipelineSettings({
     setName(pipeline.name);
     setLocalStages(sortByPosition(stages));
     setIntakeDraft(pipelineIntakeDraftFrom(pipeline));
+    setCleanupDraft(cleanupDraftFrom(pipeline));
     setShowDeleteConfirm(false);
   }, [open, pipeline, stages]);
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -171,6 +180,8 @@ export function PipelineSettings({
             intakeDraft.auto_advance_on_bot_reply_stage_id,
           auto_advance_on_reply_stage_id: intakeDraft.auto_advance_on_reply_stage_id,
           auto_intake_ignore_groups: intakeDraft.auto_intake_ignore_groups,
+          auto_archive_after_hours: cleanupDraft.auto_archive_after_hours,
+          auto_archive_stage_id: cleanupDraft.auto_archive_stage_id,
         })
         .eq("id", pipeline.id),
       supabase.from("pipeline_stages").upsert(stageRows, { onConflict: "id" }),
@@ -380,6 +391,12 @@ export function PipelineSettings({
               <PipelineIntakeSettings
                 draft={intakeDraft}
                 onChange={setIntakeDraft}
+                stages={localStages}
+              />
+
+              <CleanupSettings
+                draft={cleanupDraft}
+                onChange={setCleanupDraft}
                 stages={localStages}
               />
 

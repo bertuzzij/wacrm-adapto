@@ -51,7 +51,8 @@
     "openErrors": "{count, plural, one {# error abierto} other {# errores abiertos}}",
     "pendingTasks": "{count, plural, one {# tarea pendiente} other {# tareas pendientes}}",
     "pendingInstagram": "{count, plural, one {# pendiente en Instagram} other {# pendientes en Instagram}}",
-    "calls": "Llamadas"
+    "calls": "Llamadas",
+    "reports": "Informes"
   },
   "Header": {
     "dashboard": "Panel",
@@ -79,7 +80,8 @@
       "inboxHint": "Mensajes de clientes esperando respuesta",
       "assignment": "Asignadas a ti",
       "assignmentHint": "Conversaciones que alguien te pasó"
-    }
+    },
+    "reports": "Informes"
   },
   "ModeToggle": {
     "switchMode": "Cambiar al modo {mode}"
@@ -165,7 +167,7 @@
         "vsPrevious": "vs. período anterior",
         "replyRateTitle": "Tasa de respuesta",
         "replyRateInfo": "De los leads que recibieron el primer mensaje, cuántos respondieron.",
-        "replyRateFootnote": "{replied} de {total} leads respondieron.",
+        "replyRateFootnote": "{replied, plural, =1 {1 de {total} leads respondió.} other {# de {total} leads respondieron.}}",
         "conversationsPerQuoteTitle": "Conversaciones por presupuesto",
         "conversationsPerQuoteInfo": "Cuántas conversaciones respondieron por cada presupuesto preparado.",
         "conversationsPerQuoteUnit": "conversaciones",
@@ -174,7 +176,7 @@
         "quotesPerSaleTitle": "Presupuestos por venta",
         "quotesPerSaleInfo": "Cuántos presupuestos hicieron falta por cada venta cerrada.",
         "quotesPerSaleUnit": "presupuestos",
-        "quotesPerSaleFootnote": "{quotes} presupuestos se convirtieron en {won} venta(s).",
+        "quotesPerSaleFootnote": "{quotes, plural, =1 {1 presupuesto se convirtió en} other {# presupuestos se convirtieron en}} {won, plural, =1 {1 venta} other {# ventas}}.",
         "quotesPerSaleEmpty": "Ninguna venta cerrada en el período.",
         "wonTitle": "Ventas cerradas",
         "wonInfo": "Negocios marcados como ganados entre los leads del período.",
@@ -218,7 +220,8 @@
         "initiatedByUs": "Iniciada por nosotros",
         "capped": "Mostrando los {count} más recientes.",
         "hint": "Abre la conversación para responder o moverla en el embudo."
-      }
+      },
+      "trendOnly": "cambió"
     },
     "overview": {
       "tabsLabel": "Vistas del panel",
@@ -3873,6 +3876,123 @@
       "all": "Todas",
       "inbound": "Recibidas",
       "outbound": "Realizadas"
+    }
+  },
+  "PipelineReports": {
+    "title": "Informes del pipeline",
+    "description": "Volumen, tiempo por etapa y resultado de los leads. La tarjeta atendida sale del tablero y queda aquí.",
+    "refresh": "Actualizar",
+    "export": "Exportar CSV",
+    "retry": "Reintentar",
+    "loadFailed": "No se pudo cargar el informe.",
+    "allPipelines": "Todos los pipelines",
+    "periodLabel": "{from} hasta {to}",
+    "searchPlaceholder": "Buscar lead, contacto o teléfono",
+    "leadsCount": "{count, plural, =1 {# lead} other {# leads}}",
+    "range": {
+      "1": "Hoy",
+      "7": "7 días",
+      "30": "30 días",
+      "90": "90 días"
+    },
+    "sections": {
+      "stages": "Volumen y tiempo por etapa",
+      "agents": "Ranking por agente",
+      "leads": "Leads"
+    },
+    "leadFilters": {
+      "board": "En tablero",
+      "attended": "Atendidos",
+      "all": "Todos"
+    },
+    "cleanupOff": {
+      "title": "La limpieza diaria está apagada",
+      "description": "Las tarjetas no salen solas de \"Atendidos\". Activa la regla en Pipelines → Configuración del pipeline."
+    },
+    "toast": {
+      "reopened": "Lead devuelto al tablero.",
+      "reopenFailed": "No se pudo reabrir el lead.",
+      "archived": "Lead archivado.",
+      "archiveFailed": "No se pudo archivar el lead."
+    },
+    "metrics": {
+      "inProgress": "En tablero",
+      "inProgressHint": "Activos ahora",
+      "entered": "Entraron",
+      "enteredHint": "En el período",
+      "attended": "Atendidos",
+      "attendedHint": "Salieron del tablero",
+      "avgToAttend": "Tiempo hasta atender",
+      "avgToAttendHint": "De la llegada a la atención",
+      "exited": "Salieron",
+      "exitedHint": "Cambios de etapa",
+      "wonValue": "Ganados",
+      "wonValueHint": "{count, plural, =1 {# negocio} other {# negocios}}",
+      "lost": "Perdidos",
+      "lostHint": "En el período"
+    },
+    "stages": {
+      "empty": "No hay etapas en el pipeline.",
+      "stage": "Etapa",
+      "now": "Ahora",
+      "entered": "Entraron",
+      "exited": "Salieron",
+      "avgTime": "Tiempo medio",
+      "medianTime": "Mediana",
+      "openWaiting": "Esperando ahora",
+      "archiveStageBadge": "Limpieza diaria",
+      "oldestHint": "El más antiguo lleva {duration} aquí"
+    },
+    "agents": {
+      "empty": "Ningún lead con responsable en el período.",
+      "agent": "Agente",
+      "deals": "Leads",
+      "attended": "Atendió",
+      "won": "Ganó",
+      "avgTime": "Tiempo medio"
+    },
+    "outcomes": {
+      "title": "Resultado de los leads",
+      "description": "A dónde fueron los leads del período.",
+      "barLabel": "{won} ganados, {archived} atendidos, {lost} perdidos, {open} en tablero",
+      "empty": "Sin datos en el período.",
+      "won": "Ganado",
+      "archived": "Atendido",
+      "archivedHint": "Salió del tablero",
+      "lost": "Perdido",
+      "open": "En tablero",
+      "openHint": "Aún en curso"
+    },
+    "leads": {
+      "empty": "Ningún lead para este filtro.",
+      "lead": "Lead",
+      "noContact": "Sin contacto",
+      "stage": "Etapa",
+      "inStage": "En etapa",
+      "inPipeline": "En pipeline",
+      "enteredStage": "Entró en etapa",
+      "situationColumn": "Situación",
+      "situation": {
+        "open": "En tablero",
+        "archived": "Atendido",
+        "won": "Ganado",
+        "lost": "Perdido"
+      },
+      "actions": "Acciones",
+      "inStageLive": "Tiempo corriendo: la tarjeta está en esta etapa ahora",
+      "inStageFrozen": "Tiempo congelado cuando la tarjeta salió del tablero",
+      "openChat": "Abrir conversación",
+      "reopen": "Reabrir",
+      "archive": "Archivar"
+    },
+    "cleanup": {
+      "title": "Limpieza diaria de la etapa",
+      "description": "Las tarjetas paradas en esta etapa salen solas del tablero y quedan en el informe.",
+      "on": "Activa",
+      "off": "Apagada",
+      "stageLabel": "Etapa",
+      "hoursLabel": "Horas paradas",
+      "hint": "Una tarjeta en {stage} por más de {hours}h se archiva. No se marca como ganada ni perdida."
     }
   }
 }

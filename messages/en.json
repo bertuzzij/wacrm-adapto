@@ -51,7 +51,8 @@
     "openErrors": "{count, plural, one {# open error} other {# open errors}}",
     "pendingTasks": "{count, plural, one {# pending task} other {# pending tasks}}",
     "pendingInstagram": "{count, plural, one {# pending Instagram item} other {# pending Instagram items}}",
-    "calls": "Calls"
+    "calls": "Calls",
+    "reports": "Reports"
   },
   "Header": {
     "dashboard": "Dashboard",
@@ -79,7 +80,8 @@
       "inboxHint": "Customer messages awaiting reply",
       "assignment": "Assigned to you",
       "assignmentHint": "Conversations someone handed over"
-    }
+    },
+    "reports": "Reports"
   },
   "ModeToggle": {
     "switchMode": "Switch to {mode} mode"
@@ -165,7 +167,7 @@
         "vsPrevious": "vs. previous period",
         "replyRateTitle": "Reply rate",
         "replyRateInfo": "Of the leads that received the first message, how many replied.",
-        "replyRateFootnote": "{replied} of {total} leads replied.",
+        "replyRateFootnote": "{replied, plural, =1 {1 of {total} leads replied.} other {# of {total} leads replied.}}",
         "conversationsPerQuoteTitle": "Conversations per quote",
         "conversationsPerQuoteInfo": "How many conversations replied for each quote prepared.",
         "conversationsPerQuoteUnit": "conversations",
@@ -174,7 +176,7 @@
         "quotesPerSaleTitle": "Quotes per sale",
         "quotesPerSaleInfo": "How many quotes it took for each closed sale.",
         "quotesPerSaleUnit": "quotes",
-        "quotesPerSaleFootnote": "{quotes} quotes turned into {won} sale(s).",
+        "quotesPerSaleFootnote": "{quotes, plural, =1 {1 quote turned into} other {# quotes turned into}} {won, plural, =1 {1 sale} other {# sales}}.",
         "quotesPerSaleEmpty": "No sale closed in the period.",
         "wonTitle": "Closed sales",
         "wonInfo": "Deals marked as won among the leads in the period.",
@@ -218,7 +220,8 @@
         "initiatedByUs": "Started by us",
         "capped": "Showing the {count} most recent.",
         "hint": "Open the conversation to reply or move it in the pipeline."
-      }
+      },
+      "trendOnly": "changed"
     },
     "overview": {
       "tabsLabel": "Dashboard views",
@@ -3873,6 +3876,123 @@
       "all": "All",
       "inbound": "Inbound",
       "outbound": "Outbound"
+    }
+  },
+  "PipelineReports": {
+    "title": "Pipeline reports",
+    "description": "Volume, time per stage and lead outcomes. Attended cards leave the board and stay here.",
+    "refresh": "Refresh",
+    "export": "Export CSV",
+    "retry": "Try again",
+    "loadFailed": "The report could not be loaded.",
+    "allPipelines": "All pipelines",
+    "periodLabel": "{from} to {to}",
+    "searchPlaceholder": "Search lead, contact or phone",
+    "leadsCount": "{count, plural, =1 {# lead} other {# leads}}",
+    "range": {
+      "1": "Today",
+      "7": "7 days",
+      "30": "30 days",
+      "90": "90 days"
+    },
+    "sections": {
+      "stages": "Volume and time per stage",
+      "agents": "Ranking by agent",
+      "leads": "Leads"
+    },
+    "leadFilters": {
+      "board": "On board",
+      "attended": "Attended",
+      "all": "All"
+    },
+    "cleanupOff": {
+      "title": "Daily cleanup is off",
+      "description": "Cards do not leave \"Attended\" on their own. Turn the rule on under Pipelines → Pipeline settings."
+    },
+    "toast": {
+      "reopened": "Lead returned to the board.",
+      "reopenFailed": "Could not reopen the lead.",
+      "archived": "Lead archived.",
+      "archiveFailed": "Could not archive the lead."
+    },
+    "metrics": {
+      "inProgress": "On board",
+      "inProgressHint": "Active now",
+      "entered": "Entered",
+      "enteredHint": "In period",
+      "attended": "Attended",
+      "attendedHint": "Left the board",
+      "avgToAttend": "Time to attend",
+      "avgToAttendHint": "From arrival to attendance",
+      "exited": "Left stage",
+      "exitedHint": "Stage changes",
+      "wonValue": "Won",
+      "wonValueHint": "{count, plural, =1 {# deal} other {# deals}}",
+      "lost": "Lost",
+      "lostHint": "In period"
+    },
+    "stages": {
+      "empty": "No stages in the pipeline.",
+      "stage": "Stage",
+      "now": "Now",
+      "entered": "Entered",
+      "exited": "Exited",
+      "avgTime": "Avg time",
+      "medianTime": "Median",
+      "openWaiting": "Waiting now",
+      "archiveStageBadge": "Daily cleanup",
+      "oldestHint": "The oldest has been here for {duration}"
+    },
+    "agents": {
+      "empty": "No lead with an owner in the period.",
+      "agent": "Agent",
+      "deals": "Leads",
+      "attended": "Attended",
+      "won": "Won",
+      "avgTime": "Avg time"
+    },
+    "outcomes": {
+      "title": "Lead outcomes",
+      "description": "Where the period's leads went.",
+      "barLabel": "{won} won, {archived} attended, {lost} lost, {open} on board",
+      "empty": "No data in the period.",
+      "won": "Won",
+      "archived": "Attended",
+      "archivedHint": "Left the board",
+      "lost": "Lost",
+      "open": "On board",
+      "openHint": "Still in progress"
+    },
+    "leads": {
+      "empty": "No leads for this filter.",
+      "lead": "Lead",
+      "noContact": "No contact",
+      "stage": "Stage",
+      "inStage": "In stage",
+      "inPipeline": "In pipeline",
+      "enteredStage": "Entered stage",
+      "situationColumn": "Situation",
+      "situation": {
+        "open": "On board",
+        "archived": "Attended",
+        "won": "Won",
+        "lost": "Lost"
+      },
+      "actions": "Actions",
+      "inStageLive": "Timer running: the card is in this stage now",
+      "inStageFrozen": "Timer frozen when the card left the board",
+      "openChat": "Open conversation",
+      "reopen": "Reopen",
+      "archive": "Archive"
+    },
+    "cleanup": {
+      "title": "Daily stage cleanup",
+      "description": "Cards sitting in this stage leave the board on their own and stay in the report.",
+      "on": "On",
+      "off": "Off",
+      "stageLabel": "Stage",
+      "hoursLabel": "Hours idle",
+      "hint": "A card in {stage} for more than {hours}h is archived. It is not marked won or lost."
     }
   }
 }

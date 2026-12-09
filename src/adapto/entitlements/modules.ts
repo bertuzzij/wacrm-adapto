@@ -253,6 +253,8 @@ const ROUTE_MODULE_PREFIXES: ReadonlyArray<{
   module: ModuleKey;
 }> = [
   { prefix: '/pipelines', module: 'pipelines' },
+  // Relatórios são parte do funil, não um módulo vendido à parte.
+  { prefix: '/reports', module: 'pipelines' },
   { prefix: '/broadcasts', module: 'broadcasts' },
   { prefix: '/automations', module: 'automations' },
   { prefix: '/flows', module: 'flows' },

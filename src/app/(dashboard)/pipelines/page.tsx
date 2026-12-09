@@ -111,6 +111,10 @@ export default function PipelinesPage() {
           "*, contact:contacts(*), assignee:profiles!deals_assigned_to_fkey(*), conversation:conversations(id, last_message_text, last_message_at, unread_count, status), products:deal_products(id, product_id, product_name, quantity, unit_price)",
         )
         .eq("pipeline_id", pipelineId)
+        // Cards arquivados pela limpeza diária saem do quadro mas
+        // continuam existindo (e no relatório). Sem este filtro a
+        // coluna "Atendidos" nunca apareceria limpa.
+        .is("archived_at", null)
         .order("created_at", { ascending: false });
       return (data ?? []) as Deal[];
     },
