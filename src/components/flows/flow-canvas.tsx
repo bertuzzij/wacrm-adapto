@@ -102,7 +102,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { useFlowEditor } from './flow-editor-state';
+import { useFlowEditor, type BuilderState } from './flow-editor-state';
 import { NodeConfigForm } from './forms/node-config-form';
 import { NodeAdvancedSection } from './forms/advanced-section';
 import { FlowEntryPicker, FlowTriggerPanel } from './flow-level-panels';
@@ -296,6 +296,7 @@ function FlowCanvasInner() {
     updateNodePositions,
     removeNode,
     flashKey,
+    triggerFocusSeq,
   } = useFlowEditor();
   const reactFlow = useReactFlow();
   const builderNodes = state.nodes;
@@ -430,6 +431,27 @@ function FlowCanvasInner() {
     });
   }, [flashKey, builderNodes, reactFlow]);
 
+  // Trigger-issue jump: open the entry node's sheet (it mounts the
+  // trigger form) and pan to it. Without this, clicking a "keywords
+  // required" warning on the canvas did nothing — the user had to
+  // switch to List to find the form.
+  useEffect(() => {
+    if (triggerFocusSeq === 0) return;
+    const entryKey = state.entry_node_id;
+    if (!entryKey) return;
+    setSelectedNodeKey(entryKey);
+    const node = builderNodes.find((n) => n.node_key === entryKey);
+    if (!node) return;
+    reactFlow.setCenter(
+      (node.position_x ?? 0) + NODE_WIDTH / 2,
+      (node.position_y ?? 0) + NODE_HEIGHT / 2,
+      { zoom: reactFlow.getZoom(), duration: 400 },
+    );
+    // Deliberately keyed on the counter only: re-running when the
+    // nodes array changes would re-pan on every keystroke in the form.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [triggerFocusSeq]);
+
   const handleNodeClick = useCallback(
     (_event: React.MouseEvent, node: RfNode<NodeData>) => {
       setSelectedNodeKey(node.id);
@@ -527,6 +549,14 @@ function FlowCanvasInner() {
     return issues.filter((i) => i.node_key === selectedNodeKey);
   }, [issues, selectedNodeKey]);
 
+  // Trigger issues belong on the entry node's sheet (that's where the
+  // trigger panel lives on canvas). Hoisted so both the sheet and the
+  // floating settings panel read one filtered list.
+  const triggerIssues = useMemo(
+    () => issues.filter((i) => i.scope === "trigger"),
+    [issues],
+  );
+
   const handleDeleteSelected = useCallback(() => {
     if (!selectedNodeKey) return;
     removeNode(selectedNodeKey);
@@ -616,6 +646,9 @@ function FlowCanvasInner() {
         isEntry={selectedNode?.node_key === entryNodeId}
         allNodes={builderNodes}
         nodeIssues={selectedNodeIssues}
+        state={state}
+        setState={setState}
+        triggerIssues={triggerIssues}
         onClose={() => setSelectedNodeKey(null)}
         onUpdate={onSelectedUpdate}
         onUpdateConfig={onSelectedUpdateConfig}
@@ -638,6 +671,9 @@ function NodeEditSheet({
   isEntry,
   allNodes,
   nodeIssues,
+  state,
+  setState,
+  triggerIssues,
   onClose,
   onUpdate,
   onUpdateConfig,
@@ -651,6 +687,10 @@ function NodeEditSheet({
   /** Validation issues scoped to the open node — same list the list
    *  view renders inside its expanded card. */
   nodeIssues: ValidationIssue[];
+  state: BuilderState;
+  setState: React.Dispatch<React.SetStateAction<BuilderState>>;
+  /** Trigger-scoped issues, shown on the entry node's sheet. */
+  triggerIssues: ValidationIssue[];
   onClose: () => void;
   onUpdate: (patch: Partial<BuilderNode>) => void;
   onUpdateConfig: (patch: Record<string, unknown>) => void;
@@ -711,6 +751,23 @@ function NodeEditSheet({
         </SheetHeader>
 
         <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-5 py-4">
+          {/* The entry node owns the flow's trigger. The list view
+              renders that panel at the top of the page, outside the
+              node cards — which read as "the start node has nothing
+              to configure" on canvas, where there's no such header
+              field. Mounting it here gives the start node the same
+              settings surface in both views, and the trigger issues
+              render with it so a keyword warning is fixable without
+              switching views. */}
+          {isEntry && (
+            <FlowTriggerPanel
+              state={state}
+              setState={setState}
+              triggerIssues={triggerIssues}
+              t={t}
+              bare
+            />
+          )}
           <NodeConfigForm
             node={node}
             allNodes={allNodes}
@@ -776,7 +833,10 @@ function NodeEditSheet({
 function CanvasFlowSettings({ t }: { t: ReturnType<typeof useTranslations> }) {
   const { state, setState, issues } = useFlowEditor();
   const [open, setOpen] = useState(false);
-  const triggerIssues = issues.filter((i) => i.scope === "trigger");
+  const triggerIssues = useMemo(
+    () => issues.filter((i) => i.scope === "trigger"),
+    [issues],
+  );
 
   const triggerSummary =
     state.trigger_type === "keyword"
@@ -818,6 +878,7 @@ function CanvasFlowSettings({ t }: { t: ReturnType<typeof useTranslations> }) {
             setState={setState}
             triggerIssues={triggerIssues}
             t={t}
+            bare
           />
           <FlowEntryPicker state={state} setState={setState} t={t} />
         </div>

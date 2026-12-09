@@ -24,8 +24,24 @@ import type { ValidationIssue } from "@/lib/flows/validate";
 import { useFlowEditor } from "./flow-editor-state";
 
 export function ValidationPanel() {
-  const { issues, requestFlash } = useFlowEditor();
+  const {
+    issues,
+    requestFlash,
+    requestTriggerFocus,
+    state,
+  } = useFlowEditor();
   const t = useTranslations("Flows.validation");
+
+  /**
+   * A trigger-scoped issue lives in the trigger panel, which each view
+   * mounts somewhere different — a card at the top of the list, the
+   * entry node's sheet on canvas. So it gets its own signal
+   * (`requestTriggerFocus`) rather than a node-key jump; both views
+   * listen and reveal their own surface. On canvas with no entry node
+   * picked there is nothing to open yet, so it stays non-clickable.
+   */
+  const isTriggerJumpable = (issue: ValidationIssue): boolean =>
+    issue.scope === "trigger" && Boolean(state.entry_node_id);
 
   if (issues.length === 0) {
     // Slate-950 base + emerald accents so the panel stays readable when
@@ -56,9 +72,30 @@ export function ValidationPanel() {
         {t("summary", { errorCount: errors.length, warningCount: warnings.length })}
       </div>
       <div className="flex flex-col gap-1">
-        {issues.map((i, ix) => (
-          <IssueLine key={ix} issue={i} onJump={requestFlash} t={t} />
-        ))}
+        {issues.map((i, ix) => {
+          if (!i.node_key && isTriggerJumpable(i)) {
+            return (
+              <IssueLine
+                key={ix}
+                issue={i}
+                // No node chip to show — `jumpLabel` is what makes the
+                // row a button here, and the click fires the trigger
+                // focus signal (each view reveals its own surface).
+                onJump={() => requestTriggerFocus()}
+                jumpLabel={t("jumpToTrigger")}
+                t={t}
+              />
+            );
+          }
+          return (
+            <IssueLine
+              key={ix}
+              issue={i}
+              onJump={requestFlash}
+              t={t}
+            />
+          );
+        })}
       </div>
     </div>
   );
@@ -73,10 +110,19 @@ export function ValidationPanel() {
 export function IssueLine({
   issue,
   onJump,
+  jumpLabel,
   t,
 }: {
   issue: ValidationIssue;
+  /** Called with the issue's `node_key` when the row is clickable. */
   onJump?: (key: string) => void;
+  /**
+   * Renders the row as a button even when there is no `node_key` to
+   * jump to (a trigger issue on canvas). Supplies the accessible
+   * label; the click handler is `onJump`-adjacent — see the panel's
+   * trigger branch, which passes a zero-arg handler through it.
+   */
+  jumpLabel?: string;
   t?: ReturnType<typeof useTranslations>;
 }) {
   const tone =
@@ -97,19 +143,22 @@ export function IssueLine({
     </>
   );
 
-  // Only node-scoped issues can jump; trigger-scoped issues have no
-  // destination (the trigger panel is list-only and already at the
-  // top of that view).
-  if (issue.node_key && onJump) {
+  const clickable = Boolean(onJump && (issue.node_key || jumpLabel));
+  if (clickable) {
     return (
       <button
         type="button"
-        onClick={() => onJump(issue.node_key!)}
+        onClick={() => onJump!(issue.node_key ?? "")}
         className={cn(
           "flex w-full items-start gap-2 rounded-md px-2 py-1 text-left text-xs transition-colors hover:bg-muted/60",
           tone,
         )}
-        aria-label={t ? t("jumpToNode", { key: issue.node_key! }) : `Jump to node ${issue.node_key}`}
+        aria-label={
+          jumpLabel ??
+          (t
+            ? t("jumpToNode", { key: issue.node_key! })
+            : `Jump to node ${issue.node_key}`)
+        }
       >
         {body}
       </button>

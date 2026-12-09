@@ -122,6 +122,22 @@ export interface FlowEditorContextValue {
    */
   flashKey: string | null;
   requestFlash: (key: string) => void;
+
+  /**
+   * "Take me to the trigger" signal — bumped when a trigger-scoped
+   * validation issue is clicked. The trigger form lives in different
+   * places per view (a card at the top of the list; the entry node's
+   * sheet on canvas), so the views can't share a node-key signal for
+   * it. Each view reacts its own way:
+   *   - list scrolls its container back to the trigger card,
+   *   - canvas opens the entry node's sheet (which now mounts the
+   *     trigger form) and centres it.
+   *
+   * A monotonic counter, not a boolean, so two clicks in a row
+   * re-trigger the effect.
+   */
+  triggerFocusSeq: number;
+  requestTriggerFocus: () => void;
 }
 
 // ============================================================
@@ -314,6 +330,15 @@ export function FlowEditorProvider({
         window.clearTimeout(flashTimeoutRef.current);
       }
     },
+    [],
+  );
+
+  // "Take me to the trigger" — see the interface docs. Bumped from
+  // the validation panel so either view can reveal whatever surface
+  // holds the trigger form for it.
+  const [triggerFocusSeq, setTriggerFocusSeq] = useState(0);
+  const requestTriggerFocus = useCallback(
+    () => setTriggerFocusSeq((n) => n + 1),
     [],
   );
 
@@ -546,6 +571,8 @@ export function FlowEditorProvider({
       deleteFlow,
       flashKey,
       requestFlash,
+      triggerFocusSeq,
+      requestTriggerFocus,
     }),
     [
       initialFlow,
@@ -567,6 +594,8 @@ export function FlowEditorProvider({
       deleteFlow,
       flashKey,
       requestFlash,
+      triggerFocusSeq,
+      requestTriggerFocus,
     ],
   );
 

@@ -74,6 +74,7 @@ export function FlowBuilder() {
     setState,
     issues,
     flashKey,
+    triggerFocusSeq,
     addNode: addNodeCtx,
     updateNode,
     updateNodeConfig,
@@ -148,14 +149,31 @@ export function FlowBuilder() {
     });
   }, [flashKey]);
 
+  // Trigger-issue jump. In this view the trigger form is the card at
+  // the top of the scroll container, so "reveal it" means scrolling
+  // back up — the canvas opens the entry node's sheet instead, from
+  // the same signal.
+  const triggerCardRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (triggerFocusSeq === 0) return;
+    requestAnimationFrame(() => {
+      triggerCardRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    });
+  }, [triggerFocusSeq]);
+
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-7">
-      <FlowTriggerPanel
-        state={state}
-        setState={setState}
-        triggerIssues={issues.filter((i) => i.scope === 'trigger')}
-        t={t}
-      />
+      <div ref={triggerCardRef}>
+        <FlowTriggerPanel
+          state={state}
+          setState={setState}
+          triggerIssues={issues.filter((i) => i.scope === 'trigger')}
+          t={t}
+        />
+      </div>
 
       <FlowEntryPicker state={state} setState={setState} t={t} />
 

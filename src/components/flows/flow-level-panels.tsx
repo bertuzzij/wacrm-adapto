@@ -79,17 +79,22 @@ export function FlowTriggerPanel({
   setState,
   triggerIssues,
   t,
+  bare = false,
 }: {
   state: BuilderState;
   setState: React.Dispatch<React.SetStateAction<BuilderState>>;
   triggerIssues: ValidationIssue[];
   t: T;
+  /**
+   * Drop the outer card + heading. The canvas mounts this inside a
+   * surface that already supplies both (the node sheet's own header,
+   * and the floating settings panel), where a nested card would read
+   * as a box inside a box.
+   */
+  bare?: boolean;
 }) {
-  return (
-    <section className="border-border bg-card rounded-lg border p-4">
-      <h2 className="text-foreground mb-3 text-sm font-semibold">
-        {t("triggerTitle")}
-      </h2>
+  const body = (
+    <>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <div>
           <label className="text-muted-foreground mb-1 block text-xs">
@@ -149,6 +154,17 @@ export function FlowTriggerPanel({
           ))}
         </div>
       )}
+    </>
+  );
+
+  if (bare) return body;
+
+  return (
+    <section className="border-border bg-card rounded-lg border p-4">
+      <h2 className="text-foreground mb-3 text-sm font-semibold">
+        {t("triggerTitle")}
+      </h2>
+      {body}
     </section>
   );
 }
