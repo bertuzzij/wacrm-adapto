@@ -13,6 +13,7 @@ import { useRealtime } from "@/hooks/use-realtime";
 import { useKeyboardInset } from "@/adapto/pwa/use-keyboard-inset";
 import { ConversationList } from "@/components/inbox/conversation-list";
 import { parseInboxFilter } from "@/lib/inbox/inbox-filters";
+import { resolveDeepLinkConversation } from "@/lib/inbox/deep-link";
 import { MessageThread } from "@/components/inbox/message-thread";
 import { ContactSidebar } from "@/components/inbox/contact-sidebar";
 import { toast } from "sonner";
@@ -447,51 +448,73 @@ function InboxPageInner() {
     setResyncToken((n) => n + 1);
   }, []);
 
+  /**
+   * Applies a resolved deep-link: opens the thread and mirrors the
+   * optimistic unread reset a click would do. Shared by the two entry
+   * points — the list finishing its fetch, and the URL changing while
+   * the list is already in memory.
+   */
+  const openDeepLinkedConversation = useCallback((match: Conversation) => {
+    setActiveConversation(match);
+    setActiveContact(match.contact ?? null);
+    setMessages([]);
+    // Mirror the optimistic unread reset that handleSelectConversation
+    // does — the user just deep-linked into this conv, treat that the
+    // same as a click. Leaves activeConversation.unread_count alone so
+    // the MessageThread reset effect still fires the server UPDATE.
+    if (match.unread_count > 0) {
+      setConversations((prev) =>
+        prev.map((c) => (c.id === match.id ? { ...c, unread_count: 0 } : c)),
+      );
+    }
+  }, []);
+
   const handleConversationsLoaded = useCallback(
     (loaded: Conversation[]) => {
       setConversations(loaded);
-      // Resolve a pending deep-link here rather than in an effect — this
-      // is an event handler, so the setState calls below are allowed by
-      // react-hooks/set-state-in-effect. Runs once per ?c=<id> URL value
-      // via the ref, so realtime refreshes of the list can't snap the
-      // user back to the deep-linked thread after they've navigated.
-      if (
-        deepLinkConvId &&
-        autoSelectedForDeepLinkRef.current !== deepLinkConvId &&
-        loaded.length > 0
-      ) {
-        autoSelectedForDeepLinkRef.current = deepLinkConvId;
-        // If the deep-linked conversation is already the active one
-        // (e.g. because the user clicked it in the list and we
-        // router.replace()'d the URL, which made the ConversationList
-        // refetch and land us back here), do NOT re-apply it. Doing so
-        // would setMessages([]) on a thread whose messages have
-        // already been loaded by MessageThread — and because
-        // conversationId didn't change, MessageThread wouldn't
-        // refetch. The thread would read "No messages yet" until a
-        // full page reload rehydrated state from scratch.
-        if (activeConversation?.id === deepLinkConvId) return;
-        const match = loaded.find((c) => c.id === deepLinkConvId);
-        if (match) {
-          setActiveConversation(match);
-          setActiveContact(match.contact ?? null);
-          setMessages([]);
-          // Mirror the optimistic unread reset that handleSelectConversation
-          // does — the user just deep-linked into this conv, treat that the
-          // same as a click. Leaves activeConversation.unread_count alone so
-          // the MessageThread reset effect still fires the server UPDATE.
-          if (match.unread_count > 0) {
-            setConversations((prev) =>
-              prev.map((c) =>
-                c.id === match.id ? { ...c, unread_count: 0 } : c,
-              ),
-            );
-          }
-        }
-      }
+      // Runs once per ?c=<id> URL value via the ref, so realtime
+      // refreshes of the list can't snap the user back to the
+      // deep-linked thread after they've navigated.
+      const { conversation } = resolveDeepLinkConversation({
+        conversations: loaded,
+        deepLinkConvId,
+        activeConversationId: activeConversation?.id,
+        alreadyHandledId: autoSelectedForDeepLinkRef.current,
+      });
+      if (!conversation) return;
+      autoSelectedForDeepLinkRef.current = deepLinkConvId;
+      openDeepLinkedConversation(conversation);
     },
-    [deepLinkConvId, activeConversation?.id]
+    [deepLinkConvId, activeConversation?.id, openDeepLinkedConversation]
   );
+
+  /**
+   * Deep-link into a conversation while the inbox is already mounted.
+   *
+   * The list is fetched once on mount, so a `?c=` that changes afterwards
+   * — arriving from the calls page or the incoming-call pop-up — never
+   * reached `handleConversationsLoaded` and the link appeared dead: the
+   * URL changed and nothing moved. Resolving here covers that case using
+   * the conversations already in state.
+   */
+  useEffect(() => {
+    if (!deepLinkConvId || conversations.length === 0) return;
+    if (autoSelectedForDeepLinkRef.current === deepLinkConvId) return;
+    const { conversation } = resolveDeepLinkConversation({
+      conversations,
+      deepLinkConvId,
+      activeConversationId: activeConversation?.id,
+      alreadyHandledId: autoSelectedForDeepLinkRef.current,
+    });
+    if (!conversation) return;
+    autoSelectedForDeepLinkRef.current = deepLinkConvId;
+    openDeepLinkedConversation(conversation);
+  }, [
+    deepLinkConvId,
+    conversations,
+    activeConversation?.id,
+    openDeepLinkedConversation,
+  ]);
 
   const handleSelectConversation = useCallback(
     (conv: Conversation) => {

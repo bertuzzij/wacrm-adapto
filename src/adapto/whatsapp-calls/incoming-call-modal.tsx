@@ -87,6 +87,10 @@ export function IncomingCallModal({
         <div className="mt-2.5 flex justify-end">
           <Link
             href={`/inbox?c=${encodeURIComponent(call.conversation_id)}`}
+            // `replace` porque o pop-up pode ser clicado quando a inbox já
+            // está open: um push empilharia uma segunda entrada de /inbox
+            // no histórico e o botão "voltar" pareceria travado.
+            replace
             className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
           >
             Abrir conversa
