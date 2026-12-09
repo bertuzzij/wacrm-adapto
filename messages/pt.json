@@ -626,7 +626,12 @@
       "tooManyImages": "Limite de {max} imagens por envio. Apenas as primeiras {added} foram adicionadas.",
       "unsupportedFilesSkipped": "{count} arquivo(s) ignorado(s) por formato não suportado.",
       "uploadingImages": "Carregando {count} imagem(ns)…",
-      "sendImagesCount": "Enviar {count} imagens"
+      "sendImagesCount": "Enviar {count} imagens",
+      "runFlow": "Enviar fluxo",
+      "runFlowEmpty": "Nenhum fluxo disponível. Crie um em Fluxos e ative.",
+      "flowStarted": "Fluxo \"{name}\" iniciado.",
+      "flowStartFailed": "Não foi possível iniciar o fluxo.",
+      "flowAlreadyRunning": "Este contato já tem um fluxo em andamento. Aguarde terminar."
     },
     "bubble": {
       "photo": "Foto",
@@ -1948,7 +1953,8 @@
         "uploadFailed": "Falha no upload.",
         "fileTooLarge": "O arquivo tem {size} MB — o limite é 16 MB.",
         "defaultOptionTitle": "Opção",
-        "optionN": "Opção {n}"
+        "optionN": "Opção {n}",
+        "audioLabel": "Áudio (OGG, MP3, AAC, M4A, AMR)"
       },
       "categories": {
         "messaging": "Mensagens",
@@ -3352,7 +3358,7 @@
       "sendMessageNeedsText": "O nó Enviar mensagem precisa de um texto.",
       "sendMessageNeedsNext": "O nó Enviar mensagem precisa apontar para um próximo nó.",
       "sendMessageMissingNext": "O nó Enviar mensagem aponta para um nó inexistente: \"{key}\".",
-      "sendMediaNeedsType": "O nó Enviar mídia precisa de um tipo de mídia (imagem, vídeo ou documento).",
+      "sendMediaNeedsType": "O nó Enviar mídia precisa de um tipo de mídia (imagem, vídeo, documento ou áudio).",
       "sendMediaNeedsFile": "O nó Enviar mídia precisa de um arquivo (envie um antes de ativar).",
       "captionTooLong": "A legenda excede {max} caracteres (limite do WhatsApp).",
       "sendMediaNeedsNext": "O nó Enviar mídia precisa apontar para um próximo nó.",
@@ -3616,7 +3622,11 @@
       "nameEmpty": "O nome não pode ficar vazio",
       "unknownTemplate": "Modelo de fluxo desconhecido \"{slug}\"",
       "insertFailed": "falha ao criar o fluxo",
-      "nameRequired": "O nome é obrigatório"
+      "nameRequired": "O nome é obrigatório",
+      "runNeedsTarget": "conversation_id é obrigatório",
+      "notRunnable": "Este fluxo não pode ser disparado manualmente (inativo ou acionado pela primeira mensagem).",
+      "runInProgress": "Este contato já tem um fluxo em andamento.",
+      "runFailed": "Não foi possível iniciar o fluxo."
     },
     "quickReplies": {
       "kindInvalid": "O tipo deve ser \"text\" ou \"interactive\"",

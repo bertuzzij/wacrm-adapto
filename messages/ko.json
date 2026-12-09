@@ -626,7 +626,12 @@
       "tooManyImages": "한 번에 최대 {max}장의 이미지만 보낼 수 있습니다. 처음 {added}장만 추가되었습니다.",
       "unsupportedFilesSkipped": "지원하지 않는 형식의 파일 {count}개를 건너뛰었습니다.",
       "uploadingImages": "이미지 {count}장 업로드 중…",
-      "sendImagesCount": "이미지 {count}장 보내기"
+      "sendImagesCount": "이미지 {count}장 보내기",
+      "runFlow": "플로우 보내기",
+      "runFlowEmpty": "사용 가능한 플로우가 없습니다. 플로우에서 만들고 활성화하세요.",
+      "flowStarted": "플로우 \"{name}\"을(를) 시작했습니다.",
+      "flowStartFailed": "플로우를 시작하지 못했습니다.",
+      "flowAlreadyRunning": "이 연락처에 이미 진행 중인 플로우가 있습니다. 끝날 때까지 기다리세요."
     },
     "bubble": {
       "photo": "사진",
@@ -1948,7 +1953,8 @@
         "uploadFailed": "업로드에 실패했습니다.",
         "fileTooLarge": "파일이 {size}MB입니다 — 제한은 16MB입니다.",
         "defaultOptionTitle": "옵션",
-        "optionN": "옵션 {n}"
+        "optionN": "옵션 {n}",
+        "audioLabel": "오디오 (OGG, MP3, AAC, M4A, AMR)"
       },
       "categories": {
         "messaging": "메시징",
@@ -3352,7 +3358,7 @@
       "sendMessageNeedsText": "메시지 보내기 노드에는 본문 텍스트가 필요합니다.",
       "sendMessageNeedsNext": "메시지 보내기 노드는 다음 노드를 가리켜야 합니다.",
       "sendMessageMissingNext": "메시지 보내기 노드가 존재하지 않는 노드 \"{key}\"을(를) 가리킵니다.",
-      "sendMediaNeedsType": "미디어 보내기 노드에는 미디어 유형(이미지, 동영상 또는 문서)이 필요합니다.",
+      "sendMediaNeedsType": "미디어 보내기 노드에는 미디어 유형(이미지, 동영상, 문서 또는 오디오)이 필요합니다.",
       "sendMediaNeedsFile": "미디어 보내기 노드에는 파일이 필요합니다(활성화하기 전에 업로드하세요).",
       "captionTooLong": "캡션이 {max}자를 초과합니다(WhatsApp 제한).",
       "sendMediaNeedsNext": "미디어 보내기 노드는 다음 노드를 가리켜야 합니다.",
@@ -3616,7 +3622,11 @@
       "nameEmpty": "이름은 비워둘 수 없습니다",
       "unknownTemplate": "알 수 없는 플로우 템플릿 \"{slug}\"",
       "insertFailed": "플로우를 생성하지 못했습니다",
-      "nameRequired": "이름은 필수입니다"
+      "nameRequired": "이름은 필수입니다",
+      "runNeedsTarget": "conversation_id가 필요합니다",
+      "notRunnable": "이 플로우는 수동으로 시작할 수 없습니다(비활성 또는 첫 메시지 트리거).",
+      "runInProgress": "이 연락처에 이미 진행 중인 플로우가 있습니다.",
+      "runFailed": "플로우를 시작하지 못했습니다."
     },
     "quickReplies": {
       "kindInvalid": "종류는 \"text\" 또는 \"interactive\"여야 합니다",

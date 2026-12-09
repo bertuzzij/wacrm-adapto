@@ -626,7 +626,12 @@
       "tooManyImages": "Limit of {max} images per send. Only the first {added} were added.",
       "unsupportedFilesSkipped": "{count} file(s) skipped due to unsupported format.",
       "uploadingImages": "Uploading {count} image(s)…",
-      "sendImagesCount": "Send {count} images"
+      "sendImagesCount": "Send {count} images",
+      "runFlow": "Send a flow",
+      "runFlowEmpty": "No runnable flows yet. Create one in Flows and activate it.",
+      "flowStarted": "Flow \"{name}\" started.",
+      "flowStartFailed": "Could not start the flow.",
+      "flowAlreadyRunning": "This contact already has an active flow. Wait for it to finish."
     },
     "bubble": {
       "photo": "Photo",
@@ -1948,7 +1953,8 @@
         "uploadFailed": "Upload failed.",
         "fileTooLarge": "File is {size} MB — limit is 16 MB.",
         "defaultOptionTitle": "Option",
-        "optionN": "Option {n}"
+        "optionN": "Option {n}",
+        "audioLabel": "Audio (OGG, MP3, AAC, M4A, AMR)"
       },
       "categories": {
         "messaging": "Messaging",
@@ -3352,7 +3358,7 @@
       "sendMessageNeedsText": "Send-message node needs a text body.",
       "sendMessageNeedsNext": "Send-message node must point to a next node.",
       "sendMessageMissingNext": "Send-message points to non-existent node \"{key}\".",
-      "sendMediaNeedsType": "Send-media node needs a media type (image, video, or document).",
+      "sendMediaNeedsType": "Send-media node needs a media type (image, video, document, or audio).",
       "sendMediaNeedsFile": "Send-media node needs a file (upload one before activating).",
       "captionTooLong": "Caption exceeds {max} chars (WhatsApp limit).",
       "sendMediaNeedsNext": "Send-media node must point to a next node.",
@@ -3616,7 +3622,11 @@
       "nameEmpty": "name cannot be empty",
       "unknownTemplate": "Unknown template_slug \"{slug}\"",
       "insertFailed": "flow insert failed",
-      "nameRequired": "name is required"
+      "nameRequired": "name is required",
+      "runNeedsTarget": "conversation_id is required",
+      "notRunnable": "This flow cannot be started by hand (inactive, or triggered by the first message).",
+      "runInProgress": "This contact already has an active flow run.",
+      "runFailed": "Could not start the flow."
     },
     "quickReplies": {
       "kindInvalid": "kind must be \"text\" or \"interactive\"",

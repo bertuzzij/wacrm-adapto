@@ -448,6 +448,32 @@ describe("validateFlowForActivation — send_media", () => {
     expect(issues).toEqual([]);
   });
 
+  it("accepts an audio node (content packages send voice notes)", () => {
+    const issues = validateFlowForActivation(
+      baseFlow,
+      nodesWith({
+        media_type: "audio",
+        media_url: "https://cdn.example/intro.ogg",
+        next_node_key: "h",
+      }),
+    );
+    expect(issues).toEqual([]);
+  });
+
+  it("does not cap a caption on audio — Meta rejects captions there", () => {
+    const issues = validateFlowForActivation(
+      baseFlow,
+      nodesWith({
+        media_type: "audio",
+        media_url: "https://cdn.example/intro.ogg",
+        // Would be an error on image/video/document; meaningless here.
+        caption: "x".repeat(1025),
+        next_node_key: "h",
+      }),
+    );
+    expect(issues.some((i) => i.field === "caption")).toBe(false);
+  });
+
   it("flags missing media_url", () => {
     const issues = validateFlowForActivation(
       baseFlow,

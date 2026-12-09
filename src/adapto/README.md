@@ -72,6 +72,7 @@ estiver, ou o código deveria estar aqui, ou a lista está desatualizada.
 | `src/types/index.ts` | `deals.archived_at` / `archived_from_stage_id` e `pipelines.auto_archive_*` | espelha as colunas da 097 |
 | `supabase/ci/verify-schema.sql`, `src/lib/auth/redeem-invitation-migration.test.ts` | asserções da 097 + allowlist da tabela derivada | CI pega migração que aplica limpo e não faz nada |
 | `src/app/(dashboard)/dashboard/page.tsx` | `<Tabs>` em volta do conteúdo existente + `<InsightsResults />` na aba Resultados | expõe a aba de indicadores estratégicos sem montar o funil em toda visita ao Painel |
+| `src/components/inbox/message-composer.tsx` | `<FlowRunPicker />` no menu "+" (chave i18n `runFlow`), condicionado a `hasModule("flows")` | dispara um fluxo pronto (pacote de texto + áudio + vídeo) na conversa aberta, em vez de anexar arquivo por arquivo |
 
 Total: **~25 linhas**. Vale conferir com:
 

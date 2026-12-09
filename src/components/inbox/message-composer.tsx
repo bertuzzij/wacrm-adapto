@@ -23,6 +23,7 @@ import {
   Sparkles,
   Plus,
   MessageSquareDashed,
+  Workflow,
   Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -82,6 +83,7 @@ import {
 import { validateInteractivePayload } from "@/lib/whatsapp/interactive";
 import type { InteractiveMessagePayload, QuickReply } from "@/types";
 import { QuickReplyPicker } from "./quick-reply-picker";
+import { FlowRunPicker } from "@/components/flows/flow-run-picker";
 
 /** Media content types an agent can send from the composer. */
 export type ComposerMediaKind = "image" | "video" | "document" | "audio";
@@ -191,6 +193,7 @@ export function MessageComposer({
   const { hasModule } = useEntitlements();
   const templatesEnabled = hasModule("templates");
   const aiEnabled = hasModule("ai_agents");
+  const flowsEnabled = hasModule("flows");
 
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -226,6 +229,7 @@ export function MessageComposer({
     useState<InteractiveMessagePayload>(blankButtonsPayload);
   const [savingQuickReply, setSavingQuickReply] = useState(false);
   const [quickReplyOpen, setQuickReplyOpen] = useState(false);
+  const [flowRunOpen, setFlowRunOpen] = useState(false);
 
   // Media attachment state. `draft` holds a single video/document/audio
   // draft; `imageDrafts` holds 1..N staged images (WhatsApp-style multi-attach).
@@ -1244,6 +1248,15 @@ export function MessageComposer({
                 <Zap className="mr-2 h-4 w-4" />
                 {t("quickReplies")}
               </DropdownMenuItem>
+              {/* Runnable flows. Hidden when the account has no Flows
+                  entitlement — the route would 403 and the menu entry
+                  would be a dead end. */}
+              {flowsEnabled && (
+                <DropdownMenuItem onClick={() => setFlowRunOpen(true)}>
+                  <Workflow className="mr-2 h-4 w-4" />
+                  {t("runFlow")}
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
 
@@ -1430,6 +1443,15 @@ export function MessageComposer({
         onOpenChange={setQuickReplyOpen}
         onPick={handlePickQuickReply}
       />
+
+      {/* Flow runner. Sends on click — no composer draft involved. */}
+      {flowsEnabled && (
+        <FlowRunPicker
+          open={flowRunOpen}
+          onOpenChange={setFlowRunOpen}
+          conversationId={conversationId}
+        />
+      )}
     </div>
   );
 }

@@ -69,20 +69,26 @@ export interface SendListNodeConfig {
 }
 
 /**
- * Sends a single image / video / document via WhatsApp, then
+ * Sends a single image / video / document / audio via WhatsApp, then
  * auto-advances. The media file is uploaded to the `flow-media`
  * Supabase Storage bucket by the builder; `media_url` is the public
  * URL Meta fetches at send time.
  *
- * Why one node with a `media_type` discriminator (rather than three
+ * Why one node with a `media_type` discriminator (rather than four
  * separate node types): Meta's send-side payload differs only in the
- * top-level key (`image` / `video` / `document`) and the
- * filename-on-document quirk. Modeling three node types would triple
- * the builder forms, engine cases, and add-menu entries for no
- * meaningful behavioural difference.
+ * top-level key (`image` / `video` / `document` / `audio`) and the
+ * filename-on-document quirk. Modeling four node types would
+ * quadruple the builder forms, engine cases, and add-menu entries for
+ * no meaningful behavioural difference.
+ *
+ * `audio` was added for the "content package" use case: an agent
+ * fires a manual flow that walks the customer through a voice note
+ * plus a video. An OGG/Opus file renders as a playable voice note on
+ * WhatsApp, and Meta rejects `caption` on audio — the runner drops it
+ * instead of failing the run.
  */
 export interface SendMediaNodeConfig {
-  media_type: "image" | "video" | "document";
+  media_type: "image" | "video" | "document" | "audio";
   /** Public URL Meta will fetch. Uploaded via the builder's file picker. */
   media_url: string;
   /** Optional caption shown under the media (Meta caps at 1024 chars). */

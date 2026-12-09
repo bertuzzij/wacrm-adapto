@@ -626,7 +626,12 @@
       "tooManyImages": "Límite de {max} imágenes por envío. Solo se agregaron las primeras {added}.",
       "unsupportedFilesSkipped": "Se omitieron {count} archivo(s) por formato no compatible.",
       "uploadingImages": "Subiendo {count} imagen(es)…",
-      "sendImagesCount": "Enviar {count} imágenes"
+      "sendImagesCount": "Enviar {count} imágenes",
+      "runFlow": "Enviar flujo",
+      "runFlowEmpty": "Aún no hay flujos disponibles. Crea uno en Flujos y actívalo.",
+      "flowStarted": "Flujo \"{name}\" iniciado.",
+      "flowStartFailed": "No se pudo iniciar el flujo.",
+      "flowAlreadyRunning": "Este contacto ya tiene un flujo activo. Espera a que termine."
     },
     "bubble": {
       "photo": "Foto",
@@ -1948,7 +1953,8 @@
         "uploadFailed": "Error al subir.",
         "fileTooLarge": "El archivo pesa {size} MB; el límite es 16 MB.",
         "defaultOptionTitle": "Opción",
-        "optionN": "Opción {n}"
+        "optionN": "Opción {n}",
+        "audioLabel": "Audio (OGG, MP3, AAC, M4A, AMR)"
       },
       "categories": {
         "messaging": "Mensajería",
@@ -3352,7 +3358,7 @@
       "sendMessageNeedsText": "El nodo Enviar mensaje necesita un texto.",
       "sendMessageNeedsNext": "El nodo Enviar mensaje debe apuntar a un nodo siguiente.",
       "sendMessageMissingNext": "El nodo Enviar mensaje apunta a un nodo inexistente: \"{key}\".",
-      "sendMediaNeedsType": "El nodo Enviar archivo necesita un tipo de medio (imagen, video o documento).",
+      "sendMediaNeedsType": "El nodo Enviar archivo necesita un tipo de medio (imagen, video, documento o audio).",
       "sendMediaNeedsFile": "El nodo Enviar archivo necesita un archivo (sube uno antes de activar).",
       "captionTooLong": "El pie de foto supera los {max} caracteres (límite de WhatsApp).",
       "sendMediaNeedsNext": "El nodo Enviar archivo debe apuntar a un nodo siguiente.",
@@ -3616,7 +3622,11 @@
       "nameEmpty": "El nombre no puede estar vacío",
       "unknownTemplate": "Plantilla de flujo desconocida \"{slug}\"",
       "insertFailed": "error al crear el flujo",
-      "nameRequired": "El nombre es obligatorio"
+      "nameRequired": "El nombre es obligatorio",
+      "runNeedsTarget": "conversation_id es obligatorio",
+      "notRunnable": "Este flujo no se puede iniciar manualmente (inactivo o activado por el primer mensaje).",
+      "runInProgress": "Este contacto ya tiene un flujo activo.",
+      "runFailed": "No se pudo iniciar el flujo."
     },
     "quickReplies": {
       "kindInvalid": "El tipo debe ser \"text\" o \"interactive\"",

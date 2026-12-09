@@ -690,9 +690,13 @@ async function advanceFromNodeKey(
           contactId: run.contact_id!,
           kind: cfg.media_type,
           link: cfg.media_url,
-          caption: cfg.caption
-            ? interpolateVars(cfg.caption, run.vars)
-            : undefined,
+          // Meta rejects a caption on audio (the gateway senders would
+          // strip it anyway — dropping it here keeps the intent explicit
+          // and stops an authored caption from silently never arriving).
+          caption:
+            cfg.media_type !== "audio" && cfg.caption
+              ? interpolateVars(cfg.caption, run.vars)
+              : undefined,
           filename: cfg.filename,
         });
         await logEvent(db, run.id, "message_sent", node.node_key, {
@@ -1052,7 +1056,16 @@ export async function dispatchInboundToFlows(
       return { consumed: false, outcome: "no_match" };
     }
     const nodes = await loadAllNodes(db, flow.id);
-    return startNewRun(db, flow, input, nodes);
+    return startNewRun(
+      db,
+      flow,
+      {
+        contactId: input.contactId,
+        conversationId: input.conversationId,
+        metaMessageId: input.message.meta_message_id,
+      },
+      nodes,
+    );
   } catch (err) {
     console.error(
       "[flows] dispatchInboundToFlows threw:",
@@ -1252,10 +1265,24 @@ async function lostReplyRace(
   };
 }
 
+/**
+ * What a new run needs besides the flow itself. Extracted from
+ * `DispatchInboundInput` so the manual entry point can start a run
+ * without inventing an inbound message.
+ */
+interface StartRunSeed {
+  contactId: string;
+  conversationId: string;
+  /** Idempotency / audit only. Manual runs synthesise `manual:<uuid>`. */
+  metaMessageId: string;
+  /** Merged into the `started` event payload (manual runs record who fired them). */
+  startedPayload?: Record<string, unknown>;
+}
+
 async function startNewRun(
   db: AdminClient,
   flow: FlowRow,
-  input: DispatchInboundInput,
+  seed: StartRunSeed,
   nodes: Map<string, FlowNodeRow>,
 ): Promise<DispatchInboundResult> {
   // INSERT — partial unique index `idx_one_active_run_per_contact`
@@ -1271,10 +1298,12 @@ async function startNewRun(
       // a contact phone number each run their own flows independently.
       account_id: flow.account_id,
       // Audit: preserves the flow's author on the run row for log
-      // attribution.
+      // attribution. A manual run keeps it too — the firing agent is
+      // recorded on the `started` event instead, so this column keeps
+      // its documented invariant ("matches the parent flow.user_id").
       user_id: flow.user_id,
-      contact_id: input.contactId,
-      conversation_id: input.conversationId,
+      contact_id: seed.contactId,
+      conversation_id: seed.conversationId,
       status: "active",
       current_node_key: flow.entry_node_id,
     })
@@ -1293,7 +1322,8 @@ async function startNewRun(
   await logEvent(db, run.id, "started", flow.entry_node_id, {
     flow_id: flow.id,
     trigger_type: flow.trigger_type,
-    meta_message_id: input.message.meta_message_id,
+    meta_message_id: seed.metaMessageId,
+    ...seed.startedPayload,
   });
   // Bump the flow's execution counter — used by the builder UI to
   // surface "X runs since activation" on the flow card.
@@ -1318,4 +1348,159 @@ async function startNewRun(
     flow_run_id: run.id,
     outcome: outcome.outcome === "advanced" ? "started" : outcome.outcome,
   };
+}
+
+// ============================================================
+// Manual entry point — an agent fires a flow on demand from the
+// inbox, instead of waiting for a trigger to match an inbound.
+//
+// Deliberately separate from `dispatchInboundToFlows`: that function
+// answers "does this inbound advance or start something?" and its
+// semantics (idempotency on meta_message_id, entry-trigger matching)
+// make no sense for a click. What the two share is `startNewRun`,
+// which is why the seed above was extracted.
+// ============================================================
+
+export type StartManualRunOutcome =
+  | "started"
+  | "completed"
+  | "handed_off"
+  /** The contact already has an active run — one at a time, by index. */
+  | "run_in_progress"
+  /** Flow not found / not active / no entry node / wrong trigger. */
+  | "not_runnable"
+  | "run_error";
+
+export interface StartManualRunResult {
+  outcome: StartManualRunOutcome;
+  flow_run_id?: string;
+}
+
+export interface StartManualRunInput {
+  flowId: string;
+  accountId: string;
+  /** Agent who clicked. Recorded on the run's `started` event. */
+  userId: string;
+  contactId: string;
+  conversationId: string;
+}
+
+/**
+ * Start a flow run on behalf of an agent.
+ *
+ * Guards, in order: the flow exists in the account, is `active`, has an
+ * entry node, is either `manual` or `keyword` (see below), and the
+ * contact has no active run.
+ *
+ * Why `keyword` flows are allowed too: a manual click is an explicit
+ * instruction to run THIS flow now, and the alternative — telling the
+ * agent to retype the keyword in the chat — is both worse UX and
+ * indistinguishable from the customer typing it. `first_inbound_message`
+ * flows are refused: their semantics ("welcome a brand-new contact")
+ * are already spent by the time an agent is typing, so firing one
+ * half-way through a conversation would send the welcome script out of
+ * context.
+ *
+ * Does NOT touch `paused_by_agent`: that flag is set by
+ * `send-message.ts` when an agent replies, and it only pauses runs
+ * *suspended waiting for input*. A content package (sends only, ending
+ * at `end`) completes inside this call before the agent sends anything.
+ */
+export async function startManualFlowRun(
+  input: StartManualRunInput,
+): Promise<StartManualRunResult> {
+  const db = supabaseAdmin();
+  try {
+    const { data: flowRow, error: flowErr } = await db
+      .from("flows")
+      .select("*")
+      .eq("id", input.flowId)
+      .eq("account_id", input.accountId)
+      .maybeSingle();
+    if (flowErr) {
+      console.error("[flows] manual run: flow lookup failed:", flowErr.message);
+      return { outcome: "run_error" };
+    }
+    const flow = flowRow as FlowRow | null;
+    if (
+      !flow ||
+      flow.status !== "active" ||
+      !flow.entry_node_id ||
+      flow.trigger_type === "first_inbound_message"
+    ) {
+      return { outcome: "not_runnable" };
+    }
+
+    // The contact must belong to the account. `contactId` is
+    // caller-supplied and everything below writes through the
+    // service-role client, which bypasses RLS — so verify ownership
+    // before a single send can reach a foreign number (same argument
+    // as the automations engine's entry guard).
+    const [contact, conversation] = await Promise.all([
+      db
+        .from("contacts")
+        .select("id")
+        .eq("id", input.contactId)
+        .eq("account_id", input.accountId)
+        .maybeSingle(),
+      db
+        .from("conversations")
+        .select("id")
+        .eq("id", input.conversationId)
+        .eq("account_id", input.accountId)
+        .maybeSingle(),
+    ]);
+    if (!contact.data || !conversation.data) {
+      return { outcome: "not_runnable" };
+    }
+
+    const activeRun = await loadActiveRunForContact(
+      db,
+      input.accountId,
+      input.contactId,
+    );
+    if (activeRun) return { outcome: "run_in_progress" };
+
+    const nodes = await loadAllNodes(db, flow.id);
+    const result = await startNewRun(
+      db,
+      flow,
+      {
+        contactId: input.contactId,
+        conversationId: input.conversationId,
+        // Synthetic id: manual runs have no Meta message to key
+        // idempotency on. The `manual:` prefix keeps it recognisable in
+        // flow_run_events and can never collide with a real `wamid.`.
+        metaMessageId: `manual:${crypto.randomUUID()}`,
+        startedPayload: {
+          trigger_source: "manual",
+          started_by: input.userId,
+        },
+      },
+      nodes,
+    );
+
+    if (result.outcome === "duplicate_inbound_ignored") {
+      // startNewRun's 23505 catch means another start won the race.
+      return { outcome: "run_in_progress" };
+    }
+    if (!result.consumed) return { outcome: "run_error" };
+    return {
+      outcome:
+        result.outcome === "started"
+          ? "started"
+          : result.outcome === "handed_off"
+            ? "handed_off"
+            : result.outcome === "completed"
+              ? "completed"
+              : "run_error",
+      flow_run_id: result.flow_run_id,
+    };
+  } catch (err) {
+    console.error(
+      "[flows] startManualFlowRun threw:",
+      err instanceof Error ? err.message : err,
+    );
+    return { outcome: "run_error" };
+  }
 }

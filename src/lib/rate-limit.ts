@@ -195,6 +195,10 @@ export const RATE_LIMITS = {
   whatsappHealth: { limit: 30, windowMs: 60_000 },
   whatsappMedia: { limit: 240, windowMs: 60_000 },
   automationTrigger: { limit: 30, windowMs: 60_000 },
+  /** Manual flow run from the inbox, per user. A content package is a
+   *  handful of sends; 30/min is generous for an agent working a queue
+   *  and bounds a stuck double-click. */
+  flowRun: { limit: 30, windowMs: 60_000 },
 } as const;
 
 /** Test-only helper. Clears the in-memory state so unit tests don't

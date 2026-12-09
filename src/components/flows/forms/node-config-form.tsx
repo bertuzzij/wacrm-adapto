@@ -868,22 +868,26 @@ function useUserTags(): UserTag[] {
 // ============================================================
 
 interface SendMediaCfg {
-  media_type?: "image" | "video" | "document";
+  media_type?: "image" | "video" | "document" | "audio";
   media_url?: string;
   caption?: string;
   filename?: string;
   next_node_key?: string;
 }
 
-// Mirrors the bucket's allowed_mime_types from migration 016. Kept in
-// sync with the storage policy so the picker rejects unsupported files
-// before they hit the network rather than failing with a confusing
-// Supabase RLS / mime-type error.
+// Mirrors the bucket's allowed_mime_types from migration 016, plus the
+// audio set added in 099. Kept in sync with the storage policy so the
+// picker rejects unsupported files before they hit the network rather
+// than failing with a confusing Supabase RLS / mime-type error.
 const MEDIA_ACCEPT: Record<NonNullable<SendMediaCfg["media_type"]>, string> = {
   image: "image/png,image/jpeg,image/webp",
   video: "video/mp4,video/3gpp",
   document:
     "application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain",
+  // Meta accepts OGG/Opus (renders as a voice note), MP3, AAC, M4A and
+  // AMR. Opus is what the inbox recorder produces; the rest are here so
+  // an agent can upload a file exported from elsewhere.
+  audio: "audio/ogg,audio/mpeg,audio/aac,audio/mp4,audio/amr",
 };
 
 const FLOW_MEDIA_BUCKET = "flow-media";
@@ -958,6 +962,10 @@ function SendMediaForm({
               media_type: v as NonNullable<SendMediaCfg["media_type"]>,
               media_url: "",
               filename: "",
+              // Audio can't carry one; drop a caption authored for the
+              // previous kind so it doesn't sit invisible in the config
+              // and get rejected at send time.
+              ...(v === "audio" ? { caption: "" } : {}),
             });
           }}
         >
@@ -970,6 +978,7 @@ function SendMediaForm({
             <SelectItem value="document">
               {t("documentLabel")}
             </SelectItem>
+            <SelectItem value="audio">{t("audioLabel")}</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -1032,12 +1041,17 @@ function SendMediaForm({
         />
       </div>
 
-      <TextRow
-        label={t("captionLabel")}
-        value={cfg.caption ?? ""}
-        onChange={(v) => onUpdateConfig({ caption: v })}
-        rows={2}
-      />
+      {/* Audio carries no caption on WhatsApp — Meta rejects the send
+          with a 400, so the field is hidden rather than accepted and
+          silently dropped at runtime. */}
+      {mediaType !== "audio" && (
+        <TextRow
+          label={t("captionLabel")}
+          value={cfg.caption ?? ""}
+          onChange={(v) => onUpdateConfig({ caption: v })}
+          rows={2}
+        />
+      )}
 
       {isDocument && (
         <div>
