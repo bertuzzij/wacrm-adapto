@@ -179,6 +179,50 @@ export interface SetTagNodeConfig {
   next_node_key: string;
 }
 
+/**
+ * Writes a value captured earlier in the run onto the contact's record.
+ *
+ * The gap this closes: `collect_input` stores the answer in
+ * `flow_runs.vars` and nowhere else — the contact's own fields stay
+ * untouched, so a flow that asked "qual seu nome?" couldn't fill the
+ * lead's name. The only workaround was `set_tag` → a `tag_added`
+ * automation → `update_contact_field`, which meant every flow field
+ * needed an automation of its own.
+ *
+ * Two destinations, mirroring the automations engine's
+ * `update_contact_field`:
+ *   - `builtin`: one of the writable columns on `contacts`.
+ *   - `custom`: a `custom_fields` row (the "Dados do lead" catalog),
+ *     upserted into `contact_custom_values`.
+ *
+ * `value` is interpolated against `run.vars`, so `{{vars.nome}}` writes
+ * whatever the preceding `collect_input` captured. It is ALSO the
+ * literal fallback: a config with no placeholders writes the text
+ * itself, which covers "carimbe a data de hoje" style nodes.
+ */
+export interface SetFieldNodeConfig {
+  field_target: "builtin" | "custom";
+  /**
+   * `builtin`: 'name' | 'email' | 'company'.
+   * `custom`: the `custom_fields.id` UUID.
+   */
+  field_key: string;
+  /** Template; supports `{{vars.X}}`. */
+  value: string;
+  next_node_key: string;
+}
+
+/** Columns the flow engine is willing to write. */
+export const FLOW_WRITABLE_CONTACT_FIELDS = ["name", "email", "company"] as const;
+export type FlowWritableContactField =
+  (typeof FLOW_WRITABLE_CONTACT_FIELDS)[number];
+
+export function isWritableContactField(
+  value: string,
+): value is FlowWritableContactField {
+  return (FLOW_WRITABLE_CONTACT_FIELDS as readonly string[]).includes(value);
+}
+
 // Terminal nodes carry no config — they just stop the run.
 export type EndNodeConfig = Record<string, never>;
 
@@ -199,6 +243,7 @@ export type FlowNodeConfig =
   | { node_type: "collect_input"; config: CollectInputNodeConfig }
   | { node_type: "condition"; config: ConditionNodeConfig }
   | { node_type: "set_tag"; config: SetTagNodeConfig }
+  | { node_type: "set_field"; config: SetFieldNodeConfig }
   | { node_type: "handoff"; config: HandoffNodeConfig }
   | { node_type: "end"; config: EndNodeConfig };
 
@@ -386,6 +431,7 @@ export const AUTO_ADVANCING_NODE_TYPES: ReadonlySet<string> = new Set([
   "send_media",
   "condition",
   "set_tag",
+  "set_field",
 ]);
 
 export const MAX_NODES_PER_ADVANCE = 25;

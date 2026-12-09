@@ -42,6 +42,7 @@ import {
 import { decideFallback, resolveFallbackPolicy } from "./fallback";
 import { addContactTagAndDispatch } from "@/lib/contacts/tag-events";
 import { removeContactTag } from "@/lib/contacts/tag-write";
+import { validateFieldValue } from "@/adapto/lead-fields/rules";
 import { checkRunTimeout, markRunTimedOut, type RunTimeoutCheck } from "./timeout";
 import {
   type CollectInputNodeConfig,
@@ -56,7 +57,9 @@ import {
   type SendListNodeConfig,
   type SendMediaNodeConfig,
   type SendMessageNodeConfig,
+  type SetFieldNodeConfig,
   type SetTagNodeConfig,
+  isWritableContactField,
   type StartNodeConfig,
   type KeywordTriggerConfig,
   AUTO_ADVANCING_NODE_TYPES,
@@ -492,6 +495,110 @@ async function sendListAndSuspend(
   return { outcome: "advanced", node_key: node.node_key };
 }
 
+/**
+ * `set_field` — write an interpolated value onto the contact.
+ *
+ * Two destinations, and each has its own tenancy check because this
+ * runs through the service-role client (RLS is off the table):
+ *
+ *   - builtin columns: `contacts` is scoped by `account_id` on the
+ *     UPDATE itself.
+ *   - custom fields: the field definition must belong to the run's
+ *     account before anything is upserted. `contact_custom_values`
+ *     carries no `account_id` at all, so an unchecked id would let a
+ *     forged `field_key` overwrite another tenant's contact value.
+ *
+ * Custom values are normalised through `validateFieldValue` — the same
+ * function the lead-fields panel uses on user input — so a flow can't
+ * write "abc" into a number field or a stale choice into a select. A
+ * value the field's own rules reject is logged and skipped, never
+ * clamped into something the agent didn't ask for.
+ */
+async function writeContactField(
+  db: AdminClient,
+  run: FlowRunRow,
+  cfg: SetFieldNodeConfig,
+  nodeKey: string,
+): Promise<void> {
+  if (!run.contact_id) {
+    await logEvent(db, run.id, "error", nodeKey, {
+      reason: "set_field_no_contact",
+    });
+    return;
+  }
+
+  const value = interpolateVars(cfg.value ?? "", run.vars).trim();
+
+  if (cfg.field_target === "builtin") {
+    if (!isWritableContactField(cfg.field_key)) {
+      await logEvent(db, run.id, "error", nodeKey, {
+        reason: "set_field_not_writable",
+        field: cfg.field_key,
+      });
+      return;
+    }
+    const { error } = await db
+      .from("contacts")
+      .update({ [cfg.field_key]: value, updated_at: new Date().toISOString() })
+      .eq("id", run.contact_id)
+      .eq("account_id", run.account_id);
+    if (error) throw new Error(error.message);
+    await logEvent(db, run.id, "node_entered", nodeKey, {
+      saved: cfg.field_key,
+      value_length: value.length,
+    });
+    return;
+  }
+
+  // custom
+  const { data: field, error: fieldErr } = await db
+    .from("custom_fields")
+    .select("id, field_name, field_type, field_options, is_required")
+    .eq("id", cfg.field_key)
+    .eq("account_id", run.account_id)
+    .maybeSingle();
+  if (fieldErr) throw new Error(fieldErr.message);
+  if (!field) {
+    await logEvent(db, run.id, "error", nodeKey, {
+      reason: "set_field_unknown_field",
+      field: cfg.field_key,
+    });
+    return;
+  }
+
+  const check = validateFieldValue(
+    field as Parameters<typeof validateFieldValue>[0],
+    value,
+  );
+  if (!check.ok) {
+    // `required` is the one reason worth swallowing quietly: an empty
+    // answer to an optional prompt should leave the field alone, not
+    // fail the run.
+    await logEvent(db, run.id, "error", nodeKey, {
+      reason: "set_field_invalid",
+      field: cfg.field_key,
+      validation: check.reason,
+      value_length: value.length,
+    });
+    return;
+  }
+
+  const { error: upsertErr } = await db.from("contact_custom_values").upsert(
+    {
+      contact_id: run.contact_id,
+      custom_field_id: field.id,
+      value: check.value,
+    },
+    { onConflict: "contact_id,custom_field_id" },
+  );
+  if (upsertErr) throw new Error(upsertErr.message);
+
+  await logEvent(db, run.id, "node_entered", nodeKey, {
+    saved: `custom:${field.field_name}`,
+    value_length: check.value.length,
+  });
+}
+
 async function executeHandoff(
   db: AdminClient,
   run: FlowRunRow,
@@ -812,6 +919,21 @@ async function advanceFromNodeKey(
         // strand the customer mid-flow.
         await logEvent(db, run.id, "error", node.node_key, {
           reason: "set_tag_failed",
+          detail: err instanceof Error ? err.message : String(err),
+        });
+      }
+      currentKey = cfg.next_node_key;
+      continue;
+    }
+    if (node.node_type === "set_field") {
+      const cfg = node.config as unknown as SetFieldNodeConfig;
+      try {
+        await writeContactField(db, run, cfg, node.node_key);
+      } catch (err) {
+        // Same contract as set_tag: a field-write failure must not
+        // strand the customer mid-conversation.
+        await logEvent(db, run.id, "error", node.node_key, {
+          reason: "set_field_failed",
           detail: err instanceof Error ? err.message : String(err),
         });
       }

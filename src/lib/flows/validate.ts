@@ -785,6 +785,63 @@ function validateNode(
       break;
     }
 
+    case "set_field": {
+      const cfg = node.config as {
+        field_target?: "builtin" | "custom";
+        field_key?: string;
+        value?: string;
+        next_node_key?: string;
+      };
+      if (!cfg.field_target || !["builtin", "custom"].includes(cfg.field_target)) {
+        issues.push({
+          severity: "error",
+          scope: "node",
+          node_key: node.node_key,
+          field: "field_target",
+          message: t("setFieldNeedsTarget"),
+        });
+      }
+      if (!cfg.field_key) {
+        issues.push({
+          severity: "error",
+          scope: "node",
+          node_key: node.node_key,
+          field: "field_key",
+          message: t("setFieldNeedsField"),
+        });
+      }
+      // An empty value would wipe the field on every run — almost
+      // certainly not what the author meant, and hard to notice after
+      // the fact (the contact just goes blank).
+      if (!cfg.value || !cfg.value.trim()) {
+        issues.push({
+          severity: "error",
+          scope: "node",
+          node_key: node.node_key,
+          field: "value",
+          message: t("setFieldNeedsValue"),
+        });
+      }
+      if (!cfg.next_node_key) {
+        issues.push({
+          severity: "error",
+          scope: "node",
+          node_key: node.node_key,
+          field: "next_node_key",
+          message: t("setFieldNeedsNext"),
+        });
+      } else if (!knownKeys.has(cfg.next_node_key)) {
+        issues.push({
+          severity: "error",
+          scope: "node",
+          node_key: node.node_key,
+          field: "next_node_key",
+          message: t("setFieldMissingNext", { key: cfg.next_node_key }),
+        });
+      }
+      break;
+    }
+
     case "set_tag": {
       const cfg = node.config as {
         mode?: "add" | "remove";
@@ -879,6 +936,10 @@ function outgoingEdges(node: NodeInput): string[] {
     case "send_message":
     case "send_media":
     case "collect_input":
+    case "set_field": {
+      const cfg = node.config as { next_node_key?: string };
+      return cfg.next_node_key ? [cfg.next_node_key] : [];
+    }
     case "set_tag": {
       const cfg = node.config as { next_node_key?: string };
       return cfg.next_node_key ? [cfg.next_node_key] : [];

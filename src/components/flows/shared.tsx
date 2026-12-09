@@ -25,6 +25,7 @@ import {
   MessageCircle,
   Paperclip,
   PlayCircle,
+  Save,
   Tag,
   UserPlus,
   Workflow,
@@ -49,6 +50,7 @@ export type NodeType =
   | 'collect_input'
   | 'condition'
   | 'set_tag'
+  | 'set_field'
   | 'handoff'
   | 'end';
 
@@ -145,6 +147,12 @@ export const NODE_META: Record<
     color: 'text-pink-400',
     category: 'logic',
   },
+  set_field: {
+    slugSeed: 'Save to lead',
+    icon: Save,
+    color: 'text-lime-400',
+    category: 'logic',
+  },
   handoff: {
     slugSeed: 'Handoff to agent',
     icon: UserPlus,
@@ -195,6 +203,7 @@ const NODE_HUE: Record<NodeType, { l: number; c: number; h: number }> = {
   collect_input: { l: 0.65, c: 0.1, h: 185 }, // teal — capture
   condition: { l: 0.72, c: 0.15, h: 65 }, // amber — a fork in the road
   set_tag: { l: 0.65, c: 0.15, h: 350 }, // pink
+  set_field: { l: 0.66, c: 0.15, h: 128 }, // lime — writes data
   handoff: { l: 0.65, c: 0.17, h: 16 }, // rose — hands off
   end: { l: 0.55, c: 0.01, h: 260 }, // neutral grey — terminal
 };
@@ -409,6 +418,25 @@ export function summarizeNode(
       return tagId
         ? t ? t('tagPicked', { mode, tag: tagId.slice(0, 8) }) : `${mode} tag ${tagId.slice(0, 8)}…`
         : t ? t('tagNone', { mode }) : `${mode} tag (none picked)`;
+    }
+    case 'set_field': {
+      const target = cfg.field_target === 'builtin' ? 'builtin' : 'custom';
+      const value = typeof cfg.value === 'string' ? cfg.value : '';
+      // The custom field's NAME isn't in the config (only its UUID),
+      // and summarising must stay synchronous — so show the value,
+      // which is what the author actually wrote, and let the UUID
+      // prefix disambiguate two set_field nodes.
+      const key = typeof cfg.field_key === 'string' ? cfg.field_key : '';
+      const field =
+        target === 'builtin'
+          ? key || '—'
+          : key
+            ? `…${key.slice(0, 8)}`
+            : '—';
+      if (!value) return null;
+      return t
+        ? t('setFieldTo', { field, value: truncate(value, 40) })
+        : `→ ${field}: ${truncate(value, 40)}`;
     }
     case 'handoff': {
       const note = typeof cfg.note === 'string' ? cfg.note : '';

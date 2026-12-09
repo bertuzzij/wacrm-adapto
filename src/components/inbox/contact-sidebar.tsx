@@ -23,6 +23,7 @@ import { ConversationSummaryPanel } from "@/adapto/inbox/conversation-summary/co
 import { ContactNotesPanel } from "@/adapto/inbox/contact-notes-panel";
 import { ContactSidebarTabs } from "@/adapto/lead-fields/components/sidebar-tabs";
 import { LeadFieldsPanel } from "@/adapto/lead-fields/components/lead-fields-panel";
+import { FlowAnswersPanel } from "@/adapto/lead-fields/components/flow-answers-panel";
 import { useLeadFieldsCatalog } from "@/adapto/lead-fields/use-lead-fields-catalog";
 
 interface ContactSidebarProps {
@@ -47,6 +48,9 @@ export function ContactSidebar({
   const { hasModule } = useEntitlements();
   const pipelinesEnabled = hasModule("pipelines");
   const aiAgentsEnabled = hasModule("ai_agents");
+  // Sem o módulo de Fluxos, nenhuma resposta pode existir — a aba seria
+  // sempre vazia, e a rota de leitura devolveria 403.
+  const flowsEnabled = hasModule("flows");
   const leadFieldsCatalog = useLeadFieldsCatalog();
   const [copied, setCopied] = useState(false);
   const [deals, setDeals] = useState<Deal[]>([]);
@@ -141,6 +145,10 @@ export function ContactSidebar({
             <LeadFieldsPanel contactId={contact.id} contactName={displayName} />
           ) : null
         }
+        answersTab={
+          flowsEnabled ? <FlowAnswersPanel contactId={contact.id} /> : null
+        }
+        answersBadge={null}
         contactTab={
           <div className="min-w-0 p-4">
           {/* Contact Info */}

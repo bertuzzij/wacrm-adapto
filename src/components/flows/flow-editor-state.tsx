@@ -220,6 +220,16 @@ export function defaultConfigFor(type: NodeType): Record<string, unknown> {
       };
     case "set_tag":
       return { mode: "add", tag_id: "", next_node_key: "" };
+    case "set_field":
+      // `custom` is the likelier destination (a "Dados do lead" field),
+      // and the empty key makes the validator point at the picker
+      // before anything can be saved.
+      return {
+        field_target: "custom",
+        field_key: "",
+        value: "",
+        next_node_key: "",
+      };
     case "handoff":
       return { note: "" };
     case "end":

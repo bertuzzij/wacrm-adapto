@@ -46,6 +46,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { createClient as createBrowserClient } from "@/lib/supabase/client";
 import { uploadAccountMedia, MEDIA_MAX_BYTES } from "@/lib/storage/upload-media";
 import { slugify, type BuilderNode } from "../shared";
 import { NextNodeRow, NodeKeySelect, TextRow } from "./fields";
@@ -189,6 +190,17 @@ export function NodeConfigForm({
       return (
         <SetTagForm
           cfg={cfg as SetTagCfg}
+          allNodes={allNodes}
+          currentKey={node.node_key}
+          onUpdateConfig={onUpdateConfig}
+          t={t}
+        />
+      );
+
+    case "set_field":
+      return (
+        <SetFieldForm
+          cfg={cfg as SetFieldCfg}
           allNodes={allNodes}
           currentKey={node.node_key}
           onUpdateConfig={onUpdateConfig}
@@ -861,6 +873,179 @@ function useUserTags(): UserTag[] {
     };
   }, []);
   return tags;
+}
+
+// ============================================================
+// set_field
+// ============================================================
+
+interface SetFieldCfg {
+  field_target?: "builtin" | "custom";
+  field_key?: string;
+  value?: string;
+  next_node_key?: string;
+}
+
+/**
+ * The account's "Dados do lead" catalog, for the destination picker.
+ *
+ * Read through the browser client rather than a bespoke API route:
+ * `custom_fields` already has an RLS policy scoped to the account, and
+ * the settings page and the inbox panel read it the same way. Archived
+ * (`is_active = false`) fields are excluded — writing to one is almost
+ * never intended, and the contact-side panel no longer shows it.
+ */
+function useLeadFieldCatalog(): { id: string; name: string }[] {
+  const [fields, setFields] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const supabase = createBrowserClient();
+        const { data, error } = await supabase
+          .from("custom_fields")
+          .select("id, field_name, is_active, applies_to")
+          .order("sort_order", { ascending: true })
+          .order("field_name", { ascending: true });
+        if (error || cancelled) return;
+        setFields(
+          (data ?? [])
+            .filter(
+              (row) =>
+                (row as { is_active?: boolean }).is_active !== false &&
+                (row as { applies_to?: string }).applies_to !== "deal",
+            )
+            .map((row) => ({
+              id: String((row as { id: string }).id),
+              name: String((row as { field_name: string }).field_name ?? ""),
+            })),
+        );
+      } catch {
+        // Catalog unavailable — the picker shows its empty state and
+        // the raw UUID field stays available.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return fields;
+}
+
+function SetFieldForm({
+  cfg,
+  allNodes,
+  currentKey,
+  onUpdateConfig,
+  t,
+}: {
+  cfg: SetFieldCfg;
+  allNodes: BuilderNode[];
+  currentKey: string;
+  onUpdateConfig: (patch: Record<string, unknown>) => void;
+  t: ReturnType<typeof useTranslations>;
+}) {
+  const fields = useLeadFieldCatalog();
+  const target = cfg.field_target ?? "custom";
+
+  return (
+    <>
+      <div>
+        <label className="mb-1 block text-xs text-muted-foreground">
+          {t("setFieldTargetLabel")}
+        </label>
+        <Select
+          value={target}
+          onValueChange={(v) =>
+            onUpdateConfig({
+              field_target: v as SetFieldCfg["field_target"],
+              // The key's meaning changes with the target — a custom
+              // field UUID is not a valid `contacts` column and vice
+              // versa, so keeping the old one would fail at send time.
+              field_key: "",
+            })
+          }
+        >
+          <SelectTrigger className="bg-muted">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="builtin">{t("setFieldTargetBuiltin")}</SelectItem>
+            <SelectItem value="custom">{t("setFieldTargetCustom")}</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div>
+        <label className="mb-1 block text-xs text-muted-foreground">
+          {target === "builtin"
+            ? t("setFieldBuiltinLabel")
+            : t("setFieldCustomLabel")}
+        </label>
+        {target === "builtin" ? (
+          <Select
+            value={cfg.field_key ?? ""}
+            onValueChange={(v) => onUpdateConfig({ field_key: v })}
+          >
+            <SelectTrigger className="bg-muted">
+              <SelectValue placeholder={t("setFieldCustomPlaceholder")} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="name">{t("builtinName")}</SelectItem>
+              <SelectItem value="email">{t("builtinEmail")}</SelectItem>
+              <SelectItem value="company">{t("builtinCompany")}</SelectItem>
+            </SelectContent>
+          </Select>
+        ) : fields.length > 0 ? (
+          <Select
+            value={cfg.field_key ?? ""}
+            onValueChange={(v) => onUpdateConfig({ field_key: v })}
+          >
+            <SelectTrigger className="bg-muted">
+              <SelectValue placeholder={t("setFieldCustomPlaceholder")} />
+            </SelectTrigger>
+            <SelectContent>
+              {fields.map((f) => (
+                <SelectItem key={f.id} value={f.id}>
+                  {f.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : (
+          <p className="rounded-md border border-dashed border-border bg-muted/40 px-3 py-2 text-[11px] text-muted-foreground">
+            {t("setFieldCustomEmpty")}
+          </p>
+        )}
+      </div>
+
+      <div>
+        <label className="mb-1 block text-xs text-muted-foreground">
+          {t("setFieldValueLabel")}
+        </label>
+        <Input
+          value={cfg.value ?? ""}
+          onChange={(e) => onUpdateConfig({ value: e.target.value })}
+          placeholder="{{vars.nome}}"
+          className="bg-muted font-mono text-xs"
+        />
+        <p className="mt-1 text-[10px] text-muted-foreground">
+          {/* The placeholder is passed as a value, not written into the
+              catalogue: literal `{{…}}` is ICU-hostile and would render
+              as a raw keypath. */}
+          {t("setFieldValueHelp", { example: "{{vars.nome}}" })}
+        </p>
+      </div>
+
+      <NextNodeRow
+        value={cfg.next_node_key ?? ""}
+        allNodes={allNodes}
+        currentKey={currentKey}
+        onChange={(v) => onUpdateConfig({ next_node_key: v })}
+        label={t("advanceAfterCapture")}
+      />
+    </>
+  );
 }
 
 // ============================================================

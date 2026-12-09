@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { User, Sparkles } from 'lucide-react';
+import { MessageSquareText, User, Sparkles } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -19,6 +19,15 @@ export interface ContactSidebarTabsProps {
   leadBadge?: string | null;
   /** Rótulo curto da aba de contato, quando o catálogo existe. */
   showContactTabLabel?: boolean;
+  /**
+   * Aba "Respostas" — variáveis que os fluxos capturaram para este
+   * contato. Independente do catálogo de campos: uma conta sem "Dados
+   * do lead" ainda pode ter fluxos com `collect_input`, então esta aba
+   * aparece sozinha quando é passada.
+   */
+  answersTab?: ReactNode;
+  /** Quantas respostas, para o selo. `null`/ausente esconde. */
+  answersBadge?: string | null;
 }
 
 /**
@@ -35,13 +44,14 @@ export function ContactSidebarTabs({
   leadTab,
   leadBadge = null,
   showContactTabLabel = false,
+  answersTab,
+  answersBadge = null,
 }: ContactSidebarTabsProps) {
   const t = useTranslations('Inbox.sidebar.leadFields');
 
-  // Sem catálogo de campos configurado, uma barra de abas com uma
-  // aba vazia só ocupa altura. O chamador simplesmente não passa
-  // `leadTab` e o layout volta a ser o de sempre.
-  if (!leadTab) {
+  // Sem nenhuma aba extra, a barra volta ao layout antigo — uma casca
+  // de abas com um único painel só ocuparia altura.
+  if (!leadTab && !answersTab) {
     return <>{contactTab}</>;
   }
 
@@ -61,18 +71,34 @@ export function ContactSidebarTabs({
           <User className="h-3 w-3" />
           {showContactTabLabel ? t('tabContact') : null}
         </TabsTrigger>
-        <TabsTrigger
-          value="lead"
-          className="h-7 gap-1 px-2 text-[11px] font-medium data-active:text-primary"
-        >
-          <Sparkles className="h-3 w-3" />
-          {t('tabLead')}
-          {leadBadge ? (
-            <span className="ml-0.5 rounded-full bg-primary/15 px-1 text-[9px] font-semibold text-primary tabular-nums">
-              {leadBadge}
-            </span>
-          ) : null}
-        </TabsTrigger>
+        {leadTab ? (
+          <TabsTrigger
+            value="lead"
+            className="h-7 gap-1 px-2 text-[11px] font-medium data-active:text-primary"
+          >
+            <Sparkles className="h-3 w-3" />
+            {t('tabLead')}
+            {leadBadge ? (
+              <span className="ml-0.5 rounded-full bg-primary/15 px-1 text-[9px] font-semibold text-primary tabular-nums">
+                {leadBadge}
+              </span>
+            ) : null}
+          </TabsTrigger>
+        ) : null}
+        {answersTab ? (
+          <TabsTrigger
+            value="answers"
+            className="h-7 gap-1 px-2 text-[11px] font-medium data-active:text-primary"
+          >
+            <MessageSquareText className="h-3 w-3" />
+            {t('tabAnswers')}
+            {answersBadge ? (
+              <span className="ml-0.5 rounded-full bg-primary/15 px-1 text-[9px] font-semibold text-primary tabular-nums">
+                {answersBadge}
+              </span>
+            ) : null}
+          </TabsTrigger>
+        ) : null}
       </TabsList>
 
       {/* `keepMounted` na aba de contato: sem isso o Base UI desmonta o
@@ -87,9 +113,23 @@ export function ContactSidebarTabs({
         {contactTab}
       </TabsContent>
 
-      <TabsContent value="lead" className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-        <div className="min-w-0 p-4">{leadTab}</div>
-      </TabsContent>
+      {leadTab ? (
+        <TabsContent
+          value="lead"
+          className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
+        >
+          <div className="min-w-0 p-4">{leadTab}</div>
+        </TabsContent>
+      ) : null}
+
+      {answersTab ? (
+        <TabsContent
+          value="answers"
+          className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
+        >
+          <div className="min-w-0 p-4">{answersTab}</div>
+        </TabsContent>
+      ) : null}
     </Tabs>
   );
 }
