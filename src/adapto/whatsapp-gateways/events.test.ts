@@ -451,4 +451,61 @@ describe('processAstraEvent — inbound messages, LID, groups, media, interactiv
     expect(h.webhookPost).not.toHaveBeenCalled()
     expect(warn).toHaveBeenCalledTimes(6)
   })
+
+  // Regressão: o AstraCalls entrega mensagens de protocolo do WhatsApp com
+  // `type: "unknown"` e `raw` preenchido. Sem o filtro, cada uma virava uma
+  // bolha "[WhatsApp: unknown]" na conversa (`lastType` "unknown" também
+  // aparece na lista de chats do gateway).
+  it('drops WhatsApp protocol payloads instead of forwarding "[WhatsApp: unknown]"', async () => {
+    const protocolPayloads = [
+      { protocolMessage: { type: 'HISTORY_SYNC_NOTIFICATION', historySyncNotification: { progress: 100 } } },
+      { protocolMessage: { type: 'APP_STATE_SYNC_KEY_SHARE' } },
+      { messageContextInfo: {}, senderKeyDistributionMessage: { groupID: '5516997222644-1612366296@g.us' } },
+      { pinInChatMessage: { key: { ID: '3EB0' }, type: 'PIN_FOR_ALL' } },
+    ]
+
+    for (const [index, raw] of protocolPayloads.entries()) {
+      await processAstraEvent({
+        type: 'message',
+        timestamp: '2026-12-07T12:00:00Z',
+        data: {
+          session: 'sess-1',
+          id: `3EB0PROTO${index}`,
+          chat: '5511988887777@s.whatsapp.net',
+          sender: '5511988887777@s.whatsapp.net',
+          fromMe: false,
+          type: 'unknown',
+          timestamp: 1_765_000_000_000,
+          raw,
+        },
+      }, BINDING, `deliv-proto-${index}`)
+    }
+
+    expect(h.webhookPost).not.toHaveBeenCalled()
+  })
+
+  // O contrapeso: `messageContextInfo` acompanha mensagens reais com
+  // frequência. Descartar por causa dele apagaria conversas inteiras.
+  it('still forwards real text that carries messageContextInfo', async () => {
+    await processAstraEvent({
+      type: 'message',
+      timestamp: '2026-12-07T12:00:00Z',
+      data: {
+        session: 'sess-1',
+        id: '3EB0REAL1',
+        chat: '5511988887777@s.whatsapp.net',
+        sender: '5511988887777@s.whatsapp.net',
+        fromMe: false,
+        type: 'text',
+        timestamp: 1_765_000_000_000,
+        raw: {
+          messageContextInfo: { deviceListMetadataVersion: 2 },
+          extendedTextMessage: { text: 'mensagem de verdade' },
+        },
+      },
+    }, BINDING, 'deliv-real-ctx')
+
+    const { value } = await forwardedBody()
+    expect(value.messages[0]).toMatchObject({ type: 'text' })
+  })
 })

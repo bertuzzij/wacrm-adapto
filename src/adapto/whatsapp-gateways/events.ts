@@ -9,6 +9,7 @@ import { matchOpenPromptFast } from '@/adapto/webhook-perf/open-prompt'
 import { parseAppSecrets } from '@/lib/whatsapp/webhook-signature'
 import { astraBareMessageId, astraMediaId, astraPhone, fetchAstraGroupName } from './astracalls'
 import { syncCallRecordingFromWebhook } from '@/adapto/whatsapp-calls/server'
+import { describeUnsupportedType, isProtocolNoise } from './message-classify'
 import { gatewayDb, type GatewayBinding } from './server'
 import { normalizeLid } from '@/adapto/waha-lid/extract'
 
@@ -126,7 +127,10 @@ function receivedContent(event: AstraEvent, id: string): Record<string, unknown>
   if (type === 'location' && typeof location.degreesLatitude === 'number' && typeof location.degreesLongitude === 'number') {
     return { type, location: { latitude: location.degreesLatitude, longitude: location.degreesLongitude, name: location.name, address: location.address } }
   }
-  return { type: 'text', text: { body: text || `[WhatsApp: ${type}]` } }
+  // Tipos que o WhatsApp entrega e o CRM ainda não renderiza com anexo
+  // (contato, enquete) chegam aqui sem texto. O rótulo é legível em vez do
+  // cru `[WhatsApp: unknown]` que aparecia na conversa.
+  return { type: 'text', text: { body: text || describeUnsupportedType(type) } }
 }
 
 async function openPromptForAstra(accountId: string, phone: string): Promise<ReplyOption[] | null> {
@@ -324,6 +328,17 @@ export async function processAstraEvent(event: AstraEvent, binding: GatewayBindi
       content = { type: 'interactive', interactive: { type: 'button_reply', button_reply: picked } }
     } else {
       if (!id) return
+      // Mensagens de protocolo do WhatsApp (sincronização de histórico,
+      // distribuição de chave de grupo, estado da conversa) chegam com
+      // `type: "unknown"` e não têm conteúdo exibível. Sem este descarte
+      // elas viram uma bolha "[WhatsApp: unknown]" numa conversa que nunca
+      // recebeu nada de fato.
+      //
+      // Só decidimos quando o payload cru veio de fato: eventos sem `raw`
+      // (texto plano já normalizado pelo gateway) têm `type` próprio e não
+      // podem ser julgados por ausência de chaves.
+      const rawPayload = object(data.raw)
+      if (Object.keys(rawPayload).length > 0 && isProtocolNoise(unwrapRawMessage(rawPayload))) return
       content = receivedContent(event, id)
       if (!group && data.fromMe !== true && content.type === 'text') {
         const bodyText = string(object(content.text).body)
