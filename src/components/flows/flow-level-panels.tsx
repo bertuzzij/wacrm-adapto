@@ -95,7 +95,14 @@ export function FlowTriggerPanel({
 }) {
   const body = (
     <>
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      {/* One column until there's genuinely room for two. The list view
+          renders this at page width (md:grid-cols-2 fits); the canvas
+          renders the same component inside a narrow sheet, where two
+          half-width columns squeeze the 361px trigger until it overlaps
+          the keywords field beside it. Container queries express that
+          honestly, where a viewport breakpoint can't. */}
+      <div className="@container">
+        <div className="grid grid-cols-1 gap-3 @md:grid-cols-2">
         <div>
           <label className="text-muted-foreground mb-1 block text-xs">
             {t("whenLabel")}
@@ -111,7 +118,7 @@ export function FlowTriggerPanel({
               }))
             }
           >
-            <SelectTrigger className="bg-muted">
+            <SelectTrigger className="bg-muted max-w-full data-[size=default]:h-auto data-[size=default]:min-h-8 data-[size=default]:whitespace-normal *:data-[slot=select-value]:line-clamp-none">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -146,6 +153,7 @@ export function FlowTriggerPanel({
             />
           </div>
         )}
+        </div>
       </div>
       {triggerIssues.length > 0 && (
         <div className="mt-3 flex flex-col gap-1">
