@@ -163,6 +163,17 @@ BEGIN
     RAISE EXCEPTION 'anon can execute dashboard_overview — migration 059 grants are wrong';
   END IF;
 
+  -- 098. Same two failure modes this file exists for: a function whose
+  -- body referenced a renamed object would still be created as long as
+  -- the signature parses, and a missing REVOKE silently hands the
+  -- numbers to anon.
+  IF to_regprocedure('public.dashboard_insights(integer,text,text,text,timestamp with time zone,timestamp with time zone,text)') IS NULL THEN
+    RAISE EXCEPTION 'public.dashboard_insights(...) is missing — migration 098 did not apply';
+  END IF;
+  IF has_function_privilege('anon', 'public.dashboard_insights(integer,text,text,text,timestamp with time zone,timestamp with time zone,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'anon can execute dashboard_insights — migration 098 grants are wrong';
+  END IF;
+
   RAISE NOTICE 'schema verification passed';
 END
 $$;
