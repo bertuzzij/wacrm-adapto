@@ -852,6 +852,23 @@
           "url": "Invalid link",
           "choice": "Pick one of the options",
           "too_long": "Text is too long"
+        },
+        "tabAnswers": "Answers"
+      },
+      "flowAnswers": {
+        "empty": "No flow has captured answers from this contact yet.",
+        "loadFailed": "Could not load the answers.",
+        "unknownFlow": "Flow",
+        "openRun": "Open run history",
+        "blank": "(empty)",
+        "status": {
+          "active": "Running",
+          "completed": "Completed",
+          "handed_off": "Handed off",
+          "timed_out": "Timed out",
+          "paused_by_agent": "Paused",
+          "cancelled": "Cancelled",
+          "failed": "Failed"
         }
       }
     },
@@ -1988,7 +2005,19 @@
         "fileTooLarge": "File is {size} MB — limit is 16 MB.",
         "defaultOptionTitle": "Option",
         "optionN": "Option {n}",
-        "audioLabel": "Audio (OGG, MP3, AAC, M4A, AMR)"
+        "audioLabel": "Audio (OGG, MP3, AAC, M4A, AMR)",
+        "setFieldTargetLabel": "Destination",
+        "setFieldTargetBuiltin": "Lead field (name, email, company)",
+        "setFieldTargetCustom": "Custom field (Dados do lead)",
+        "setFieldBuiltinLabel": "Which field",
+        "setFieldCustomLabel": "Custom field",
+        "setFieldCustomPlaceholder": "Choose a field",
+        "setFieldCustomEmpty": "No custom fields yet. Create one in Configurações → Dados do lead.",
+        "setFieldValueLabel": "Value to save",
+        "setFieldValueHelp": "Use {example} to write an answer captured earlier.",
+        "builtinName": "Name",
+        "builtinEmail": "Email",
+        "builtinCompany": "Company"
       },
       "categories": {
         "messaging": "Messaging",
@@ -2035,6 +2064,10 @@
         "end": {
           "label": "End",
           "blurb": "Ends the flow"
+        },
+        "set_field": {
+          "label": "Save to lead",
+          "blurb": "Writes a captured answer onto the contact record"
         }
       }
     },
@@ -2076,7 +2109,8 @@
       "modeAdd": "Add",
       "modeRemove": "Remove",
       "tagPicked": "{mode} tag {tag}…",
-      "tagNone": "{mode} tag (none picked)"
+      "tagNone": "{mode} tag (none picked)",
+      "setFieldTo": "→ {field}: {value}"
     },
     "header": {
       "backToFlows": "Back to Flows",
@@ -3437,7 +3471,12 @@
       "setTagNeedsTag": "Set-tag needs a tag to apply.",
       "setTagNeedsNext": "Set-tag must point to a next node.",
       "setTagMissingNext": "Set-tag points to non-existent node \"{key}\".",
-      "unknownNodeType": "Unknown node type \"{type}\"."
+      "unknownNodeType": "Unknown node type \"{type}\".",
+      "setFieldNeedsTarget": "Save-to-lead needs a destination (lead field or custom field).",
+      "setFieldNeedsField": "Save-to-lead needs a field to write to.",
+      "setFieldNeedsValue": "Save-to-lead needs a value (an empty value would wipe the field).",
+      "setFieldNeedsNext": "Save-to-lead must point to a next node.",
+      "setFieldMissingNext": "Save-to-lead points to non-existent node \"{key}\"."
     },
     "automations": {
       "needsStep": "active automations need at least one step",

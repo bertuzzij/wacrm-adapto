@@ -852,6 +852,23 @@
           "url": "잘못된 링크",
           "choice": "옵션 중 하나를 선택하세요",
           "too_long": "텍스트가 너무 깁니다"
+        },
+        "tabAnswers": "응답"
+      },
+      "flowAnswers": {
+        "empty": "이 연락처에서 플로우가 수집한 응답이 아직 없습니다.",
+        "loadFailed": "응답을 불러오지 못했습니다.",
+        "unknownFlow": "플로우",
+        "openRun": "실행 기록 열기",
+        "blank": "(비어 있음)",
+        "status": {
+          "active": "진행 중",
+          "completed": "완료",
+          "handed_off": "이관됨",
+          "timed_out": "시간 초과",
+          "paused_by_agent": "일시 중지",
+          "cancelled": "취소됨",
+          "failed": "실패"
         }
       }
     },
@@ -1988,7 +2005,19 @@
         "fileTooLarge": "파일이 {size}MB입니다 — 제한은 16MB입니다.",
         "defaultOptionTitle": "옵션",
         "optionN": "옵션 {n}",
-        "audioLabel": "오디오 (OGG, MP3, AAC, M4A, AMR)"
+        "audioLabel": "오디오 (OGG, MP3, AAC, M4A, AMR)",
+        "setFieldTargetLabel": "대상",
+        "setFieldTargetBuiltin": "리드 필드 (이름, 이메일, 회사)",
+        "setFieldTargetCustom": "사용자 지정 필드 (Dados do lead)",
+        "setFieldBuiltinLabel": "어떤 필드",
+        "setFieldCustomLabel": "사용자 지정 필드",
+        "setFieldCustomPlaceholder": "필드 선택",
+        "setFieldCustomEmpty": "사용자 지정 필드가 없습니다. 설정 → Dados do lead에서 만드세요.",
+        "setFieldValueLabel": "저장할 값",
+        "setFieldValueHelp": "이전에 수집한 응답은 {example}로 기록합니다.",
+        "builtinName": "이름",
+        "builtinEmail": "이메일",
+        "builtinCompany": "회사"
       },
       "categories": {
         "messaging": "메시징",
@@ -2035,6 +2064,10 @@
         "end": {
           "label": "종료",
           "blurb": "플로우를 종료합니다"
+        },
+        "set_field": {
+          "label": "리드에 저장",
+          "blurb": "수집한 응답을 연락처 정보에 기록합니다"
         }
       }
     },
@@ -2076,7 +2109,8 @@
       "modeAdd": "추가",
       "modeRemove": "제거",
       "tagPicked": "{tag} 태그 {mode}…",
-      "tagNone": "태그 {mode} (선택된 태그 없음)"
+      "tagNone": "태그 {mode} (선택된 태그 없음)",
+      "setFieldTo": "→ {field}: {value}"
     },
     "header": {
       "backToFlows": "플로우로 돌아가기",
@@ -3437,7 +3471,12 @@
       "setTagNeedsTag": "연락처 태그 지정에는 적용할 태그가 필요합니다.",
       "setTagNeedsNext": "연락처 태그 지정 노드는 다음 노드를 가리켜야 합니다.",
       "setTagMissingNext": "연락처 태그 지정 노드가 존재하지 않는 노드 \"{key}\"을(를) 가리킵니다.",
-      "unknownNodeType": "알 수 없는 노드 유형 \"{type}\"."
+      "unknownNodeType": "알 수 없는 노드 유형 \"{type}\".",
+      "setFieldNeedsTarget": "리드에 저장에는 대상(리드 필드 또는 사용자 지정 필드)이 필요합니다.",
+      "setFieldNeedsField": "리드에 저장에는 기록할 필드가 필요합니다.",
+      "setFieldNeedsValue": "리드에 저장에는 값이 필요합니다 (비우면 필드가 지워집니다).",
+      "setFieldNeedsNext": "리드에 저장은 다음 노드를 가리켜야 합니다.",
+      "setFieldMissingNext": "리드에 저장이 존재하지 않는 노드 \"{key}\"를 가리킵니다."
     },
     "automations": {
       "needsStep": "활성 자동화에는 단계가 하나 이상 필요합니다",

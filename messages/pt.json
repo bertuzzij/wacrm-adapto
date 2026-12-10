@@ -852,6 +852,23 @@
           "url": "Link inválido",
           "choice": "Escolha uma das opções",
           "too_long": "Texto muito longo"
+        },
+        "tabAnswers": "Respostas"
+      },
+      "flowAnswers": {
+        "empty": "Nenhum fluxo capturou respostas deste contato ainda.",
+        "loadFailed": "Não foi possível carregar as respostas.",
+        "unknownFlow": "Fluxo",
+        "openRun": "Abrir histórico de execuções",
+        "blank": "(vazio)",
+        "status": {
+          "active": "Em andamento",
+          "completed": "Concluído",
+          "handed_off": "Transferido",
+          "timed_out": "Expirado",
+          "paused_by_agent": "Pausado",
+          "cancelled": "Cancelado",
+          "failed": "Falhou"
         }
       }
     },
@@ -1988,7 +2005,19 @@
         "fileTooLarge": "O arquivo tem {size} MB — o limite é 16 MB.",
         "defaultOptionTitle": "Opção",
         "optionN": "Opção {n}",
-        "audioLabel": "Áudio (OGG, MP3, AAC, M4A, AMR)"
+        "audioLabel": "Áudio (OGG, MP3, AAC, M4A, AMR)",
+        "setFieldTargetLabel": "Destino",
+        "setFieldTargetBuiltin": "Campo do lead (nome, e-mail, empresa)",
+        "setFieldTargetCustom": "Campo personalizado (Dados do lead)",
+        "setFieldBuiltinLabel": "Qual campo",
+        "setFieldCustomLabel": "Campo personalizado",
+        "setFieldCustomPlaceholder": "Escolha um campo",
+        "setFieldCustomEmpty": "Nenhum campo personalizado ainda. Crie em Configurações → Dados do lead.",
+        "setFieldValueLabel": "Valor a salvar",
+        "setFieldValueHelp": "Use {example} para gravar uma resposta capturada antes.",
+        "builtinName": "Nome",
+        "builtinEmail": "E-mail",
+        "builtinCompany": "Empresa"
       },
       "categories": {
         "messaging": "Mensagens",
@@ -2035,6 +2064,10 @@
         "end": {
           "label": "Fim",
           "blurb": "Encerra o fluxo"
+        },
+        "set_field": {
+          "label": "Salvar no lead",
+          "blurb": "Grava uma resposta capturada nos dados do contato"
         }
       }
     },
@@ -2076,7 +2109,8 @@
       "modeAdd": "Adicionar",
       "modeRemove": "Remover",
       "tagPicked": "{mode} tag {tag}…",
-      "tagNone": "{mode} tag (nenhuma escolhida)"
+      "tagNone": "{mode} tag (nenhuma escolhida)",
+      "setFieldTo": "→ {field}: {value}"
     },
     "header": {
       "backToFlows": "Voltar aos fluxos",
@@ -3437,7 +3471,12 @@
       "setTagNeedsTag": "O nó Marcar contato precisa de uma tag para aplicar.",
       "setTagNeedsNext": "O nó Marcar contato precisa apontar para um próximo nó.",
       "setTagMissingNext": "O nó Marcar contato aponta para um nó inexistente: \"{key}\".",
-      "unknownNodeType": "Tipo de nó desconhecido: \"{type}\"."
+      "unknownNodeType": "Tipo de nó desconhecido: \"{type}\".",
+      "setFieldNeedsTarget": "Salvar no lead precisa de um destino (campo do lead ou personalizado).",
+      "setFieldNeedsField": "Salvar no lead precisa de um campo para gravar.",
+      "setFieldNeedsValue": "Salvar no lead precisa de um valor (vazio apagaria o campo).",
+      "setFieldNeedsNext": "Salvar no lead precisa apontar para um próximo nó.",
+      "setFieldMissingNext": "Salvar no lead aponta para um nó inexistente \"{key}\"."
     },
     "automations": {
       "needsStep": "automações ativas precisam de pelo menos uma etapa",
