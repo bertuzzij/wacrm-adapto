@@ -2,7 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { Loader2, Sparkles, CheckCircle2, Trash2, Eye, EyeOff } from 'lucide-react';
+import {
+  Loader2,
+  Sparkles,
+  CheckCircle2,
+  Trash2,
+  Eye,
+  EyeOff,
+  RefreshCw,
+} from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { canEditSettings } from '@/lib/auth/roles';
 import { Button } from '@/components/ui/button';
@@ -32,6 +40,8 @@ import type { AccountMember } from '@/types';
 import { fetchAccountMembers, memberLabel } from '@/lib/account/members';
 import { useTranslations } from 'next-intl';
 import { invalidateAiAccountStatus } from '@/lib/ai/account-status-cache';
+import type { ModelOption } from '@/lib/ai/list-models';
+import { cn } from '@/lib/utils';
 
 const MASKED_KEY = '••••••••••••••••';
 
@@ -78,6 +88,9 @@ export function AiConfig() {
   // Empty string = leave unassigned (shared queue).
   const [handoffAgentId, setHandoffAgentId] = useState('');
   const [members, setMembers] = useState<AccountMember[]>([]);
+  // Lista de modelos do provider (GET /models). Vazio = seletor fechado.
+  const [modelOptions, setModelOptions] = useState<ModelOption[]>([]);
+  const [modelsLoading, setModelsLoading] = useState(false);
 
   // Guard keyed on the account (not a bare boolean) so an in-place
   // account switch — ownership transfer, multi-account membership —
@@ -132,6 +145,7 @@ export function AiConfig() {
   // typed a custom model.
   const handleProviderChange = (next: AiProvider) => {
     setProvider(next);
+    setModelOptions([]);
     const isDefaultModel =
       model === AI_PROVIDER_DEFAULT_MODEL.openai ||
       model === AI_PROVIDER_DEFAULT_MODEL.anthropic ||
@@ -141,6 +155,37 @@ export function AiConfig() {
   };
 
   const keyPayload = () => (keyEdited ? apiKey.trim() : undefined);
+
+  // Consulta o GET /models do provider. Usa a chave digitada ou, quando
+  // o admin não mexeu nela, a que já está salva — assim dá para listar
+  // sem redigitar a chave.
+  const handleListModels = async () => {
+    if (modelsLoading) return;
+    setModelsLoading(true);
+    try {
+      const res = await fetch('/api/ai/models', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          provider,
+          base_url: provider === 'openai_compatible' ? baseUrl.trim() : null,
+          api_key: keyPayload(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.error ?? t('modelsFailed'));
+        return;
+      }
+      const list = Array.isArray(data.models) ? data.models : [];
+      setModelOptions(list);
+      if (list.length === 0) toast.info(t('modelsEmpty'));
+    } catch {
+      toast.error(t('modelsFailed'));
+    } finally {
+      setModelsLoading(false);
+    }
+  };
 
   // undefined = leave unchanged; '' typed = null (clear); text = set.
   const embeddingsKeyPayload = () =>
@@ -306,7 +351,22 @@ export function AiConfig() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="ai-model">{t('model')}</Label>
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="ai-model">{t('model')}</Label>
+                  <button
+                    type="button"
+                    onClick={() => void handleListModels()}
+                    disabled={disabled || modelsLoading}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {modelsLoading ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <RefreshCw className="h-3 w-3" />
+                    )}
+                    {modelsLoading ? t('loadingModels') : t('listModels')}
+                  </button>
+                </div>
                 <Input
                   id="ai-model"
                   value={model}
@@ -314,6 +374,33 @@ export function AiConfig() {
                   placeholder={AI_PROVIDER_DEFAULT_MODEL[provider]}
                   disabled={disabled}
                 />
+                {/* Seletor alimentado pelo GET /models do provider. Clicar
+                    preenche o campo; fechar mantém o texto livre. */}
+                {modelOptions.length > 0 ? (
+                  <div className="max-h-48 overflow-y-auto rounded-md border border-border bg-popover p-1 shadow-sm">
+                    {modelOptions.map((option) => (
+                      <button
+                        key={option.id}
+                        type="button"
+                        onClick={() => {
+                          setModel(option.id);
+                          setModelOptions([]);
+                        }}
+                        className={cn(
+                          'flex w-full items-center justify-between gap-3 rounded px-2 py-1 text-left text-xs transition-colors hover:bg-muted',
+                          option.id === model && 'bg-primary/10 text-primary',
+                        )}
+                      >
+                        <span className="truncate font-mono">{option.id}</span>
+                        {option.label ? (
+                          <span className="shrink-0 text-[10px] text-muted-foreground">
+                            {option.label}
+                          </span>
+                        ) : null}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
               </div>
 
               {provider === 'openai_compatible' && (

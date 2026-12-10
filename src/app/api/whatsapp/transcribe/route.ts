@@ -6,7 +6,7 @@ import {
   RATE_LIMITS,
 } from '@/lib/rate-limit';
 import { getT } from '@/lib/i18n/translate';
-import { transcribeMessageAudio } from '@/lib/ai/transcribe-audio';
+import { ensureMessageTranscript } from '@/lib/ai/ensure-transcript';
 import { AiError } from '@/lib/ai/types';
 
 const t = getT('Api');
@@ -19,9 +19,9 @@ const t = getT('Api');
  * Transcreve o áudio de uma mensagem usando a Groq configurada na conta
  * (provider openai_compatible + base_url api.groq.com).
  *
- * A transcrição NÃO é persistida: volta na resposta para o atendente ler.
- * Persistir seria decisão de produto (o texto é dado do cliente) e mudaria
- * a bolha de todos — não só do dispositivo que pediu.
+ * A transcrição é GRAVADA em `messages.transcript` (migration 101): a
+ * bolha de todo mundo passa a mostrá-la e a IA passa a ler o áudio. Uma
+ * segunda chamada devolve o texto salvo sem gastar outra requisição.
  */
 export async function POST(request: Request) {
   try {
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
 
     const { data: message, error: msgError } = await supabase
       .from('messages')
-      .select('id, content_type, media_url, media_type')
+      .select('id, content_type, media_url, media_type, transcript')
       .eq('id', body.message_id)
       .maybeSingle();
 
@@ -60,16 +60,25 @@ export async function POST(request: Request) {
       );
     }
 
+    // Já transcrito antes: devolve o texto salvo sem chamar a Groq.
+    const saved = (
+      message as { transcript?: string | null }
+    ).transcript?.trim();
+    if (saved) {
+      return NextResponse.json({ text: saved, durationMs: 0 });
+    }
+
     try {
-      const result = await transcribeMessageAudio(
-        accountId,
-        message.media_url,
-        message.media_type ?? null,
-      );
-      return NextResponse.json({
-        text: result.text,
-        durationMs: result.durationMs,
-      });
+      // O helper grava `transcript` na própria linha — a partir daqui a
+      // bolha, o Copilot e o Resumo leem o mesmo texto.
+      const text = await ensureMessageTranscript(supabase, accountId, message);
+      if (!text) {
+        return NextResponse.json(
+          { error: t('transcribe.failed') },
+          { status: 400 },
+        );
+      }
+      return NextResponse.json({ text, durationMs: 0 });
     } catch (err) {
       if (err instanceof AiError) {
         // Erros conhecidos têm mensagem pronta para a UI.

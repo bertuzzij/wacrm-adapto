@@ -286,6 +286,13 @@ export interface Message {
    * Null on every row written before migration 039.
    */
   media_type?: string | null;
+  /**
+   * Transcrição do áudio (migration 101). Preenchida na ingestão ou
+   * sob demanda, é o que a IA lê e o que a bolha mostra sem novo gasto.
+   */
+  transcript?: string | null;
+  /** Quando a transcrição foi gerada; null enquanto não transcrito. */
+  transcribed_at?: string | null;
   template_name?: string;
   message_id?: string;
   status: MessageStatus;

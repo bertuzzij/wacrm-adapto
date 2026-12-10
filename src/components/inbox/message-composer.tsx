@@ -145,6 +145,17 @@ interface EditDraft {
   text: string;
 }
 
+/**
+ * Texto empurrado para o compositor por uma ação externa — hoje, o botão
+ * "Usar no chat" do Copilot. O `id` muda a cada pedido para que o mesmo
+ * texto possa ser aplicado novamente de propósito (e para que um pedido
+ * novo nunca seja confundido com o anterior).
+ */
+export interface ExternalComposerText {
+  id: string;
+  text: string;
+}
+
 interface MessageComposerProps {
   conversationId: string;
   sessionExpired: boolean;
@@ -160,6 +171,8 @@ interface MessageComposerProps {
   editingMessage?: EditDraft | null;
   onSaveEdit?: (messageId: string, newText: string) => Promise<boolean>;
   onCancelEdit?: () => void;
+  /** Texto vindo de fora (ex.: Copilot) para entrar no campo de mensagem. */
+  externalText?: ExternalComposerText | null;
 }
 
 function formatDuration(seconds: number): string {
@@ -187,6 +200,7 @@ export function MessageComposer({
   editingMessage,
   onSaveEdit,
   onCancelEdit,
+  externalText,
 }: MessageComposerProps) {
   const t = useTranslations("Inbox.composer");
   const tGate = useTranslations("GatedButton");
@@ -321,6 +335,48 @@ export function MessageComposer({
       el.style.height = "auto";
     }
   }, [editingId, adjustHeight]);
+
+  // Texto vindo de fora (Copilot → "Usar no chat"): entra no lugar do
+  // rascunho atual e deixa o campo focado no fim para revisão. O `id` do
+  // pedido evita reaplicar o mesmo texto a cada re-render.
+  //
+  // Se o atendente já estava escrevendo algo diferente, pede confirmação
+  // antes de descartar o que digitou — a sugestão nunca apaga trabalho sem
+  // aviso. O `id` é marcado como consumido antes da confirmação para que
+  // cancelar não faça o React perguntar de novo no próximo render.
+  //
+  // O espelho do texto fica num efeito (e não no corpo do render): escrever
+  // em ref durante o render é o que a regra `react-hooks/refs` proíbe.
+  const lastExternalTextIdRef = useRef<string | null>(null);
+  const currentTextRef = useRef(text);
+  useEffect(() => {
+    currentTextRef.current = text;
+  }, [text]);
+
+  useEffect(() => {
+    if (!externalText || externalText.id === lastExternalTextIdRef.current) {
+      return;
+    }
+    lastExternalTextIdRef.current = externalText.id;
+
+    const incoming = externalText.text;
+    const existing = currentTextRef.current.trim();
+    const replacesDraft =
+      Boolean(existing) &&
+      existing !== incoming.trim() &&
+      !window.confirm(t('replaceDraftConfirm'));
+    if (replacesDraft) return;
+
+    setText(incoming);
+    requestAnimationFrame(() => {
+      adjustHeight();
+      const el = textareaRef.current;
+      if (el) {
+        el.focus();
+        el.setSelectionRange(el.value.length, el.value.length);
+      }
+    });
+  }, [externalText, adjustHeight, t]);
 
   const handleSend = useCallback(async () => {
     const trimmed = text.trim();

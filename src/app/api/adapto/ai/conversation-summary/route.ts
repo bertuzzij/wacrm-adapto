@@ -9,6 +9,7 @@ import {
 import { loadAiConfig } from '@/lib/ai/config';
 import { generateReply } from '@/lib/ai/generate';
 import { logAiUsage } from '@/lib/ai/usage';
+import { ensureTranscriptsForRows } from '@/lib/ai/ensure-transcript';
 import { supabaseAdmin } from '@/lib/ai/admin-client';
 import { AiError } from '@/lib/ai/types';
 import { getT } from '@/lib/i18n/translate';
@@ -25,6 +26,9 @@ const t = getT('Api');
 
 interface DbMessageRow extends TranscriptMessageInput {
   id: string;
+  /** Colunas lidas só para a transcrição sob demanda. */
+  media_url: string | null;
+  media_type: string | null;
 }
 
 interface ConversationContactJoin {
@@ -226,7 +230,7 @@ export async function POST(request: Request) {
     const { data: rawMessages, error: msgErr } = await supabase
       .from('messages')
       .select(
-        'id, sender_type, sender_id, content_type, content_text, template_name, author_name, author_phone, created_at',
+        'id, sender_type, sender_id, content_type, content_text, media_url, media_type, transcript, template_name, author_name, author_phone, created_at',
       )
       .eq('conversation_id', conversationId)
       .neq('content_type', 'deleted')
@@ -242,6 +246,18 @@ export async function POST(request: Request) {
     }
 
     const orderedMessages = ((rawMessages ?? []) as DbMessageRow[]).reverse();
+
+    // Áudios entram no resumo pela transcrição persistida; o que ainda
+    // não tem texto é transcrito agora, com teto por chamada.
+    const transcripts = await ensureTranscriptsForRows(
+      supabase,
+      accountId,
+      orderedMessages,
+    );
+    for (const row of orderedMessages) {
+      const text = transcripts.get(row.id);
+      if (text) row.transcript = text;
+    }
 
     // Resolve nomes dos atendentes para enriquecer a transcrição em equipes e grupos.
     const agentIds = Array.from(

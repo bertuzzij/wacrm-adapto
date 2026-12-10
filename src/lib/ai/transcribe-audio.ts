@@ -26,9 +26,11 @@
 // produto (o texto transcrito é dado do cliente).
 // ============================================================
 
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { loadAiConfig } from '@/lib/ai/config'
 import { AiError } from '@/lib/ai/types'
+import { decrypt } from '@/lib/whatsapp/encryption'
+import { downloadMedia, getMediaUrl } from '@/lib/whatsapp/meta-api'
 
 /** Tamanho máximo de áudio aceito pela Groq (25 MB, com folha). */
 const MAX_AUDIO_BYTES = 24 * 1024 * 1024
@@ -57,6 +59,90 @@ function groqBaseUrl(baseUrl: string | null): string | null {
 export interface TranscriptionResult {
   text: string
   durationMs: number
+}
+
+/** Prefixo do proxy de mídia — a URL gravada por ele não é pública. */
+const MEDIA_PROXY_PREFIX = '/api/whatsapp/media/'
+
+/**
+ * Resolve os bytes do áudio a partir da URL gravada em `messages.media_url`.
+ *
+ * A URL pode ser um objeto público do Storage (caminho normal após o
+ * espelhamento) ou `/api/whatsapp/media/<id>`, que exige sessão do
+ * usuário. O webhook e o backfill rodam sem cookie — para esses ids
+ * resolvemos os bytes pelo gateway (Meta/WAHA/Astra), com credencial de
+ * serviço, em vez de receber o HTML do login.
+ */
+async function loadAudioBytes(
+  mediaUrl: string,
+  mimeType: string | null,
+  db: SupabaseClient,
+  accountId: string,
+): Promise<{ bytes: Buffer; mimeType: string | null }> {
+  if (!mediaUrl.startsWith('/')) {
+    const res = await fetch(mediaUrl, { signal: AbortSignal.timeout(120_000) })
+    if (!res.ok) {
+      throw new AiError(`Falha ao baixar o áudio (${res.status})`, {
+        code: 'audioFetchFailed',
+      })
+    }
+    return {
+      bytes: Buffer.from(await res.arrayBuffer()),
+      mimeType: res.headers.get('content-type'),
+    }
+  }
+
+  if (!mediaUrl.startsWith(MEDIA_PROXY_PREFIX)) {
+    throw new AiError('Não foi possível localizar o áudio desta mensagem', {
+      code: 'audioFetchFailed',
+    })
+  }
+  const mediaId = mediaUrl.slice(MEDIA_PROXY_PREFIX.length).split('?')[0]
+  if (!mediaId) {
+    throw new AiError('Não foi possível localizar o áudio desta mensagem', {
+      code: 'audioFetchFailed',
+    })
+  }
+
+  const { data: config } = await db
+    .from('whatsapp_config')
+    .select('access_token')
+    .eq('account_id', accountId)
+    .maybeSingle()
+
+  let accessToken = ''
+  if (config?.access_token) {
+    try {
+      accessToken = decrypt(config.access_token)
+    } catch {
+      throw new AiError('Não foi possível acessar a conexão do WhatsApp', {
+        code: 'audioFetchFailed',
+      })
+    }
+  }
+
+  let info: { url: string; mimeType: string }
+  try {
+    info = await getMediaUrl({ mediaId, accessToken })
+  } catch (err) {
+    console.error('[transcribe] media resolve failed:', err)
+    throw new AiError('Não foi possível localizar o áudio desta mensagem', {
+      code: 'audioFetchFailed',
+    })
+  }
+
+  try {
+    const { buffer, contentType } = await downloadMedia({
+      downloadUrl: info.url,
+      accessToken,
+    })
+    return { bytes: buffer, mimeType: contentType || info.mimeType || mimeType }
+  } catch (err) {
+    console.error('[transcribe] media download failed:', err)
+    throw new AiError('Falha ao baixar o áudio da mensagem', {
+      code: 'audioFetchFailed',
+    })
+  }
 }
 
 /**
@@ -94,14 +180,10 @@ export async function transcribeMessageAudio(
     )
   }
 
-  // 2. Baixa o áudio do proxy (credenciado pela conta de serviço).
-  const audioRes = await fetch(mediaUrl, {
-    signal: AbortSignal.timeout(120_000),
-  })
-  if (!audioRes.ok) {
-    throw new AiError(`Falha ao baixar o áudio (${audioRes.status})`, { code: "audioFetchFailed" })
-  }
-  const bytes = Buffer.from(await audioRes.arrayBuffer())
+  // 2. Baixa o áudio: objeto público do Storage, proxy autenticado do
+  //    gateway, ou URL externa — `loadAudioBytes` resolve os três.
+  const audio = await loadAudioBytes(mediaUrl, mimeType, supabase, accountId)
+  const bytes = audio.bytes
   if (bytes.length === 0) {
     throw new AiError('O arquivo de áudio está vazio', { code: "audioEmpty" })
   }
@@ -109,7 +191,7 @@ export async function transcribeMessageAudio(
     throw new AiError('O áudio passa de 24 MB', { code: "audioTooLarge" })
   }
 
-  const mime = (mimeType ?? 'audio/ogg').split(';')[0]
+  const mime = (audio.mimeType ?? mimeType ?? 'audio/ogg').split(';')[0].trim()
   if (!SUPPORTED_TYPES.has(mime)) {
     throw new AiError(`Tipo de áudio não suportado (${mime})`, { code: "audioTypeUnsupported" })
   }
@@ -119,7 +201,9 @@ export async function transcribeMessageAudio(
   const form = new FormData()
   form.append(
     'file',
-    new Blob([bytes], { type: mime }),
+    // `new Uint8Array(bytes)` copia para um ArrayBuffer "puro"; o Buffer
+    // genérico que o download devolve não é aceito como BlobPart.
+    new Blob([new Uint8Array(bytes)], { type: mime }),
     `audio.${mime.split('/')[1] ?? 'ogg'}`,
   )
   form.append('model', 'whisper-large-v3')

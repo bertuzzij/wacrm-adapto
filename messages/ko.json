@@ -631,7 +631,8 @@
       "runFlowEmpty": "사용 가능한 플로우가 없습니다. 플로우에서 만들고 활성화하세요.",
       "flowStarted": "플로우 \"{name}\"을(를) 시작했습니다.",
       "flowStartFailed": "플로우를 시작하지 못했습니다.",
-      "flowAlreadyRunning": "이 연락처에 이미 진행 중인 플로우가 있습니다. 끝날 때까지 기다리세요."
+      "flowAlreadyRunning": "이 연락처에 이미 진행 중인 플로우가 있습니다. 끝날 때까지 기다리세요.",
+      "replaceDraftConfirm": "메시지 입력란에 이미 텍스트가 있습니다. Copilot 제안으로 바꿀까요?"
     },
     "bubble": {
       "photo": "사진",
@@ -655,6 +656,8 @@
       "retry": "다시 보내기",
       "deleted": "이 메시지는 삭제되었습니다",
       "transcribe": "오디오 트랜스크립트",
+      "showTranscript": "전사 보기",
+      "hideTranscript": "전사 숨기기",
       "transcribeFailed": "트랜스크립트 실패",
       "edited": "수정됨",
       "forwarded": "전달됨"
@@ -861,6 +864,37 @@
       "resumed": "AI가 재개되었습니다.",
       "updateError": "AI 어시스턴트를 업데이트하지 못했습니다.",
       "networkError": "서버에 연결할 수 없습니다."
+    },
+    "copilot": {
+      "title": "Copilot",
+      "open": "Copilot 열기",
+      "close": "Copilot 닫기",
+      "subtitle": "상담 진행 지원",
+      "analyze": "대화 분석",
+      "refreshAnalysis": "분석 새로 고침",
+      "analyzing": "대화를 분석하는 중...",
+      "analyzeFailed": "대화를 분석하지 못했습니다.",
+      "noMessages": "이 대화에는 아직 Copilot이 분석할 메시지가 충분하지 않습니다.",
+      "retry": "다시 시도",
+      "notConfiguredHint": "Copilot을 사용하려면 설정에서 AI 키를 구성하세요.",
+      "openAiSettings": "AI 설정 열기",
+      "situation": "현재 상황",
+      "intent": "의도",
+      "blocker": "막힌 부분",
+      "guidance": "진행 방법",
+      "question": "질문",
+      "suggestedReply": "추천 답변",
+      "needsCheck": "답변 전 확인",
+      "useInChat": "채팅에 사용",
+      "copy": "복사",
+      "copied": "분석을 복사했습니다",
+      "copyFailed": "분석을 복사하지 못했습니다",
+      "readOnly": "이 계정에서는 메시지를 보낼 수 없는 역할입니다",
+      "noSuggestedReply": "지금은 추천 답변이 없습니다.",
+      "staleCount": "{count, plural, one {분석 후 새 메시지 #개} other {분석 후 새 메시지 #개}}",
+      "staleGeneric": "분석 이후 대화가 바뀌었습니다.",
+      "meta": "최근 메시지 {count}개 기준",
+      "plainHeader": "대화 Copilot"
     },
     "emojiPicker": {
       "open": "이모지 삽입",
@@ -2657,7 +2691,11 @@
       "providerOpenAiCompatible": "OpenAI 호환 API",
       "baseUrl": "기본 URL",
       "baseUrlHint": "OpenAI 호환 API의 기본 URL입니다. 예: https://api.groq.com/openai/v1. /chat/completions 경로는 직접 입력하지 않는 경우 자동으로 추가됩니다.",
-      "missingBaseUrl": "OpenAI 호환 API의 기본 URL을 입력하세요."
+      "missingBaseUrl": "OpenAI 호환 API의 기본 URL을 입력하세요.",
+      "listModels": "모델 목록",
+      "loadingModels": "불러오는 중...",
+      "modelsFailed": "모델 목록을 불러오지 못했습니다",
+      "modelsEmpty": "제공자가 모델을 반환하지 않았습니다"
     },
     "aiKnowledge": {
       "loadFailed": "지식베이스를 불러오지 못했습니다",
@@ -3603,7 +3641,13 @@
         "savedIndexFailed": "저장되었지만 의미 기반 색인에 실패했습니다({message}). 키워드 검색은 계속 작동합니다. 재색인을 사용해 다시 시도하세요.",
         "savedNotIndexed": "저장되었지만 색인에 실패했습니다({message}). 아직 문서를 검색할 수 없습니다. 재색인을 사용해 다시 시도하세요.",
         "savedKeywordOnly": "키워드 검색만으로 저장되었습니다 — 임베딩 키를 복호화할 수 없습니다(ENCRYPTION_KEY를 확인한 후 키를 다시 입력하세요)."
-      }
+      },
+      "copilotLoadMessagesFailed": "대화 메시지를 불러오지 못했습니다.",
+      "modelsTimeout": "모델 목록을 가져오는 동안 제공자가 시간 내에 응답하지 않았습니다.",
+      "modelsNetwork": "모델 목록을 가져오기 위해 제공자에 연결하지 못했습니다.",
+      "modelsInvalidKey": "제공자가 키를 거부했습니다.",
+      "modelsFetchFailed": "제공자가 모델 목록을 거부했습니다 ({status}).",
+      "modelsInvalidResponse": "모델 목록을 가져오는 중 제공자가 예상치 못한 응답을 반환했습니다."
     },
     "automations": {
       "copyName": "{name} (복사본)",
@@ -3720,7 +3764,8 @@
     "transcribe": {
       "idRequired": "트랜스크립트할 메시지를 지정하세요.",
       "messageNotFound": "메시지를 찾을 수 없습니다.",
-      "notAudio": "이 메시지는 오디오가 아닙니다."
+      "notAudio": "이 메시지는 오디오가 아닙니다.",
+      "failed": "이 오디오를 전사하지 못했습니다."
     },
     "edit": {
       "wahaOnly": "메시지 수정은 WAHA 모드에서만 사용할 수 있습니다.",

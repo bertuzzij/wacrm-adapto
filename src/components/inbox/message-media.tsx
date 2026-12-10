@@ -2,6 +2,8 @@
 
 import { useCallback, useState } from "react";
 import {
+  ChevronDown,
+  ChevronUp,
   Download,
   FileText,
   ImageOff,
@@ -241,11 +243,15 @@ export function MediaAudioBubble({
   // não interromper o áudio se o atendente já tiver dado play.
   const [stableUrl] = useState(() => message.media_url);
   const playerSrc = stableUrl || message.media_url;
-  // Transcrição é por clique e NÃO persiste: o texto aparece sob o áudio
-  // para o atendente ler. Guardar no banco é decisão de produto à parte.
+  // A transcrição é persistida (migration 101), mas começa RECOLHIDA: um
+  // áudio longo transcrito ocupava meia tela e empurrava a conversa para
+  // cima. O texto continua a um clique, e abrir pelo botão expande na hora.
+  const savedTranscript = message.transcript?.trim() || null;
   const [transcription, setTranscription] = useState<string | null>(null);
   const [transcribing, setTranscribing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const visibleTranscript = transcription ?? savedTranscript;
 
   const transcribe = async () => {
     setTranscribing(true);
@@ -264,6 +270,8 @@ export function MediaAudioBubble({
         return;
       }
       setTranscription(data.text);
+      // Quem clicou para transcrever quer ler o resultado — expande.
+      setExpanded(true);
     } catch {
       setError(t('transcribeFailed'));
     } finally {
@@ -281,16 +289,26 @@ export function MediaAudioBubble({
           onClick={download}
           busy={downloading}
         />
-        <MediaActionButton
-          icon={transcribing ? Loader2 : FileText}
-          label={t("transcribe")}
-          onClick={() => void transcribe()}
-          busy={transcribing}
-        />
+        {/* Sem transcrição, o botão pede a transcrição; com transcrição,
+            ele vira o gatilho de mostrar/ocultar o texto. */}
+        {visibleTranscript ? (
+          <MediaActionButton
+            icon={expanded ? ChevronUp : ChevronDown}
+            label={expanded ? t("hideTranscript") : t("showTranscript")}
+            onClick={() => setExpanded((prev) => !prev)}
+          />
+        ) : (
+          <MediaActionButton
+            icon={transcribing ? Loader2 : FileText}
+            label={t("transcribe")}
+            onClick={() => void transcribe()}
+            busy={transcribing}
+          />
+        )}
       </div>
-      {transcription && (
+      {visibleTranscript && expanded && (
         <div className="rounded-lg bg-muted/50 px-3 py-2 text-sm text-foreground">
-          {transcription}
+          {visibleTranscript}
         </div>
       )}
       {error && (

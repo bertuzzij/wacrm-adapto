@@ -631,7 +631,8 @@
       "runFlowEmpty": "Nenhum fluxo disponível. Crie um em Fluxos e ative.",
       "flowStarted": "Fluxo \"{name}\" iniciado.",
       "flowStartFailed": "Não foi possível iniciar o fluxo.",
-      "flowAlreadyRunning": "Este contato já tem um fluxo em andamento. Aguarde terminar."
+      "flowAlreadyRunning": "Este contato já tem um fluxo em andamento. Aguarde terminar.",
+      "replaceDraftConfirm": "Já existe um texto no campo de mensagem. Substituir pela sugestão do Copilot?"
     },
     "bubble": {
       "photo": "Foto",
@@ -655,6 +656,8 @@
       "retry": "Reenviar",
       "deleted": "Esta mensagem foi apagada",
       "transcribe": "Transcrever áudio",
+      "showTranscript": "Ver transcrição",
+      "hideTranscript": "Ocultar transcrição",
       "transcribeFailed": "Não foi possível transcrever",
       "edited": "Editada",
       "forwarded": "Encaminhada"
@@ -861,6 +864,37 @@
       "resumed": "IA retomada.",
       "updateError": "Não foi possível atualizar o assistente de IA.",
       "networkError": "Não foi possível conectar ao servidor."
+    },
+    "copilot": {
+      "title": "Copilot",
+      "open": "Abrir Copilot",
+      "close": "Fechar Copilot",
+      "subtitle": "Apoio na condução do atendimento",
+      "analyze": "Analisar conversa",
+      "refreshAnalysis": "Atualizar análise",
+      "analyzing": "Analisando a conversa...",
+      "analyzeFailed": "Não foi possível analisar a conversa.",
+      "noMessages": "Ainda não há mensagens suficientes nesta conversa para o Copilot analisar.",
+      "retry": "Tentar de novo",
+      "notConfiguredHint": "Configure uma chave de IA em Configurações para usar o Copilot.",
+      "openAiSettings": "Abrir configurações de IA",
+      "situation": "O que está acontecendo",
+      "intent": "Intenção",
+      "blocker": "O que trava",
+      "guidance": "Como conduzir",
+      "question": "Pergunte",
+      "suggestedReply": "Resposta sugerida",
+      "needsCheck": "Confirme antes de responder",
+      "useInChat": "Usar no chat",
+      "copy": "Copiar",
+      "copied": "Análise copiada",
+      "copyFailed": "Não foi possível copiar a análise",
+      "readOnly": "Seu perfil não pode enviar mensagens nesta conta",
+      "noSuggestedReply": "O Copilot não sugeriu uma resposta para este momento.",
+      "staleCount": "{count, plural, one {# mensagem nova desde a análise} other {# mensagens novas desde a análise}}",
+      "staleGeneric": "A conversa mudou desde a análise.",
+      "meta": "Baseado nas últimas {count} mensagens",
+      "plainHeader": "Copilot da conversa"
     },
     "emojiPicker": {
       "open": "Inserir emoji",
@@ -2657,7 +2691,11 @@
       "providerOpenAiCompatible": "API compatível com OpenAI",
       "baseUrl": "URL base",
       "baseUrlHint": "URL base da API compatível com OpenAI, por exemplo https://api.groq.com/openai/v1. O caminho /chat/completions é adicionado automaticamente, a menos que você informe esse caminho.",
-      "missingBaseUrl": "Informe a URL base da API compatível com OpenAI."
+      "missingBaseUrl": "Informe a URL base da API compatível com OpenAI.",
+      "listModels": "Listar modelos",
+      "loadingModels": "Buscando...",
+      "modelsFailed": "Não foi possível listar os modelos",
+      "modelsEmpty": "O provedor não devolveu nenhum modelo"
     },
     "aiKnowledge": {
       "loadFailed": "Falha ao carregar a base de conhecimento",
@@ -3603,7 +3641,13 @@
         "savedIndexFailed": "Salvo, mas a indexação semântica falhou ({message}). A busca por palavras-chave continua funcionando; use Reindexar para tentar novamente.",
         "savedNotIndexed": "Salvo, mas a indexação falhou ({message}). O documento ainda não pode ser encontrado na busca; use Reindexar para tentar novamente.",
         "savedKeywordOnly": "Salvo apenas com busca por palavras-chave — não foi possível descriptografar sua chave de embeddings (verifique a ENCRYPTION_KEY e informe a chave novamente)."
-      }
+      },
+      "copilotLoadMessagesFailed": "Falha ao carregar as mensagens da conversa.",
+      "modelsTimeout": "O provedor não respondeu a tempo ao listar modelos.",
+      "modelsNetwork": "Não foi possível conectar ao provedor para listar modelos.",
+      "modelsInvalidKey": "A chave foi recusada pelo provedor.",
+      "modelsFetchFailed": "O provedor recusou a listagem de modelos ({status}).",
+      "modelsInvalidResponse": "O provedor devolveu uma resposta inesperada ao listar modelos."
     },
     "automations": {
       "copyName": "{name} (Cópia)",
@@ -3720,7 +3764,8 @@
     "transcribe": {
       "idRequired": "Informe a mensagem a transcrever.",
       "messageNotFound": "Mensagem não encontrada.",
-      "notAudio": "Esta mensagem não é um áudio."
+      "notAudio": "Esta mensagem não é um áudio.",
+      "failed": "Não foi possível transcrever este áudio."
     },
     "edit": {
       "wahaOnly": "Editar mensagem só está disponível em modo WAHA.",

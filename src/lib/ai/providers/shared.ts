@@ -15,6 +15,13 @@ export interface ProviderArgs {
   timeoutMs: number
   /** Custom OpenAI-compatible base URL; omitted for native providers. */
   baseUrl?: string | null
+  /**
+   * Output budget for this call. Defaults to `MAX_OUTPUT_TOKENS` when
+   * omitted. Structured-output callers (the Copilot) need a larger
+   * budget: reasoning models spend completion tokens before emitting
+   * the JSON, and a truncated JSON is worse than no answer.
+   */
+  maxOutputTokens?: number
 }
 
 /**

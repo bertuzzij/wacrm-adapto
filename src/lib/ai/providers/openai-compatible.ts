@@ -18,7 +18,12 @@ function normalizeHost(host: string): string {
   return host.trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '')
 }
 
-function allowedPrivateHosts(): Set<string> {
+/**
+ * Hosts liberados para um provider OpenAI-compatible rodando em rede
+ * privada (`AI_PROVIDER_ALLOWED_PRIVATE_HOSTS`). Exportado para o
+ * listador de modelos aplicar a mesma política de SSRF do chat.
+ */
+export function allowedPrivateHosts(): Set<string> {
   return new Set(
     (process.env[PRIVATE_HOST_ALLOWLIST_ENV] ?? '')
       .split(',')
@@ -123,7 +128,7 @@ export async function generateOpenAiCompatible(
       body: JSON.stringify({
         model,
         messages: [{ role: 'system', content: systemPrompt }, ...mergeConsecutive(messages)],
-        max_tokens: MAX_OUTPUT_TOKENS,
+        max_tokens: args.maxOutputTokens ?? MAX_OUTPUT_TOKENS,
       }),
       signal: AbortSignal.timeout(timeoutMs),
     })

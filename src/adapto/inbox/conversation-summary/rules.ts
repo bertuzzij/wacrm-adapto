@@ -4,6 +4,7 @@
  * Sem I/O nem dependências de React/Supabase — 100% testável offline.
  */
 
+import { extractJsonObject, normalizeAiField } from '../ai-output';
 import {
   DEFAULT_SUMMARY_LIMIT,
   SUMMARY_LIMIT_OPTIONS,
@@ -22,6 +23,8 @@ export interface TranscriptMessageInput {
   sender_id?: string | null;
   content_type: string;
   content_text?: string | null;
+  /** Transcrição persistida do áudio (migration 101). */
+  transcript?: string | null;
   template_name?: string | null;
   author_name?: string | null;
   author_phone?: string | null;
@@ -106,8 +109,15 @@ function formatContentBody(msg: TranscriptMessageInput): string | null {
       return text || null;
     case 'image':
       return text ? `[Imagem: ${text}]` : '[Imagem]';
-    case 'audio':
-      return text ? `[Áudio: ${text}]` : '[Áudio]';
+    case 'audio': {
+      // Áudio tem DUAS fontes de texto: `content_text` (legado/legenda) e
+      // `transcript` (a transcrição persistida, migration 101). A
+      // transcrição vence — é o que o cliente realmente falou — e o
+      // rótulo deixa claro que é fala transcrita, não legenda escrita.
+      const transcript = (msg.transcript ?? '').replace(/\s+/g, ' ').trim();
+      if (transcript) return `[Áudio transcrito: ${transcript}]`;
+      return text ? `[Áudio: ${text}]` : '[Áudio sem transcrição]';
+    }
     case 'video':
       return text ? `[Vídeo: ${text}]` : '[Vídeo]';
     case 'document':
@@ -237,72 +247,11 @@ export function buildSummarySystemPrompt(meta: SummaryPromptMeta): string {
   return headerLines.join('\n');
 }
 
-const EMPTY_PLACEHOLDERS = new Set([
-  'null',
-  'none',
-  'n/a',
-  'na',
-  '-',
-  '—',
-  'não mencionado',
-  'nao mencionado',
-  'não informado',
-  'nao informado',
-  'não identificado',
-  'nao identificado',
-  'desconhecido',
-  'not mentioned',
-  'unknown',
-  'no especificado',
-  'sin información',
-]);
-
 function normalizeOptionalField(
   value: unknown,
   maxLength: number = MAX_FIELD_CHARS,
 ): string | null {
-  if (typeof value !== 'string') return null;
-  const cleaned = value.replace(/\s+/g, ' ').trim();
-  if (!cleaned) return null;
-  if (EMPTY_PLACEHOLDERS.has(cleaned.toLowerCase())) return null;
-  return cleaned.length > maxLength
-    ? `${cleaned.slice(0, maxLength - 1)}…`
-    : cleaned;
-}
-
-function extractJsonObject(raw: string): Record<string, unknown> | null {
-  let text = raw.trim();
-
-  // Remove cercas ```json ... ``` ou ``` ... ```
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
-  if (fenced?.[1]) {
-    text = fenced[1].trim();
-  }
-
-  // Tenta parse direto primeiro
-  try {
-    const parsed = JSON.parse(text);
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>;
-    }
-  } catch {
-    // Segue para tentativa por recorte entre primeira `{` e última `}`
-  }
-
-  const start = text.indexOf('{');
-  const end = text.lastIndexOf('}');
-  if (start !== -1 && end > start) {
-    try {
-      const parsed = JSON.parse(text.slice(start, end + 1));
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        return parsed as Record<string, unknown>;
-      }
-    } catch {
-      return null;
-    }
-  }
-
-  return null;
+  return normalizeAiField(value, maxLength);
 }
 
 /**

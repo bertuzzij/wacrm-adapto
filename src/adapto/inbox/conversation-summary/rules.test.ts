@@ -61,7 +61,39 @@ describe('formatTranscriptMessage & buildConversationTranscript', () => {
       },
       { isGroup: false, contactName: 'Maria' },
     );
-    expect(audio).toBe('[06/12 14:22] Lead (Maria): [Áudio]');
+    // Áudio sem transcrição continua visível — o modelo precisa saber
+    // que existe uma fala que ele não conseguiu ler.
+    expect(audio).toBe('[06/12 14:22] Lead (Maria): [Áudio sem transcrição]');
+  });
+
+  it('usa a transcrição persistida do áudio e diz que é fala transcrita', () => {
+    const audio = formatTranscriptMessage(
+      {
+        sender_type: 'customer',
+        content_type: 'audio',
+        content_text: null,
+        transcript: '  Queria saber se vocês atendem no sábado.  ',
+        created_at: '2026-12-06T14:23:00Z',
+      },
+      { isGroup: false, contactName: 'Maria' },
+    );
+    expect(audio).toBe(
+      '[06/12 14:23] Lead (Maria): [Áudio transcrito: Queria saber se vocês atendem no sábado.]',
+    );
+  });
+
+  it('prefere a transcrição à legenda quando as duas existem', () => {
+    const audio = formatTranscriptMessage(
+      {
+        sender_type: 'customer',
+        content_type: 'audio',
+        content_text: 'legenda antiga',
+        transcript: 'fala real',
+        created_at: '2026-12-06T14:24:00Z',
+      },
+      { isGroup: false, contactName: 'Maria' },
+    );
+    expect(audio).toBe('[06/12 14:24] Lead (Maria): [Áudio transcrito: fala real]');
   });
 
   it('identifica participantes em conversas de grupo e nome do agente', () => {

@@ -53,6 +53,7 @@ import { ConversationScheduledBanner } from "@/adapto/agenda/components/conversa
 import { collectMediaGallery } from "@/lib/media/gallery";
 import {
   MessageComposer,
+  type ExternalComposerText,
   type SendMediaPayload,
 } from "./message-composer";
 import { TemplatePicker } from "./template-picker";
@@ -73,6 +74,7 @@ import { resolveAssignmentResult } from "@/lib/inbox/assignment";
 import { resolveMessagingWindow } from "@/adapto/messaging-window/config";
 import { failedDraftFrom, retryNeedsConfirm } from "@/adapto/inbox/retry";
 import { ScrollToBottomButton } from "@/adapto/inbox/scroll-to-bottom-button";
+import { CopilotPanel } from "@/adapto/inbox/copilot/copilot-panel";
 import { ForwardSelectionBar } from "@/adapto/inbox/forward/selection-bar";
 import { ForwardDialog } from "@/adapto/inbox/forward/forward-dialog";
 import {
@@ -381,6 +383,11 @@ export function MessageThread({
   const [taskDraft, setTaskDraft] = useState<TaskDialogInitialContext | null>(
     null,
   );
+  // Texto que o Copilot empurra para o compositor ("Usar no chat"). Vive
+  // aqui, e não no compositor, porque o painel e o campo de mensagem são
+  // irmãos na mesma árvore — o `id` invalida cada pedido novo.
+  const [copilotDraft, setCopilotDraft] =
+    useState<ExternalComposerText | null>(null);
   // Which attachment the media viewer is showing. Lives here rather than in
   // the bubble so the viewer can page through every image/video in the
   // thread (issue #373). Paired with the conversation it belongs to and read
@@ -672,6 +679,8 @@ export function MessageThread({
     setSelectedMessageIds([]);
     setForwardDialogOpen(false);
     setTaskDraft(null);
+    // Um rascunho do Copilot também pertence à conversa de origem.
+    setCopilotDraft(null);
   }, [conversationId]);
 
   // Reset the server-side unread_count to 0 whenever an unread count
@@ -1839,6 +1848,19 @@ export function MessageThread({
           messageCount={messages.length}
           loading={loading}
         />
+        {/* Copilot: apoio sob demanda ao atendente. Só com o módulo de IA
+            habilitado — a rota devolveria 403 sem ele. Fica na área de
+            mensagens para flutuar sobre a conversa, não sobre o compositor. */}
+        {aiEnabled ? (
+          <CopilotPanel
+            conversationId={conversation.id}
+            messages={messages}
+            canUseReply={canSendMessages}
+            onUseReply={(text) =>
+              setCopilotDraft({ id: newTempMessageId(), text })
+            }
+          />
+        ) : null}
       </div>
 
       {/* AI auto-reply banner — take over an active bot, or resume it
@@ -1891,6 +1913,7 @@ export function MessageThread({
           editingMessage={editingMessage}
           onSaveEdit={handleSaveEdit}
           onCancelEdit={() => setEditingMessage(null)}
+          externalText={copilotDraft}
         />
       )}
       {/* O aviso "mensagem enviada para o grupo" saiu daqui: ocupava uma

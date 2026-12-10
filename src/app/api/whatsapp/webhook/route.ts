@@ -23,6 +23,7 @@ import { readCappedBody } from '@/lib/whatsapp/webhook-body'
 import { resumeAwaitingReply, runAutomationsForTrigger } from '@/lib/automations/engine'
 import { dispatchInboundToFlows } from '@/lib/flows/engine'
 import { dispatchInboundToAiReply } from '@/lib/ai/auto-reply'
+import { ensureMessageTranscript } from '@/lib/ai/ensure-transcript'
 import { dispatchInboundToAiOrchestrator } from '@/adapto/ai-orchestration/server/orchestrator'
 import { dispatchWebhookEvent } from '@/lib/webhooks/deliver'
 import { sendPushToAccount } from '@/adapto/push/sender'
@@ -1127,6 +1128,49 @@ async function processMessage(
     )
   }
 
+  // Transcrição do áudio logo na chegada. Sem isto o áudio ficava como
+  // `[Áudio]` para a IA e o auto-reply não tinha o que responder — a
+  // transcrição só existia se um humano clicasse "Transcrever" na bolha.
+  //
+  // Best-effort e com teto de tempo: se a Groq estiver fora ou a conta não
+  // tiver a chave, a mensagem segue sem transcrição e a próxima análise
+  // tenta de novo (ensureTranscriptsForRows). O update grava `transcript`
+  // e `transcribed_at` na própria linha.
+  //
+  // A promessa fica exposta em `audioTranscriptTask` para o pipeline de
+  // bot aguardá-la antes de decidir responder: `postInsertTasks` roda em
+  // `Promise.allSettled`, então sem essa espera o auto-reply poderia
+  // consultar a conversa antes de a transcrição ser gravada.
+  let audioTranscriptTask: Promise<string | null> | null = null
+  if (
+    contentType === 'audio' &&
+    insertedMessageId &&
+    mediaUrl &&
+    // Sem legenda, `contentText` é nulo; só vale transcrever áudio puro.
+    !(contentText ?? '').trim()
+  ) {
+    const audioMessageId = insertedMessageId
+    const audioUrl = mediaUrl
+    const audioMime = mediaType ?? null
+    audioTranscriptTask = ensureMessageTranscript(
+      supabaseAdmin(),
+      accountId,
+      {
+        id: audioMessageId,
+        media_url: audioUrl,
+        media_type: audioMime,
+      }
+    ).catch((err) => {
+      console.warn(
+        '[webhook] audio transcription skipped for',
+        audioMessageId,
+        err instanceof Error ? err.message : err
+      )
+      return null
+    })
+    postInsertTasks.push(audioTranscriptTask)
+  }
+
   // A customer writing again re-opens the thread (issue #409).
   postInsertTasks.push(reopenClosedConversation(supabaseAdmin(), conversation))
 
@@ -1151,6 +1195,13 @@ async function processMessage(
   // Runs in parallel with bump/reopen/broadcast/push/media-mirror above.
   // ============================================================
   const botPipelineTask = (async () => {
+    // A transcrição do áudio roda em paralelo acima. O auto-reply e os
+    // fluxos que respondem por texto precisam dela antes de ler a
+    // conversa — sem esta espera leriam `[Áudio sem transcrição]`.
+    if (audioTranscriptTask) {
+      await audioTranscriptTask
+    }
+
     await cancelScheduledMessagesOnInboundReply(supabaseAdmin(), {
       accountId,
       contactId: contactRecord.id,

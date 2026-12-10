@@ -737,7 +737,9 @@ export async function dispatchInboundToAiOrchestrator(
           .from('contact_tags')
           .select('tag_id')
           .eq('contact_id', contactId),
-        buildConversationContext(db, conversationId),
+        buildConversationContext(db, conversationId, undefined, {
+          accountId,
+        }),
       ]);
 
     if (messages.length === 0) return true;

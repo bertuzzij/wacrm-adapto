@@ -16,6 +16,14 @@ export interface GenerateArgs {
   systemPrompt: string
   /** Recent conversation turns, oldest first. */
   messages: ChatMessage[]
+  /**
+   * Output budget for this call. Omit for short chatbot replies (the
+   * default is tuned for those). Structured-output callers — the
+   * Copilot analysis is the case that matters — must raise it: a
+   * reasoning model spends completion tokens thinking before it emits
+   * the JSON, and a JSON cut mid-string is unusable.
+   */
+  maxOutputTokens?: number
 }
 
 /**
@@ -24,7 +32,7 @@ export interface GenerateArgs {
  * of the raw text. Throws `AiError` on any provider/network failure.
  */
 export async function generateReply(args: GenerateArgs): Promise<GenerateResult> {
-  const { config, systemPrompt, messages } = args
+  const { config, systemPrompt, messages, maxOutputTokens } = args
   const timeoutMs = aiRequestTimeoutMs()
   const providerArgs = {
     apiKey: config.apiKey,
@@ -33,6 +41,7 @@ export async function generateReply(args: GenerateArgs): Promise<GenerateResult>
     messages,
     timeoutMs,
     baseUrl: config.baseUrl,
+    maxOutputTokens,
   }
 
   let result: { text: string; usage: AiUsage | null }
