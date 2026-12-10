@@ -5,6 +5,7 @@ import {
   useRef,
   useCallback,
   useEffect,
+  useLayoutEffect,
   KeyboardEvent,
 } from "react";
 import {
@@ -314,13 +315,45 @@ export function MessageComposer({
     };
   }, [clearTimer, removeStaged]);
 
+  const showingImageDrafts = imageDrafts.length > 0 || uploadingImagesCount > 0;
+  const showingTextarea = !showingImageDrafts && !draft && !recording;
+
   const adjustHeight = useCallback(() => {
     const el = textareaRef.current;
     if (!el) return;
+    const scrollTop = el.scrollTop;
+    // Measure wrapping at the full width, without a temporary scrollbar.
+    el.style.overflowY = "hidden";
     el.style.height = "auto";
-    // Max 4 lines (~96px)
-    el.style.height = `${Math.min(el.scrollHeight, 96)}px`;
+    const borders = el.offsetHeight - el.clientHeight;
+    el.style.height = `${el.scrollHeight + borders}px`;
+    el.style.overflowY = "";
+    el.scrollTop = scrollTop;
   }, []);
+
+  useLayoutEffect(() => {
+    if (showingTextarea) adjustHeight();
+  }, [text, showingTextarea, adjustHeight]);
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!showingTextarea || !el || typeof ResizeObserver === "undefined") return;
+
+    let width = el.getBoundingClientRect().width;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      const nextWidth = el.getBoundingClientRect().width;
+      if (nextWidth === width) return;
+      width = nextWidth;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(adjustHeight);
+    });
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [showingTextarea, adjustHeight]);
 
   // Foca o campo e posiciona o cursor no fim ao abrir uma mensagem para edição.
   useEffect(() => {
@@ -330,11 +363,8 @@ export function MessageComposer({
       el.focus();
       const len = el.value.length;
       el.setSelectionRange(len, len);
-      adjustHeight();
-    } else {
-      el.style.height = "auto";
     }
-  }, [editingId, adjustHeight]);
+  }, [editingId]);
 
   // Texto vindo de fora (Copilot → "Usar no chat"): entra no lugar do
   // rascunho atual e deixa o campo focado no fim para revisão. O `id` do
@@ -369,14 +399,13 @@ export function MessageComposer({
 
     setText(incoming);
     requestAnimationFrame(() => {
-      adjustHeight();
       const el = textareaRef.current;
       if (el) {
         el.focus();
         el.setSelectionRange(el.value.length, el.value.length);
       }
     });
-  }, [externalText, adjustHeight, t]);
+  }, [externalText, t]);
 
   const handleSend = useCallback(async () => {
     const trimmed = text.trim();
@@ -386,19 +415,11 @@ export function MessageComposer({
     try {
       if (editingMessage && onSaveEdit) {
         const ok = await onSaveEdit(editingMessage.id, trimmed);
-        if (ok) {
-          setText("");
-          if (textareaRef.current) {
-            textareaRef.current.style.height = "auto";
-          }
-        }
+        if (ok) setText("");
         return;
       }
       onSend(trimmed, replyTo?.id);
       setText("");
-      if (textareaRef.current) {
-        textareaRef.current.style.height = "auto";
-      }
     } finally {
       setSending(false);
     }
@@ -421,10 +442,9 @@ export function MessageComposer({
         if (!node) return;
         node.focus();
         node.setSelectionRange(result.caret, result.caret);
-        adjustHeight();
       }, 0);
     },
-    [text, adjustHeight]
+    [text]
   );
 
   // Menção: mesma inserção no cursor do emoji, com o `@telefone` e um
@@ -444,10 +464,9 @@ export function MessageComposer({
         if (!node) return;
         node.focus();
         node.setSelectionRange(result.caret, result.caret);
-        adjustHeight();
       }, 0);
     },
-    [text, adjustHeight]
+    [text]
   );
 
   // Formatação (barra): aplica/toggle o marcador na seleção atual. Mesma
@@ -475,10 +494,9 @@ export function MessageComposer({
           result.caret - result.selectedLength,
           result.caret,
         );
-        adjustHeight();
       }, 0);
     },
-    [text, adjustHeight]
+    [text]
   );
 
   // Lista: transforma a(s) linha(s) da seleção em itens `- `, ou remove o
@@ -500,9 +518,8 @@ export function MessageComposer({
       if (!node) return;
       node.focus();
       node.setSelectionRange(result.caret, result.caret);
-      adjustHeight();
     }, 0);
-  }, [text, adjustHeight]);
+  }, [text]);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -523,7 +540,6 @@ export function MessageComposer({
             const node = textareaRef.current;
             if (!node) return;
             node.setSelectionRange(listResult.caret, listResult.caret);
-            adjustHeight();
           }, 0);
           return;
         }
@@ -560,14 +576,7 @@ export function MessageComposer({
         handleSend();
       }
     },
-    [handleSend, enterSends, text, adjustHeight, editingMessage, onCancelEdit]
-  );
-
-  const handleChange = useCallback(
-    (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-      setText(e.target.value);
-      adjustHeight();    },
-    [adjustHeight]
+    [handleSend, enterSends, text, editingMessage, onCancelEdit]
   );
 
   // Ask the AI assistant for a suggested reply and drop it into the
@@ -597,10 +606,8 @@ export function MessageComposer({
         return;
       }
       setText(draftText);
-      // Let the textarea grow to fit and drop the cursor at the end so
-      // the agent can tweak immediately.
+      // Drop the cursor at the end so the agent can tweak immediately.
       requestAnimationFrame(() => {
-        adjustHeight();
         const el = textareaRef.current;
         if (el) {
           el.focus();
@@ -612,13 +619,12 @@ export function MessageComposer({
     } finally {
       setDrafting(false);
     }
-  }, [drafting, conversationId, adjustHeight, t]);
+  }, [drafting, conversationId, t]);
 
   const handleApplySpellcheck = useCallback(
     (correctedText: string) => {
       setText(correctedText);
       requestAnimationFrame(() => {
-        adjustHeight();
         const el = textareaRef.current;
         if (el) {
           el.focus();
@@ -626,7 +632,7 @@ export function MessageComposer({
         }
       });
     },
-    [adjustHeight]
+    []
   );
 
   // ---- Interactive message + quick replies --------------------------
@@ -701,7 +707,6 @@ export function MessageComposer({
         prev && !/\s$/.test(prev) ? `${prev}\n${body}` : `${prev}${body}`,
       );
       requestAnimationFrame(() => {
-        adjustHeight();
         const el = textareaRef.current;
         if (el) {
           el.focus();
@@ -709,7 +714,7 @@ export function MessageComposer({
         }
       });
     },
-    [openInteractiveBuilder, adjustHeight],
+    [openInteractiveBuilder],
   );
 
   const clearImageDrafts = useCallback(
@@ -1174,7 +1179,7 @@ export function MessageComposer({
         }}
       />
 
-      {imageDrafts.length > 0 || uploadingImagesCount > 0 ? (
+      {showingImageDrafts ? (
         <MultiImageDraftPreview
           conversationId={conversationId}
           drafts={imageDrafts}
@@ -1386,7 +1391,7 @@ export function MessageComposer({
           <textarea
             ref={textareaRef}
             value={text}
-            onChange={handleChange}
+            onChange={(event) => setText(event.target.value)}
             onPaste={handlePaste}
             onKeyDown={handleKeyDown}
             spellCheck={true}
@@ -1404,7 +1409,7 @@ export function MessageComposer({
             // The placeholder text also surfaces the read-only state.
             title={readOnly ? t("readOnlyTitle") : undefined}
             className={cn(
-              "order-1 min-w-0 flex-1 resize-none rounded-xl border border-border bg-muted px-4 py-2.5 text-sm text-foreground placeholder-muted-foreground outline-none transition-colors focus:border-primary/50 sm:order-2",
+              "order-1 max-h-[min(18rem,40dvh)] min-w-0 flex-1 resize-none overflow-y-auto rounded-xl border border-border bg-muted px-4 py-2.5 text-sm text-foreground placeholder-muted-foreground outline-none transition-colors focus:border-primary/50 sm:order-2",
               (sessionExpired || readOnly) && "cursor-not-allowed opacity-50"
             )}
           />
@@ -1419,12 +1424,7 @@ export function MessageComposer({
                   ? { messageType: "text", contentText: text }
                   : null
               }
-              onScheduled={() => {
-                setText("");
-                if (textareaRef.current) {
-                  textareaRef.current.style.height = "auto";
-                }
-              }}
+              onScheduled={() => setText("")}
               className="order-1 h-9 w-9 shrink-0 p-0 text-muted-foreground hover:text-primary sm:order-3"
             />
           ) : null}

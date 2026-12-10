@@ -238,7 +238,7 @@ export function CopilotPanel({
         aria-expanded={open}
         aria-label={open ? t('close') : t('open')}
         title={open ? t('close') : t('open')}
-        className="border-primary/30 bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring absolute right-4 bottom-16 z-20 flex h-11 items-center gap-2 rounded-full border px-3.5 text-sm font-medium shadow-lg transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        className="focus-visible:ring-offset-background absolute right-4 bottom-16 z-20 flex h-11 items-center gap-2 rounded-full border border-cyan-700 bg-cyan-400 px-3.5 text-sm font-medium text-slate-950 shadow-lg transition-colors hover:bg-cyan-300 focus-visible:ring-2 focus-visible:ring-cyan-600 focus-visible:ring-offset-2 focus-visible:outline-none"
       >
         {busy ? (
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -248,7 +248,7 @@ export function CopilotPanel({
         <span className="hidden sm:inline">{t('title')}</span>
         {stale && !open ? (
           <span
-            className="ml-0.5 h-2 w-2 rounded-full bg-amber-300"
+            className="ml-0.5 h-2 w-2 rounded-full bg-amber-300 ring-1 ring-slate-950"
             aria-hidden="true"
           />
         ) : null}
@@ -258,12 +258,12 @@ export function CopilotPanel({
         <div
           role="dialog"
           aria-label={t('title')}
-          className="border-border bg-card absolute right-4 bottom-28 z-20 flex max-h-[calc(100%-7rem)] w-[min(26rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border shadow-2xl"
+          className="copilot-dialog bg-card absolute right-4 bottom-28 z-20 flex max-h-[calc(100%-8rem)] w-[min(26rem,calc(100%-2rem))] flex-col overflow-hidden rounded-xl border border-cyan-500/35 shadow-2xl"
         >
           {/* Cabeçalho */}
-          <div className="border-border bg-muted/40 flex items-start justify-between gap-2 border-b px-3.5 py-2.5">
+          <div className="flex shrink-0 items-start justify-between gap-2 border-b border-cyan-500/20 bg-cyan-500/5 px-3.5 py-2.5">
             <div className="flex min-w-0 items-center gap-2">
-              <span className="bg-primary/15 text-primary flex h-7 w-7 shrink-0 items-center justify-center rounded-full">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-cyan-500/15 text-[color:var(--copilot-ink)]">
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
               <div className="min-w-0">
@@ -303,10 +303,10 @@ export function CopilotPanel({
           </div>
 
           {/* Corpo */}
-          <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-3">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3.5 py-3">
             {status === 'loading' && !analysis ? (
               <div className="space-y-2.5" aria-live="polite">
-                <p className="text-primary flex items-center gap-2 text-xs font-medium">
+                <p className="flex items-center gap-2 text-xs font-medium text-[color:var(--copilot-ink)]">
                   <Loader2
                     className="h-3.5 w-3.5 animate-spin"
                     aria-hidden="true"
@@ -329,13 +329,13 @@ export function CopilotPanel({
                 <p>{t('notConfiguredHint')}</p>
                 <Link
                   href="/settings?section=ai"
-                  className="text-primary mt-2 inline-block text-[11px] font-medium hover:underline"
+                  className="mt-2 inline-block text-[11px] font-medium text-[color:var(--copilot-ink)] hover:underline"
                 >
                   {t('openAiSettings')}
                 </Link>
               </div>
             ) : status === 'error' ? (
-              <div className="border-destructive/30 bg-destructive/10 text-destructive rounded-lg border p-3 text-xs">
+              <div className="border-destructive/30 bg-destructive/10 rounded-lg border p-3 text-xs text-[color:var(--copilot-error)]">
                 <p className="flex items-start gap-1.5">
                   <AlertTriangle
                     className="mt-0.5 h-3.5 w-3.5 shrink-0"
@@ -356,7 +356,7 @@ export function CopilotPanel({
               <div className="space-y-3">
                 {/* Aviso de análise desatualizada */}
                 {stale ? (
-                  <div className="flex items-start gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-[11px] text-amber-700 dark:text-amber-300">
+                  <div className="flex items-start gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-[11px] text-[color:var(--copilot-warning)]">
                     <AlertTriangle
                       className="mt-0.5 h-3 w-3 shrink-0"
                       aria-hidden="true"
@@ -397,8 +397,8 @@ export function CopilotPanel({
                 </section>
 
                 {/* Como conduzir */}
-                <section className="border-primary/25 bg-primary/5 rounded-lg border p-2.5">
-                  <h3 className="text-primary flex items-center gap-1.5 text-[11px] font-semibold tracking-wide uppercase">
+                <section className="rounded-lg border border-cyan-500/25 bg-cyan-500/5 p-2.5">
+                  <h3 className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-[color:var(--copilot-ink)] uppercase">
                     <ArrowRight
                       className="h-3 w-3 shrink-0"
                       aria-hidden="true"
@@ -411,7 +411,7 @@ export function CopilotPanel({
                   {analysis.question ? (
                     <p className="text-foreground/90 mt-2 flex items-start gap-1.5 text-[11px]">
                       <MessageSquareQuote
-                        className="text-primary/70 mt-0.5 h-3 w-3 shrink-0"
+                        className="mt-0.5 h-3 w-3 shrink-0 text-[color:var(--copilot-ink)]"
                         aria-hidden="true"
                       />
                       <span>
@@ -425,7 +425,7 @@ export function CopilotPanel({
                 {/* Confirmar antes de responder */}
                 {analysis.needs_check ? (
                   <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5">
-                    <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-amber-700 dark:text-amber-300">
+                    <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-[color:var(--copilot-warning)]">
                       <AlertTriangle
                         className="mt-0.5 h-3 w-3 shrink-0"
                         aria-hidden="true"
@@ -445,7 +445,7 @@ export function CopilotPanel({
                   <section className="border-border bg-muted/15 rounded-lg border p-2.5">
                     <h3 className="text-muted-foreground flex items-center gap-1.5 text-[11px] font-semibold tracking-wide uppercase">
                       <Sparkles
-                        className="text-primary/70 h-3 w-3 shrink-0"
+                        className="h-3 w-3 shrink-0 text-[color:var(--copilot-ink)]"
                         aria-hidden="true"
                       />
                       {t('suggestedReply')}
@@ -460,7 +460,7 @@ export function CopilotPanel({
                         onClick={handleUseReply}
                         disabled={!canUseReply}
                         title={canUseReply ? undefined : t('readOnly')}
-                        className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center justify-center gap-1 rounded-md px-2 py-1.5 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                        className="flex items-center justify-center gap-1 rounded-md bg-cyan-400 px-2 py-1.5 text-[11px] font-semibold text-slate-950 transition-colors hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <ArrowRight className="h-3 w-3" aria-hidden="true" />
                         {t('useInChat')}
@@ -468,7 +468,7 @@ export function CopilotPanel({
                       <button
                         type="button"
                         onClick={() => void handleCopy()}
-                        className="border-border bg-muted/40 text-foreground hover:border-primary/40 hover:bg-primary/5 flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-[11px] font-medium transition-colors"
+                        className="border-border bg-muted/40 text-foreground flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-[11px] font-medium transition-colors hover:border-cyan-500/40 hover:bg-cyan-500/5"
                       >
                         {copied ? (
                           <Check

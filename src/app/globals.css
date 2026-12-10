@@ -93,7 +93,8 @@
 /* ---- MODE: neutral surfaces ---- */
 
 :root,
-html[data-mode="dark"] {
+html[data-mode="dark"],
+html[data-mode="light"] .copilot-dialog {
   --background: oklch(0.13 0.01 260);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.18 0.01 260);
@@ -126,7 +127,8 @@ html[data-mode="dark"] {
   --status-critical: #e05252;
 }
 
-html[data-mode="light"] {
+html[data-mode="light"],
+.copilot-dialog {
   --background: oklch(0.99 0.002 260);
   --foreground: oklch(0.21 0.01 260);
   --card: oklch(1 0 0);
@@ -157,6 +159,21 @@ html[data-mode="light"] {
   --status-warning: #946100;
   --status-serious: #c2532a;
   --status-critical: #c43232;
+}
+
+/* The Copilot dialog uses the opposite surface mode, including native scrollbars. */
+.copilot-dialog {
+  color-scheme: light;
+  --copilot-ink: var(--color-cyan-800);
+  --copilot-warning: var(--color-amber-800);
+  --copilot-error: var(--color-red-800);
+}
+
+html[data-mode="light"] .copilot-dialog {
+  color-scheme: dark;
+  --copilot-ink: var(--color-cyan-300);
+  --copilot-warning: var(--color-amber-300);
+  --copilot-error: var(--color-red-300);
 }
 
 /* ---- ACCENT: primary color ---- */
