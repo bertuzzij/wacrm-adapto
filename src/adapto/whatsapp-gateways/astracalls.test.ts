@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   AstraCallsError,
   astraConfigured,
+  astraContactName,
+  astraGetContactName,
+  astraGetContactPicture,
   astraMediaId,
   astraMediaPath,
   astraMediaReference,
@@ -60,6 +63,39 @@ describe('astracalls helpers', () => {
     expect(astraPhone('60838698344603@lid')).toBeNull()
     expect(astraPhone('1234')).toBeNull()
     expect(astraPhone(undefined)).toBeNull()
+  })
+
+  it('picks the first non-empty contact name field', () => {
+    // A API devolve fullName: "" e o nome real em `name`/`pushName`.
+    expect(astraContactName({ fullName: '', name: 'Marly', pushName: 'Marly' })).toBe('Marly')
+    expect(astraContactName({ fullName: '', name: '', pushName: '  Ana  ' })).toBe('Ana')
+    expect(astraContactName({ verifiedName: 'Tammy Santana' })).toBe('Tammy Santana')
+    expect(astraContactName({ fullName: '', name: '', pushName: '' })).toBeNull()
+    expect(astraContactName(null)).toBeNull()
+  })
+
+  it('treats hidden/missing profile picture as no photo, not an error', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: 'that user or group does not have a profile picture' }), { status: 500 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: 'the user has hidden their profile picture from you' }), { status: 500 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ url: 'https://pps.whatsapp.net/x.jpg' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: 'rate-overlimit' }), { status: 500 }))
+
+    await expect(astraGetContactPicture('s1', '5511999998888@s.whatsapp.net')).resolves.toBeNull()
+    await expect(astraGetContactPicture('s1', '5511999998888@s.whatsapp.net')).resolves.toBeNull()
+    await expect(astraGetContactPicture('s1', '5511999998888@s.whatsapp.net')).resolves.toEqual({
+      url: 'https://pps.whatsapp.net/x.jpg',
+    })
+    await expect(astraGetContactPicture('s1', '5511999998888@s.whatsapp.net')).rejects.toBeInstanceOf(AstraCallsError)
+  })
+
+  it('reads a single contact name and returns null when the contact has none', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: '5511999998888@c.us', verifiedName: 'Tammy Santana' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: '5511999998888@c.us', pictureId: '' }), { status: 200 }))
+
+    await expect(astraGetContactName('s1', '5511999998888@s.whatsapp.net')).resolves.toBe('Tammy Santana')
+    await expect(astraGetContactName('s1', '5511999998888@s.whatsapp.net')).resolves.toBeNull()
   })
 
   it('roundtrips media references and rejects malformed/traversal ids', () => {

@@ -54,6 +54,96 @@ export function astraPhone(jid: string | undefined): string | null {
   return match?.[1] ?? null
 }
 
+export interface AstraContactInfo {
+  id?: string
+  jid?: string
+  lid?: string
+  phone?: string
+  number?: string
+  name?: string
+  fullName?: string
+  pushName?: string
+  pushname?: string
+  verifiedName?: string
+  businessName?: string
+}
+
+/**
+ * Primeiro campo de nome não vazio de um contato do AstraCalls.
+ *
+ * Não dá para usar `??`: a API devolve `fullName: ""` na maioria dos
+ * contatos, e `"" ?? name` devolve `""` — o que fazia o nome real (`name` /
+ * `pushName`) ser descartado. O `verifiedName` só aparece na consulta
+ * individual, então é o último recurso.
+ */
+export function astraContactName(info: AstraContactInfo | null | undefined): string | null {
+  if (!info) return null
+  for (const value of [
+    info.name,
+    info.fullName,
+    info.pushName,
+    info.pushname,
+    info.verifiedName,
+    info.businessName,
+  ]) {
+    const trimmed = typeof value === 'string' ? value.trim() : ''
+    if (trimmed) return trimmed
+  }
+  return null
+}
+
+/**
+ * Nome de cadastro/agenda de um contato no AstraCalls (consulta individual).
+ * `null` quando o contato existe mas não tem nome; erros de rede/limite
+ * propagam para o chamador decidir se tenta de novo depois.
+ */
+export async function astraGetContactName(session: string, jid: string): Promise<string | null> {
+  const response = await astraFetch(
+    `${astraSessionPath(session)}/contacts/${encodeURIComponent(jid)}`,
+    { method: 'GET' },
+  )
+  if (response.status === 404) return null
+  if (!response.ok) throw new AstraCallsError(response.status)
+  const data = (await response.json()) as AstraContactInfo
+  return astraContactName(data)
+}
+
+/**
+ * Foto de perfil de um contato no AstraCalls, ou `null` quando não há.
+ *
+ * O provedor responde 500 (não 404) para "contato sem foto" e "foto oculta",
+ * com essas mensagens no corpo. Esses dois casos são estado normal — a
+ * maioria dos contatos não tem foto — e não podem virar falha de
+ * sincronização (nem ser re-tentados a cada lote). Outros 500 (ex.: limite
+ * de consultas) continuam propagando.
+ */
+export async function astraGetContactPicture(
+  session: string,
+  jid: string,
+): Promise<{ url: string } | null> {
+  const response = await astraFetch(
+    `${astraSessionPath(session)}/contacts/${encodeURIComponent(jid)}/picture`,
+    { method: 'GET' },
+  )
+  if (response.status === 404) return null
+  if (!response.ok) {
+    const detail = (await response.text().catch(() => '')).toLowerCase()
+    if (
+      detail.includes('does not have a profile picture') ||
+      detail.includes('hidden their profile picture')
+    ) {
+      return null
+    }
+    throw new AstraCallsError(response.status)
+  }
+  const data = (await response.json().catch(() => null)) as {
+    url?: string
+    profilePictureURL?: string
+  } | null
+  const url = (data?.url ?? data?.profilePictureURL ?? '').trim()
+  return url ? { url } : null
+}
+
 export async function astraSend(
   session: string, kind: string, to: string, data: object, messageId?: string,
 ): Promise<{ messageId: string }> {

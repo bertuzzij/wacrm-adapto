@@ -26,7 +26,14 @@ import {
   wahaListChats,
 } from '@/lib/whatsapp/waha';
 import { getWhatsAppGateway } from '@/adapto/whatsapp-gateways/server';
-import { AstraCallsError, astraRecipient, astraRequest, astraSessionPath } from '@/adapto/whatsapp-gateways/astracalls';
+import {
+  astraContactName,
+  astraGetContactPicture,
+  astraRecipient,
+  astraRequest,
+  astraSessionPath,
+  type AstraContactInfo,
+} from '@/adapto/whatsapp-gateways/astracalls';
 import { chatIdFor, extFor, resolveName } from './rules';
 
 /**
@@ -105,11 +112,12 @@ export async function syncContactProfiles(
   let bookNames = new Map<string, string>();
   try {
     if (astraSession) {
-      const contactsList = await astraRequest<
-        Array<{ id?: string; jid?: string; phone?: string; name?: string; fullName?: string; pushName?: string }>
-      >('GET', `${astraSessionPath(astraSession)}/contacts`);
+      const contactsList = await astraRequest<AstraContactInfo[]>(
+        'GET',
+        `${astraSessionPath(astraSession)}/contacts`,
+      );
       for (const c of contactsList ?? []) {
-        const displayName = (c.fullName ?? c.name ?? c.pushName ?? '').trim();
+        const displayName = astraContactName(c);
         if (!displayName) continue;
         if (c.id) bookNames.set(c.id, displayName);
         if (c.jid) {
@@ -118,7 +126,9 @@ export async function syncContactProfiles(
             bookNames.set(c.jid.replace(/@s\.whatsapp\.net$/, '@c.us'), displayName);
           }
         }
-        if (c.phone) bookNames.set(`${c.phone}@c.us`, displayName);
+        if (c.lid) bookNames.set(c.lid, displayName);
+        const phone = (c.phone ?? c.number ?? '').replace(/\D/g, '');
+        if (phone) bookNames.set(`${phone}@c.us`, displayName);
       }
     } else {
       const chats = await wahaListChats(200, 0);
@@ -169,20 +179,10 @@ export async function syncContactProfiles(
     try {
       let picture: { url: string } | null = null;
       if (astraSession) {
-        try {
-          const pic = await astraRequest<{ url?: string; profilePictureURL?: string }>(
-            'GET',
-            `${astraSessionPath(astraSession)}/contacts/${encodeURIComponent(astraRecipient(chatId))}/picture`,
-          );
-          const picUrl = (pic?.url ?? pic?.profilePictureURL ?? '').trim();
-          picture = picUrl ? { url: picUrl } : null;
-        } catch (picErr) {
-          if (picErr instanceof AstraCallsError && picErr.status === 404) {
-            picture = null;
-          } else {
-            throw picErr;
-          }
-        }
+        picture = await astraGetContactPicture(
+          astraSession,
+          astraRecipient(chatId),
+        );
       } else {
         picture = await wahaGetChatPicture(chatId);
       }

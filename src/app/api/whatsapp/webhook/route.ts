@@ -311,10 +311,13 @@ export async function POST(request: Request) {
       : null
   const syncReprocess = request.headers.get('x-adapto-sync-reprocess') === '1'
   const backfill = request.headers.get('x-adapto-backfill') === '1'
+  // Sessão AstraCalls enviada pelo processador interno (events.ts), para
+  // que o enrich do contato saiba onde buscar nome e foto no gateway certo.
+  const astraSession = request.headers.get('x-adapto-astra-session')?.trim() || null
 
   if (syncReprocess) {
     try {
-      await processWebhook(body, { wahaReceivedAtMs, syncReprocess: true, backfill })
+      await processWebhook(body, { wahaReceivedAtMs, syncReprocess: true, backfill, astraSession })
       return NextResponse.json({ status: 'processed' }, { status: 200 })
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'Erro ao processar webhook.'
@@ -332,7 +335,7 @@ export async function POST(request: Request) {
 
   after(async () => {
     try {
-      await processWebhook(body, { wahaReceivedAtMs, syncReprocess: false, backfill })
+      await processWebhook(body, { wahaReceivedAtMs, syncReprocess: false, backfill, astraSession })
     } catch (error) {
       console.error('Error processing webhook:', error)
     }
@@ -373,13 +376,19 @@ interface ProcessWebhookOptions {
   syncReprocess?: boolean
   backfill?: boolean
   astra?: boolean
+  astraSession?: string | null
 }
 
 async function processWebhook(
   body: { entry?: WhatsAppWebhookEntry[] },
   opts: ProcessWebhookOptions = {},
 ) {
-  const { wahaReceivedAtMs = null, syncReprocess = false, backfill = false } = opts
+  const {
+    wahaReceivedAtMs = null,
+    syncReprocess = false,
+    backfill = false,
+    astraSession = null,
+  } = opts
   if (!body.entry) return
 
   for (const entry of body.entry) {
@@ -481,7 +490,13 @@ async function processWebhook(
           // read before migration 039 lands would have it undefined,
           // and losing attachments is the failure mode worth avoiding.
           config.mirror_inbound_media !== false,
-          { wahaReceivedAtMs, syncReprocess, backfill, astra: entry.id === 'astracalls' },
+          {
+            wahaReceivedAtMs,
+            syncReprocess,
+            backfill,
+            astra: entry.id === 'astracalls',
+            astraSession,
+          },
         )
       }
     }
@@ -780,14 +795,36 @@ async function processMessage(
     const needsName =
       !contactRecord.name?.trim() ||
       contactRecord.name.trim() === phoneDigits
-    if (!opts.astra && needsName && !contactRecord.phone?.startsWith('group:')) {
+    const needsPhoto =
+      !contactRecord.avatar_url && !contactRecord.avatar_synced_at
+    // O carimbo `avatar_synced_at` cobre nome e foto: depois de uma
+    // tentativa completa não repetimos a consulta a cada mensagem (o
+    // provedor limita usync e a maioria dos contatos não tem foto). Um
+    // contato novo (ou nunca visto) tem o carimbo nulo e é enriquecido uma
+    // vez; a sincronização em lote continua disponível para o resto.
+    const profileNeverSynced = !contactRecord.avatar_synced_at
+    const gateway = opts.astra
+      ? opts.astraSession
+        ? ({ kind: 'astracalls', session: opts.astraSession } as const)
+        : null
+      : isWahaMode()
+        ? ({ kind: 'waha' } as const)
+        : null
+    if (
+      gateway &&
+      profileNeverSynced &&
+      (needsName || needsPhoto) &&
+      !contactRecord.phone?.startsWith('group:')
+    ) {
       void enrichContact(supabaseAdmin(), {
         contactId: contactRecord.id,
+        accountId: contactRecord.account_id,
         phone: contactRecord.phone,
         name: contactRecord.name,
         nameSource: contactRecord.name_source ?? null,
         waUserId: contactRecord.wa_user_id ?? null,
         avatarSyncedAt: contactRecord.avatar_synced_at ?? null,
+        gateway,
       })
     }
   }

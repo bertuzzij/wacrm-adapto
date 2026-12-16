@@ -27,6 +27,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Switch } from '@/components/ui/switch';
 import { SettingsPanelHead } from './settings-panel-head';
 import { WahaCallRejectCard } from '@/adapto/call-auto-reject/panel';
+import { ContactSyncCard } from '@/adapto/contact-sync/contact-sync-card';
 import { WhatsAppGatewaySettings } from '@/adapto/whatsapp-gateways/settings-card';
 import {
   Accordion,
@@ -572,7 +573,8 @@ export function WhatsAppConfig() {
       />
       <WhatsAppGatewaySettings onActive={setActiveGateway} />
       {activeGateway === 'astracalls' && (
-        <div className="mb-6">
+        <div className="mb-6 space-y-4">
+          <ContactSyncCard className="rounded-lg border border-border p-4" />
           <WahaCallRejectCard />
         </div>
       )}

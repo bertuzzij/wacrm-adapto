@@ -381,6 +381,9 @@ export async function processAstraEvent(event: AstraEvent, binding: GatewayBindi
       'Content-Type': 'application/json',
       'x-hub-signature-256': 'sha256=' + createHmac('sha256', secret).update(raw).digest('hex'),
       'x-adapto-sync-reprocess': '1',
+      // Permite ao webhook enriquecer nome/foto do contato no AstraCalls,
+      // o mesmo que o WAHA já fazia pelo enrichContact.
+      ...(typeof data.session === 'string' ? { 'x-adapto-astra-session': data.session } : {}),
       ...(backfill ? { 'x-adapto-backfill': '1' } : {}),
     },
   }))
